@@ -2,29 +2,29 @@
 <sup>_This document is available in [English](./README.md)_</sup>
 
 ![VIVAT CUCUMIS](./assets/vivat-cucumis-stonecore.png)
+<h6 align='center'>V I V A T ❤️ C U C U M I S ™</h6>
+<p align='center'><small><a href='https://rubberduckvba.ca'>rubberduckvba.ca</a></small></p>
+<hr/>
 
-## Avant de commencer.
-> 👋 Bonjour! Nouveau ici? _Rubberduck_ a toujours été une initiative open-source. **RDCore l'honore avec une formule Open-Core**.  
-> <small>Voir [rubberduckvba.ca](https://rubberduckvba.ca) pour plus d'informations.</small>
+## Aperçu
 
-Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [RDCore](https://github.com/rubberduck-vba/RDCore) dans l'IDE [HexIDE](https://github.com/hexide-io/HexIDE), sous **⚖️GPLv3 ou toute version ultérieure** :
+Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [RDCore](https://github.com/rubberduck-vba/RDCore) dans l'IDE [HexIDE](https://github.com/hexide-io/HexIDE) :
 
-- **RDCore.HexIDE** : l'add-in. Il inscrit le serveur de langage de RDCore auprès de HexIDE tant qu'un projet RDCore (`.rdproj`) est ouvert, ouvre les projets `.rdproj`, offre le débogueur de RDCore à F5, et exécute côté client deux commandes des actions de code et des lentilles de code de RDCore : une action Renommer lance le renommage de HexIDE, et une lentille de références montre dans Find References les références qu'elle compte. Le serveur dessert les modules des projets RD-VBA et VB6 : `.bas`, `.cls`, `.frm`, `.doccls`, `.rdform`, `.ctl`, `.pag` et `.dob`. HexIDE donne aussi ceux de VB6 à son propre serveur de langage VB6, et retient la réponse de RDCore là où il n'en retient qu'une. L'add-in parle à la plateforme par le paquet [RDCore.SDK.Protocols](https://www.nuget.org/packages/RDCore.SDK.Protocols), le protocole de la plateforme, sur la connexion de serveur de langage de HexIDE elle-même.
-- **RDCore.PlatformInstaller** : installe la plateforme RDCore sur le poste. Avec votre consentement, il télécharge la plateforme depuis les publications GitHub de RDCore, la vérifie, la déploie et la tient à jour. Il ne dépend aucunement de HexIDE et fera partie de l'installateur de RDCore lui-même.
+- **RDCore.HexIDE** : l'add-in. Il inscrit le serveur de langage de RDCore auprès de HexIDE tant qu'un projet RDCore (`.rdproj`) est ouvert, ouvre les projets `.rdproj`, offre le débogueur de RDCore à F5, et exécute côté client trois commandes des actions de code et des lentilles de code de RDCore : une action Renommer lance le renommage de HexIDE, une lentille qui mène à un seul emplacement ouvre son document à cet emplacement, et une lentille de références montre dans Find References les références qu'elle compte. Le serveur dessert les modules des projets RD-VBA et VB6 (`.bas`, `.cls`, `.frm`, `.doccls`, `.rdform`, `.ctl`, `.pag` et `.dob`) et les scripts VBScript (`.vbs`). HexIDE donne aussi ceux de VB6 à son propre serveur de langage VB6, et retient la réponse de RDCore là où il n'en retient qu'une. L'add-in parle à la plateforme par le paquet [RDCore.SDK.Protocols](https://www.nuget.org/packages/RDCore.SDK.Protocols), le protocole de la plateforme, sur la connexion de serveur de langage de HexIDE elle-même.
+- **RDCore.PlatformInstaller** : installe la plateforme RDCore sur le poste. Avec votre consentement, il télécharge la plateforme depuis les publications GitHub de RDCore, la vérifie, la déploie et la tient à jour. Il ne dépend aucunement de HexIDE.
 
-La plateforme elle-même, incluant le runtime RD-VBA, se trouve dans le dépôt [RDCore](https://github.com/rubberduck-vba/RDCore) et s'exécute dans des processus distincts. Ce que vous construisez avec RDCore vous appartient (voir l'[AVIS de RDCore](https://github.com/rubberduck-vba/RDCore/blob/main/NOTICE.md)).
-
-## 📊 État du projet
-RDCore est en développement **pré-alpha** actif, et cet add-in avec lui. Il fonctionne avec HexIDE compilé à partir de sa branche principale, depuis le lot 377, qui offre les points d'extension sur lesquels il s'appuie. Aucune publication de HexIDE ne les offre; la première sera celle qui suivra la v0.6.2.
-
-**Contributions**  
-
-- Individus : ✅ Ouvertes ([CLA](CLA.fr.md))  
-- Corporatives : ⏳ Prévues  
+La plateforme elle-même, incluant le _runtime_ RD-VBA, se trouve dans le dépôt [RDCore](https://github.com/rubberduck-vba/RDCore) et s'exécute dans des processus distincts.
 
 [![Build and Test](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml/badge.svg)](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/rubberduck-vba/RDCore.HexIDE/badges/coverage.json)](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml)
 
-## Comment l'add-in trouve RDCore
+## Installation
+
+L'add-in est publié en [préversions](https://github.com/rubberduck-vba/RDCore.HexIDE/releases) **alpha**, pour évaluation. Il fonctionne avec [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.7.0 ou une version ultérieure, qui offre les points d'extension sur lesquels il s'appuie.
+
+Téléchargez `rdcore-hexide-<version>-win-x64.zip`, vérifiez-le à l'aide de son fichier `.sha256`, et extrayez-le dans le dossier `addins` à côté de l'exécutable de HexIDE : le dossier racine de l'archive est le paquet. L'add-in trouve ou installe ensuite la plateforme RDCore, comme décrit ci-dessous.
+
+### Comment l'add-in trouve RDCore
 
 Quand un projet RDCore s'ouvre, ou qu'une exécution démarre, l'add-in cherche la plateforme de RDCore dans cet ordre :
 
@@ -37,7 +37,7 @@ Un RDCore trouvé dans votre PATH, ou que vous localisez, n'est utilisé que s'i
 
 L'add-in installe RDCore dans ce dossier, et ajoute sa commande `rdc` à votre PATH. Il ne met pas à jour un RDCore que vous avez choisi : l'utiliser enregistre son dossier comme votre réglage `platformRoot`. Rien n'est installé tant qu'un RDCore déjà sur le poste est en usage : il n'y en a donc jamais une deuxième copie.
 
-## La signature de l'éditeur
+### La signature de l'éditeur
 
 L'add-in publié est signé avec la clé d'éditeur de RDCore. HexIDE affiche l'empreinte de la clé qui a signé un add-in à la ligne **Éditeur** de sa vue de confiance des add-ins (**Outils → Options → Modules complémentaires**). L'empreinte de la clé d'éditeur de RDCore est :
 
@@ -51,7 +51,7 @@ Le paquet de chaque publication est signé par le workflow de publication du dé
 
 Les deux façons de publier fonctionnent. Poussez l'étiquette `v*`, et le workflow joint le paquet à une publication brouillon qu'il crée, qu'un mainteneur publie ensuite. Ou créez la publication avec ses notes dans la page **Releases** et publiez-la, ce qui crée l'étiquette, et le workflow joint le paquet à cette publication, sans toucher à son titre ni à ses notes.
 
-## Bâtir
+## Compiler à partir des sources
 
 À partir de la racine du dépôt, avec le SDK .NET 11 et PowerShell 7 :
 
@@ -79,24 +79,21 @@ Deux réglages servent au travail sur RDCore et sur l'add-in. L'add-in les lit d
 - `platformRoot` exécute la plateforme de ce dossier, comme le `artifacts/rdcore-dev` d'un build, au lieu d'une plateforme installée. Rien n'est téléchargé tant qu'il est réglé, et il l'emporte sur `developmentFeed`. Un build de développement n'a pas de `release.json` et s'exécute tel quel; un dossier qui en a un, comme la plateforme d'une publication, s'exécute tant qu'il convient à l'add-in.
 - `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -SdkVersion 0.2.1-alpha` en écrit un : `-SdkVersion` nomme la version de RDCore.SDK avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK compatible avec le RDCore.SDK.Protocols de l'add-in, comme il le fait pour une publication sur GitHub.
 
-## Licence
-RDCore.HexIDE est licencié sous la Licence publique générale GNU, version 3 ou toute version ultérieure : voir [LICENSE-GPLv3.md](LICENSE-GPLv3.md). Le fichier de licence reproduit le texte officiel, en anglais. Une version française de la licence est disponible sur demande.
+## Voir aussi
 
----
-### Voir aussi
-- [RDCore](https://github.com/rubberduck-vba/RDCore)
-- [RDCore.SDK](https://github.com/rubberduck-vba/RDCore.SDK)
-- [HexIDE](https://github.com/hexide-io/HexIDE)
-- [CONTRIBUTING.md](CONTRIBUTING.md)
-- [CODE_OF_CONDUCT.fr.md](CODE_OF_CONDUCT.fr.md)
+- [RDCore dans HexIDE](https://rubberduck-vba.github.io/RDCore/hexide.fr.html) : l'add-in, dans la documentation de RDCore
+- [RDCore](https://github.com/rubberduck-vba/RDCore) : la plateforme, son _runtime_ et son serveur de langage
+- [RDCore.SDK.Protocols](https://github.com/rubberduck-vba/RDCore.SDK.Protocols) : le protocole de la plateforme, par lequel l'add-in lui parle
+- [HexIDE](https://github.com/hexide-io/HexIDE) : l'environnement de développement pour les développeurs VB que cet add-in étend
+- [Code de conduite](CODE_OF_CONDUCT.fr.md)
+- [Contribuer](CONTRIBUTING.md) : ouvert aux individus selon le [CLA](CLA.fr.md); les contributions corporatives sont prévues
 
-<hr/>
-<p align='left' style='margin-left: 32px;'>
-<a href='https://rubberduck-vba.github.io/RDCore/index.fr.html'>ACCUEIL</a> • <a href='https://rubberduck-vba.github.io/RDCore/index.html'>HOME</a>  | ℹ️ <a href='https://rubberduck-vba.github.io/RDCore/introduction.fr.html'>BIENVENUE</a> • <a href='https://rubberduck-vba.github.io/RDCore/introduction.html'>WELCOME</a>  | 🧩 <a href='https://rubberduck-vba.github.io/RDCore/getting-started.fr.html'>BÂTISSONS</a> • <a href='https://rubberduck-vba.github.io/RDCore/getting-started.html'>BUILD</a>  | <a href='https://rubberduck-vba.github.io/RDCore/specs/rd-vbal.html'><strong>RD-VBAL</strong></a>  |  <a href='https://rubberduck-vba.github.io/RDCore/api/RDCore.SDK.Model.Errors.VBCompileErrorId.html'>SDK</a>  | 🌐 <a href='https://rubberduckvba.ca'>rubberduckvba.ca</a>
-</p>
+> [!IMPORTANT]
+> **Licence :** RDCore.HexIDE est distribué sous la Licence publique générale GNU, version 3 ou toute version ultérieure ([LICENSE-GPLv3.md](LICENSE-GPLv3.md)). Le fichier de licence reproduit le texte officiel, en anglais. Une version française de la licence est disponible sur demande. Ce que vous construisez avec RDCore vous appartient (voir l'[AVIS de RDCore](https://github.com/rubberduck-vba/RDCore/blob/main/NOTICE.md)).
+
 <hr/>
 <p align='center'><img alt='Logo™ 9562-7303 Québec inc.' src='./assets/vector-ducky.svg' style='width:200px; align:center;' /></p>
 <h6 align='center'>V I V A T ❤️ C U C U M I S ™</h6>
 <p align='center' style='font-size:8pt;'>
-<small>© Copyright <strong>9562-7303 Québec inc.</strong> (2026)<br/><em>Seul, &quot;Rubberduck&quot; est utilisé pour fins de référence au projet open-source legacy <strong>utilisé publiquement ainsi depuis 2015</strong> et sans lien ni affiliation avec tout tiers détenteur d'une marque semblable dans quelque juridiction que ce soit.<br/>&quot;Rubberduck VBA&quot;, &quot;RDCore&quot; et &quot;VIVAT CUCUMIS&quot; sont des marques de commerce revendiquées par 9562-7303 Québec inc. (en attente); Toutes les marques appartiennent à leur détenteur respectif.<br/>RDCore n'est pas un produit de Microsoft et n'est pas affilié à Microsoft, ni directement, ni indirectement.<br/><br/>If used alone, <em>&quot;Rubberduck&quot; is used as a reference to the legacy open-source project <strong>the same way it has been used publicly since 2015</strong> and without any links or affiliation with any third-party trademark holders of a similar trademark in any jurdisdiction.<br/>&quot;Rubberduck VBA&quot;, &quot;RDCore&quot; and &quot;VIVAT CUCUMIS&quot; are trademarks claimed by 9562-7303 Québec inc. (pending). All trademarks belong to their respective owners.<br/>RDCore is not a Microsoft product and is not affiliated with Microsoft, directly or indirectly.</small>
+<small>© Copyright <strong>9562-7303 Québec inc.</strong> (2026)<br/><em>Seul, &quot;Rubberduck&quot; est utilisé pour fins de référence au projet open-source legacy <strong>utilisé publiquement ainsi depuis 2015</strong> et sans lien ni affiliation avec tout tiers détenteur d'une marque semblable dans quelque juridiction que ce soit.<br/>&quot;Rubberduck VBA&quot;, &quot;RDCore&quot; et &quot;VIVAT CUCUMIS&quot; sont des marques de commerce revendiquées par 9562-7303 Québec inc. (en attente); Toutes les marques appartiennent à leur détenteur respectif.<br/>RDCore.HexIDE n'est pas un produit de Microsoft et n'est pas affilié à Microsoft, ni directement, ni indirectement.</em><br/><br/><em>If used alone, &quot;Rubberduck&quot; is used as a reference to the legacy open-source project <strong>the same way it has been used publicly since 2015</strong> and without any links or affiliation with any third-party trademark holders of a similar trademark in any jurisdiction.<br/>&quot;Rubberduck VBA&quot;, &quot;RDCore&quot; and &quot;VIVAT CUCUMIS&quot; are trademarks claimed by 9562-7303 Québec inc. (pending). All trademarks belong to their respective owners.<br/>RDCore.HexIDE is not a Microsoft product and is not affiliated with Microsoft, directly or indirectly.</em></small>
 </p>

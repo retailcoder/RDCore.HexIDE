@@ -32,9 +32,14 @@ public sealed class ClientCommandsTests
     // What RDCore.SDK finds wrong with the arguments, which the refusal writes to the trace log.
     private static string SdkFailure(string command, JsonElement[]? arguments)
     {
-        var failure = command == RefactoringCommands.Rename
-            ? RenameCommandArguments.TryRead(arguments, out _, out var renameFailure) ? null : renameFailure
-            : ShowReferencesCommandArguments.TryRead(arguments, out _, out var referencesFailure) ? null : referencesFailure;
+        var failure = command switch
+        {
+            RefactoringCommands.Rename => RenameCommandArguments.TryRead(arguments, out _, out var renameFailure) ? null : renameFailure,
+            RefactoringCommands.GoToLocation => GoToLocationCommandArguments.TryRead(arguments, out _, out var locationFailure) ? null : locationFailure,
+            RefactoringCommands.ShowReferences =>
+                ShowReferencesCommandArguments.TryRead(arguments, out _, out var referencesFailure) ? null : referencesFailure,
+            _ => throw new AssertFailedException($"no reader for {command}"),
+        };
         Assert.IsFalse(string.IsNullOrWhiteSpace(failure), "RDCore.SDK reads the arguments, or doesn't say what is wrong");
         return failure!;
     }
@@ -71,11 +76,11 @@ public sealed class ClientCommandsTests
     }
 
     [TestMethod]
-    public void The_add_in_claims_RDCore_s_two_client_commands_under_its_prefix()
+    public void The_add_in_claims_RDCore_s_three_client_commands_under_its_prefix()
     {
         var claimed = Commands().Handlers.Keys.ToArray();
 
-        CollectionAssert.AreEquivalent(new[] { RefactoringCommands.Rename, RefactoringCommands.ShowReferences }, claimed);
+        CollectionAssert.AreEquivalent(new[] { RefactoringCommands.Rename, RefactoringCommands.GoToLocation, RefactoringCommands.ShowReferences }, claimed);
         Assert.IsTrue(claimed.All(name => name.StartsWith(ClientCommands.Prefix, StringComparison.Ordinal) && name.Length > ClientCommands.Prefix.Length),
             "HexIDE refuses a command that isn't under the prefix");
     }
@@ -99,6 +104,27 @@ public sealed class ClientCommandsTests
             () => Run(RefactoringCommands.Rename, $$"""["{{Uri}}", { "line": 400, "character": 0 }]"""));
 
         Assert.AreEqual(Strings.RenameNotStarted, failure.Message);
+    }
+
+    [TestMethod]
+    public async Task Go_to_location_selects_the_range_in_the_document_it_names()
+    {
+        connection.GoToLocationAsync(default!, default!, default).ReturnsForAnyArgs(true);
+
+        await Run(RefactoringCommands.GoToLocation, $$"""["{{Uri}}", { "start": { "line": 9, "character": 4 }, "end": { "line": 11, "character": 7 } }]""");
+
+        await connection.Received(1).GoToLocationAsync(Uri, new LspRange(new Position(9, 4), new Position(11, 7)), Arg.Any<CancellationToken>());
+    }
+
+    [TestMethod]
+    public async Task A_location_HexIDE_can_t_go_to_says_so()
+    {
+        connection.GoToLocationAsync(default!, default!, default).ReturnsForAnyArgs(false);
+
+        var failure = await Assert.ThrowsExactlyAsync<AddinCommandException>(() => Run(RefactoringCommands.GoToLocation,
+            $$"""["{{Uri}}", { "start": { "line": 400, "character": 0 }, "end": { "line": 400, "character": 4 } }]"""));
+
+        Assert.AreEqual(Strings.LocationNotShown, failure.Message);
     }
 
     [TestMethod]
@@ -137,6 +163,13 @@ public sealed class ClientCommandsTests
     [DataRow(RefactoringCommands.ShowReferences, $$"""["{{Uri}}", { "line": 4, "character": 12 }, [{ "uri": "{{Uri}}" }]]""", DisplayName = "references: a location without its range")]
     [DataRow(RefactoringCommands.Rename, """[null, { "line": 4, "character": 12 }]""", DisplayName = "rename: a null uri")]
     [DataRow(RefactoringCommands.ShowReferences, $$"""["{{Uri}}", { "line": 4, "character": 12 }, [null]]""", DisplayName = "references: a null location")]
+    [DataRow(RefactoringCommands.GoToLocation, "[]", DisplayName = "location: none")]
+    [DataRow(RefactoringCommands.GoToLocation, $$"""["{{Uri}}"]""", DisplayName = "location: no range")]
+    [DataRow(RefactoringCommands.GoToLocation, """[42, { "start": { "line": 9, "character": 4 }, "end": { "line": 9, "character": 8 } }]""",
+        DisplayName = "location: a uri that isn't a string")]
+    [DataRow(RefactoringCommands.GoToLocation, $$"""["{{Uri}}", { "line": 9, "character": 4 }]""", DisplayName = "location: a position, not a range")]
+    [DataRow(RefactoringCommands.GoToLocation, $$"""["{{Uri}}", { "start": { "line": 9, "character": 4 } }]""",
+        DisplayName = "location: a range without its end")]
     public async Task Arguments_the_command_doesn_t_take_are_refused_and_HexIDE_is_asked_nothing(string command, string arguments)
     {
         var (failure, traced) = await Refusal(() => Run(command, arguments));
@@ -144,6 +177,7 @@ public sealed class ClientCommandsTests
         Assert.AreEqual(Strings.CommandArgumentsUnreadable(command), failure.Message);
         CollectionAssert.Contains(traced, $"RDCore for HexIDE: {SdkFailure(command, Arguments(arguments))}");
         await connection.DidNotReceiveWithAnyArgs().StartRenameAsync(default!, default!, default);
+        await connection.DidNotReceiveWithAnyArgs().GoToLocationAsync(default!, default!, default);
         await connection.DidNotReceiveWithAnyArgs().ShowReferencesAsync(default!, default);
     }
 
@@ -159,6 +193,7 @@ public sealed class ClientCommandsTests
     [TestMethod]
     [DataRow(RefactoringCommands.Rename, $$"""["{{Uri}}", { "line": 4, "character": 12 }]""")]
     [DataRow(RefactoringCommands.ShowReferences, $$"""["{{Uri}}", { "line": 4, "character": 12 }, []]""")]
+    [DataRow(RefactoringCommands.GoToLocation, $$"""["{{Uri}}", { "start": { "line": 9, "character": 4 }, "end": { "line": 9, "character": 8 } }]""")]
     public async Task A_command_after_the_server_was_taken_out_says_so(string command, string arguments)
     {
         var failure = await Assert.ThrowsExactlyAsync<AddinCommandException>(() => Run(command, arguments, connected: false));
@@ -174,11 +209,12 @@ public sealed class ClientCommandsTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-CA");
             Assert.AreEqual("RDCore sent rdcore.rename with arguments it doesn't take.", Strings.CommandArgumentsUnreadable("rdcore.rename"));
-            var english = (Strings.RenameNotStarted, Strings.ServerNotConnected);
+            var english = (Strings.RenameNotStarted, Strings.LocationNotShown, Strings.ServerNotConnected);
 
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-CA");
             Assert.AreEqual("RDCore a envoyé rdcore.rename avec des arguments que cette commande ne prend pas.", Strings.CommandArgumentsUnreadable("rdcore.rename"));
             Assert.AreNotEqual(english.RenameNotStarted, Strings.RenameNotStarted);
+            Assert.AreNotEqual(english.LocationNotShown, Strings.LocationNotShown);
             Assert.AreNotEqual(english.ServerNotConnected, Strings.ServerNotConnected);
         }
         finally

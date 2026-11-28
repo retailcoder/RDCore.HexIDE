@@ -74,6 +74,8 @@ internal static class Strings
 
     public static string RenameNotStarted => Get(nameof(RenameNotStarted));
 
+    public static string LocationNotShown => Get(nameof(LocationNotShown));
+
     public static string ServerNotConnected => Get(nameof(ServerNotConnected));
 
     public static string ProjectTypeTitle => Get(nameof(ProjectTypeTitle));

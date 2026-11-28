@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- the single version source for every project; a release tag must equal v<VersionPrefix>[-suffix], the suffix passed as -p:VersionSuffix. -->
-    <VersionPrefix>0.2.2</VersionPrefix>
+    <VersionPrefix>0.2.3</VersionPrefix>
     <!-- an alpha until said otherwise: the installer's default channel follows the add-in's own build, preview for a prerelease. -->
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha</VersionSuffix>
   </PropertyGroup>
@@ -37,7 +37,7 @@
   <!-- the version of the RDCore.SDK.Protocols package from nuget.org: the platform's protocol, which the add-in talks to the platform
        through. A platform's manifest names the RDCore.SDK it was built with, which the add-in compares with this version. -->
   <PropertyGroup>
-    <RDCoreSdkVersion>0.2.1-alpha</RDCoreSdkVersion>
+    <RDCoreSdkVersion>0.2.3-alpha</RDCoreSdkVersion>
   </PropertyGroup>
 
   <!-- the sources the add-in builds against until they are packages. tools/Get-Dependencies.ps1 fetches them into deps/, at the
@@ -46,7 +46,7 @@
     <DependenciesRoot>$(MSBuildThisFileDirectory)deps/</DependenciesRoot>
     <HexIdeCoreProject>$(DependenciesRoot)HexIDE/IDE/HexIDE.Core/HexIDE.Core.csproj</HexIdeCoreProject>
     <!-- HexIDE shares Avalonia with its add-ins, so the add-in compiles against the version HexIDE ships and carries none of its own. -->
-    <HexIdeAvaloniaVersion>12.1.4</HexIdeAvaloniaVersion>
+    <HexIdeAvaloniaVersion>12.1.6</HexIdeAvaloniaVersion>
     <!-- HexIDE's JSON-RPC: the add-in compiles against it only, to refuse a request with the error code HexIDE passes on as is. -->
     <HexIdeStreamJsonRpcVersion>2.26.150</HexIdeStreamJsonRpcVersion>
     <!-- what StreamJsonRpc pulls in, pinned where HexIDE pins them, above the versions with advisories against them. -->
@@ -60,7 +60,8 @@
   </ItemGroup>
 
   <!-- restore audits every package, the transitive ones included, against nuget.org's advisories of every severity: an advisory is NU1901 (low) to NU1904
-       (critical), naming the package, its version and the advisory. The fix is a version bump of the package, or a pin of the transitive one above it. -->
+       (critical), naming the package, its version and the advisory. The fix is a version bump of the package; for a
+       transitive package, it is a PackageReference of its own at a version above the advisory. -->
   <PropertyGroup>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>

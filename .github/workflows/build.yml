@@ -69,13 +69,64 @@ jobs:
      run: dotnet build RDCore.HexIDE.slnx --configuration Debug
 
    - name: Test (Debug)
+     if: matrix.os != 'ubuntu-latest'
      run: dotnet test RDCore.HexIDE.slnx --configuration Debug --no-build --verbosity normal
+
+   # the tests, in a coverage collector: coverage.cobertura.xml, for the coverage badge.
+   - name: Test (Debug) + coverage
+     if: matrix.os == 'ubuntu-latest'
+     run: |
+       dotnet tool install --global dotnet-coverage
+       dotnet-coverage collect \
+         "dotnet test RDCore.HexIDE.slnx --configuration Debug --no-build --verbosity normal" \
+         --output-format cobertura --output coverage.cobertura.xml
 
    - name: Build (Release)
      run: dotnet build RDCore.HexIDE.slnx --configuration Release
 
    - name: Test (Release)
      run: dotnet test RDCore.HexIDE.slnx --configuration Release --no-build --verbosity normal
+
+   # the badge files are written on every run, so a pull request's run shows them; only a push to main publishes them (the badge job).
+   - name: Coverage badge
+     if: matrix.os == 'ubuntu-latest'
+     run: |
+       dotnet tool install --global dotnet-reportgenerator-globaltool
+       # product code only: our own assemblies (not the tests, not the third-party ones that dotnet-coverage also
+       # instruments), and none of the code generated at build time (resx designers, regex generators).
+       reportgenerator -reports:coverage.cobertura.xml -targetdir:coverage-report \
+         -reporttypes:JsonSummary \
+         "-assemblyfilters:+RDCore.HexIDE;+RDCore.PlatformInstaller" \
+         "-filefilters:-*/obj/*;-*\\obj\\*"
+       pct=$(grep -m1 -oE '"linecoverage": [0-9.]+' coverage-report/Summary.json | grep -oE '[0-9.]+$')
+       echo "RDCore.HexIDE line coverage: ${pct}%"
+       mkdir badge
+       # one shields.io endpoint file per badge: the overall one, and one per project (coverage-<assembly>.json)
+       badge() {
+         n=${2%.*}
+         if   [ "$n" -ge 80 ]; then color=brightgreen
+         elif [ "$n" -ge 60 ]; then color=green
+         elif [ "$n" -ge 40 ]; then color=yellowgreen
+         elif [ "$n" -ge 25 ]; then color=yellow
+         elif [ "$n" -ge 10 ]; then color=orange
+         else color=red
+         fi
+         printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$2" "$color" > "badge/$1.json"
+         echo "$1: $2%"
+       }
+       badge coverage "$pct"
+       jq -r '.coverage.assemblies[] | "\(.name) \(.coverage)"' coverage-report/Summary.json | while read -r name value; do
+         badge "coverage-$name" "$value"
+       done
+
+   - name: Upload coverage badges
+     if: matrix.os == 'ubuntu-latest'
+     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+     with:
+      name: coverage-badges
+      path: badge/*.json
+      if-no-files-found: error
+      retention-days: 7
 
    - name: Package (unsigned)
      if: matrix.os == 'windows-latest'
@@ -89,3 +140,30 @@ jobs:
       name: rdcore-addin-unsigned
       path: artifacts/addins/rdcore
       retention-days: 14
+
+ # the only job that can write to the repo: it runs none of the repo's code, just pushes the badge files built above
+ badge:
+  needs: build-and-test
+  if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  runs-on: ubuntu-latest
+  permissions:
+   contents: write
+
+  steps:
+   - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+     with:
+      name: coverage-badges
+      path: badge
+
+   - name: Publish coverage badge
+     run: |
+       git config --global user.name  'github-actions[bot]'
+       git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+       tmp=$(mktemp -d)
+       cp badge/*.json "$tmp/"
+       cd "$tmp"
+       git init -q
+       git checkout -q -b badges
+       git add ./*.json
+       git commit -q -m 'coverage badge'
+       git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" badges

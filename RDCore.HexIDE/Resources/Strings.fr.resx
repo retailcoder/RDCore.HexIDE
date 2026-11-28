@@ -92,6 +92,9 @@ Télécharger RDCore {0} maintenant? Le téléchargement fait environ {1}, provi
   <data name="RenameNotStarted" xml:space="preserve">
     <value>Le renommage n'a pas commencé : HexIDE n'a pas pu ouvrir le document, ou la position n'y est pas.</value>
   </data>
+  <data name="LocationNotShown" xml:space="preserve">
+    <value>HexIDE n'a pas pu aller à l'emplacement : il n'a pas pu ouvrir le document, ou la plage n'y est pas.</value>
+  </data>
   <data name="ServerNotConnected" xml:space="preserve">
     <value>Le serveur de langage de RDCore n'est pas connecté.</value>
   </data>

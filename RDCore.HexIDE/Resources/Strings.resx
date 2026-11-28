@@ -92,6 +92,9 @@ Download RDCore {0} now? It is about {1}, from {2}, and goes in {3}. Its rdc com
   <data name="RenameNotStarted" xml:space="preserve">
     <value>The rename didn't start: HexIDE couldn't open the document, or the position isn't in it.</value>
   </data>
+  <data name="LocationNotShown" xml:space="preserve">
+    <value>HexIDE couldn't go to the location: it couldn't open the document, or the range isn't in it.</value>
+  </data>
   <data name="ServerNotConnected" xml:space="preserve">
     <value>RDCore's language server isn't connected.</value>
   </data>

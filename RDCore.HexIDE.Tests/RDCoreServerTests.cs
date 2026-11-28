@@ -86,8 +86,9 @@ public sealed class RDCoreServerTests : IDisposable
             $"a pipe name the platform makes, short enough for a macOS socket path: {entry.PipeName}");
         CollectionAssert.AreEqual(
             new[] { "--pipe-name", "{pipe}", "--workspace", "{workspaceUri}", "--client-process-id", "{pid}" }, entry.Arguments!.List);
-        // RD-VBA's modules, the code of an RDForms form among them, and VB6's designed modules.
-        CollectionAssert.AreEquivalent(new[] { ".bas", ".cls", ".frm", ".doccls", ".rdform", ".ctl", ".pag", ".dob" }, entry.Extensions);
+        // RD-VBA's modules, the code of an RDForms form among them, VB6's designed modules, and VBScript's scripts.
+        CollectionAssert.AreEquivalent(new[] { ".bas", ".cls", ".frm", ".doccls", ".rdform", ".ctl", ".pag", ".dob", ".vbs" }, entry.Extensions);
+        Assert.AreEqual("vba", entry.LanguageId, "one entry for every module the server takes, a script too: the server tells a script by its extension");
         Assert.AreEqual(RDCoreServer.BeforeLaunchTimeout, registered.BeforeLaunchTimeout);
         Assert.AreEqual("rdcore/", registered.MessagePrefix);
         CollectionAssert.AreEquivalent(
@@ -99,7 +100,7 @@ public sealed class RDCoreServerTests : IDisposable
             },
             registered.ServerMethods.Keys.ToArray(), "every server-to-client method RDCore's protocol has");
         Assert.AreEqual("rdcore.", registered.CommandPrefix);
-        CollectionAssert.AreEquivalent(new[] { RefactoringCommands.Rename, RefactoringCommands.ShowReferences },
+        CollectionAssert.AreEquivalent(new[] { RefactoringCommands.Rename, RefactoringCommands.GoToLocation, RefactoringCommands.ShowReferences },
             registered.ClientCommands.Keys.ToArray(), "the client-side commands RDCore's code actions and code lenses send");
         Assert.AreSame(connection, server.Connection);
     }
