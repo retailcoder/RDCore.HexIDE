@@ -1,0 +1,25 @@
+# Dependabot opens pull requests each week for the packages and actions of RDCore.HexIDE that have a newer version: one per group below, and one per
+# package otherwise. An action is pinned by its commit, with its version in the comment beside it.
+# Left out: the RDCore.* packages, whose versions Directory.Build.props sets, and the packages HexIDE shares with its add-ins (Avalonia, StreamJsonRpc
+# and the MessagePack packages it pulls in): the add-in compiles against the versions HexIDE ships (Directory.Build.props), which move with HexIDE.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "RDCore.*"
+      - dependency-name: "Avalonia*"
+      - dependency-name: "StreamJsonRpc"
+      - dependency-name: "MessagePack*"
+      - dependency-name: "Nerdbank.MessagePack"
+    groups:
+      mstest:
+        patterns:
+          - "MSTest*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

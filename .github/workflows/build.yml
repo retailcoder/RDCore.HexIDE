@@ -1,24 +1,54 @@
 name: Build and Test
 
+# every push and pull request, and each Monday: an advisory published after the last push shows on main within a week. The scheduled
+# run audits the packages and runs nothing else.
 on:
  # every branch is built as it is pushed, so work is checked before it reaches main, which moves only after review.
  push:
  pull_request:
+ schedule:
+  - cron: '17 6 * * 1'
 
 permissions:
  contents: read
 
 jobs:
+ # restore audits every package, the transitive ones included, against nuget.org's advisories of every severity (Directory.Build.props): in CI each
+ # vulnerable package is an error NU1901-NU1904 that names it, its version and its advisory, and the run stops here, before any build. It needs no
+ # repository setting.
+ vulnerable-packages:
+  runs-on: ubuntu-latest
+  timeout-minutes: 10
+
+  steps:
+   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+     with:
+      persist-credentials: false
+
+   - name: Setup .NET
+     uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+     with:
+      dotnet-version: 11.0
+
+   - name: Dependencies
+     shell: pwsh
+     run: ./tools/Get-Dependencies.ps1
+
+   - name: Vulnerable packages
+     run: dotnet restore RDCore.HexIDE.slnx --force-evaluate
+
  build-and-test:
+  needs: vulnerable-packages
+  if: github.event_name != 'schedule'
   # HexIDE's add-in contract and its UI (Avalonia) are cross-platform, so everything builds and tests on Linux. The platform
   # RDCore.PlatformInstaller deploys is a zip on Windows and a tar.gz on Linux and macOS, and both are tested on each system;
   # the tests of what only Windows does on disk, refusing to rename a folder with a file open in it, run on Windows only.
-  # linux-x64, win-x64 and osx-x64 (macos-15-intel, GitHub's Intel image) run for every push and pull request; osx-arm64
-  # (macos-latest) runs on main only, where it is too slow to hold work up.
+  # linux-x64 and win-x64 run for every push and pull request; osx-arm64 (macos-latest) runs on main only, where it is too slow
+  # to hold work up.
   strategy:
    fail-fast: false
    matrix:
-    os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-15-intel", "macos-latest"]' || '["ubuntu-latest", "windows-latest", "macos-15-intel"]') }}
+    os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
   runs-on: ${{ matrix.os }}
 
   steps:

@@ -8,7 +8,7 @@
     <AssemblyTitle>RDCore Platform Installer</AssemblyTitle>
     <Description>Finds, downloads, verifies and installs the RDCore platform on the machine.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <WarningsAsErrors>CS1591</WarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
