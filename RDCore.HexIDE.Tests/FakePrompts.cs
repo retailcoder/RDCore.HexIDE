@@ -94,15 +94,16 @@ internal sealed class FakeMachine : IMachine
     /// <summary>When set, what each run throws instead.</summary>
     public Exception? Failure { get; set; }
 
-    public List<(string Executable, string[] Arguments)> Runs { get; } = [];
+    public List<(string Executable, string[] Arguments, IReadOnlyDictionary<string, string> Environment)> Runs { get; } = [];
 
     public IReadOnlyList<string> PathFolders => Path;
 
-    public Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
+        TimeSpan timeout, CancellationToken cancellationToken)
     {
         lock (Runs)
         {
-            Runs.Add((executable, arguments.ToArray()));
+            Runs.Add((executable, arguments.ToArray(), new Dictionary<string, string>(environment)));
         }
 
         return Failure is { } failure ? Task.FromException<int>(failure) : Task.FromResult(ExitCode);

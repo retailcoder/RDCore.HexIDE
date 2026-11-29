@@ -14,9 +14,11 @@ internal interface IMachine
     /// </summary>
     /// <param name="executable">The executable's full path.</param>
     /// <param name="arguments">Its arguments, one each.</param>
+    /// <param name="environment">The environment variables to set for it, over the add-in's own.</param>
     /// <param name="timeout">The longest it may run.</param>
     /// <param name="cancellationToken">Stops it.</param>
-    Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken);
+    Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment, TimeSpan timeout,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>The machine the add-in runs on.</summary>
@@ -45,7 +47,8 @@ internal sealed class Machine : IMachine
     }
 
     /// <inheritdoc/>
-    public async Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
+        TimeSpan timeout, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -57,6 +60,10 @@ internal sealed class Machine : IMachine
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
+        }
+        foreach (var (name, value) in environment)
+        {
+            start.Environment[name] = value;
         }
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"{executable} didn't start.");

@@ -428,8 +428,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             }
         }
 
-        var rdc = PlatformFolder.Read(deployed.Root)?.HostService
-            ?? Path.Combine(deployed.Root, "RDCore.CLI", OperatingSystem.IsWindows() ? "rdc.exe" : "rdc");
+        var rdc = PlatformFolder.Read(deployed.Root)?.HostService ?? RdcOf(deployed.Root);
         if (!File.Exists(rdc))
         {
             Trace.TraceWarning($"RDCore for HexIDE: RDCore {deployed.Version.Text} has no rdc at {rdc}, so it isn't put on the PATH.");
@@ -438,7 +437,11 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
 
         try
         {
-            var exitCode = await machine.RunAsync(rdc, ["install", "--path-only"], PathTimeout, CancellationToken.None);
+            // Told its root, as every process of the platform the add-in starts is: an rdc at the root roots itself in its own folder, and
+            // one in the root's RDCore.CLI folder reads the variable, which would otherwise be the one HexIDE runs with, if any.
+            var exitCode = await machine.RunAsync(rdc, ["install", "--path-only"],
+                new Dictionary<string, string> { [RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable] = deployed.Root },
+                PathTimeout, CancellationToken.None);
             if (exitCode != 0)
             {
                 Trace.TraceWarning($"RDCore for HexIDE: {rdc} install --path-only exited with {exitCode}; RDCore runs without it.");
@@ -449,6 +452,16 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             // It didn't start, or ran too long: RDCore runs without it.
             Failures.Record(ex);
         }
+    }
+
+    // The rdc of a platform whose rdcore.json names none: at the platform root, or in the root's RDCore.CLI folder, by the platform's
+    // layout. The one at the root when neither is there.
+    private static string RdcOf(string root)
+    {
+        var name = OperatingSystem.IsWindows() ? "rdc.exe" : "rdc";
+        var atRoot = Path.Combine(root, name);
+        var inCli = Path.Combine(root, "RDCore.CLI", name);
+        return !File.Exists(atRoot) && File.Exists(inCli) ? inCli : atRoot;
     }
 
     // What to tell the user of a failure, in their language; null only for the cancellation of a project that closed.

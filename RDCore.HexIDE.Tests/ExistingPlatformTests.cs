@@ -2,6 +2,7 @@ using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.PlatformInstaller;
 using RDCore.PlatformInstaller.Tests;
+using RDCore.SDK.Client;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -39,18 +40,25 @@ public sealed class ExistingPlatformTests : IDisposable
                 new HttpClient(github ?? new FakeGitHub())),
             prompts, machine);
 
-    // An RDCore as an unpacked release archive leaves one: its rdc in RDCore.CLI, and a release.json naming the RDCore.SDK it
-    // was built with, unless it has none.
-    private string Unpacked(string where, string? sdk = null, bool releaseInfo = true, string? rid = null)
+    // The folder of a platform's rdc in each of RDCore's layouts: in the root's RDCore.CLI folder, or at the root.
+    private const string InCliFolder = "RDCore.CLI";
+    private const string AtRoot = "";
+
+    // rdc's path relative to the platform root, as rdcore.json names it.
+    private static string RdcPath(string rdcFolder, string rdc) => rdcFolder.Length == 0 ? rdc : $"{rdcFolder}/{rdc}";
+
+    // An RDCore as an unpacked release archive leaves one: its rdc in RDCore.CLI unless the test puts it at the root, and a
+    // release.json naming the RDCore.SDK it was built with, unless it has none.
+    private string Unpacked(string where, string? sdk = null, bool releaseInfo = true, string? rid = null, string rdcFolder = InCliFolder)
     {
         var root = Path.Combine(folder, where);
         Directory.CreateDirectory(Path.Combine(root, "RDCore.LanguageServer"));
-        Directory.CreateDirectory(Path.Combine(root, "RDCore.CLI"));
+        Directory.CreateDirectory(Path.Combine(root, rdcFolder));
         var ridProperty = rid is null ? "" : $""", "rid": "{rid}" """;
         File.WriteAllText(Path.Combine(root, "rdcore.json"),
-            $$"""{ "platformVersion": "0.1.0", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe", "hostService": "RDCore.CLI/{{Rdc}}"{{ridProperty}} }""");
+            $$"""{ "platformVersion": "0.1.0", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe", "hostService": "{{RdcPath(rdcFolder, Rdc)}}"{{ridProperty}} }""");
         File.WriteAllText(Path.Combine(root, "RDCore.LanguageServer", "RDCore.LanguageServer.exe"), "");
-        File.WriteAllText(Path.Combine(root, "RDCore.CLI", Rdc), "");
+        File.WriteAllText(Path.Combine(root, rdcFolder, Rdc), "");
         if (releaseInfo)
         {
             File.WriteAllText(Path.Combine(root, "release.json"), FakeGitHub.ReleaseInfo(sdk ?? FakeGitHub.Sdk));
@@ -93,11 +101,13 @@ public sealed class ExistingPlatformTests : IDisposable
     }
 
     [TestMethod]
-    public async Task A_compatible_RDCore_on_the_PATH_is_used_once_the_user_chooses_it_with_no_download_and_kept_for_the_next_start()
+    [DataRow(InCliFolder, DisplayName = "rdc in RDCore.CLI")]
+    [DataRow(AtRoot, DisplayName = "rdc at the platform root")]
+    public async Task A_compatible_RDCore_on_the_PATH_is_used_once_the_user_chooses_it_with_no_download_and_kept_for_the_next_start(string rdcFolder)
     {
-        var unpacked = Unpacked("archive");
+        var unpacked = Unpacked("archive", rdcFolder: rdcFolder);
         machine.Path.Add(Path.Combine(folder, "elsewhere"));
-        machine.Path.Add(Path.Combine(unpacked, "RDCore.CLI"));
+        machine.Path.Add(Path.Combine(unpacked, rdcFolder));
         prompts.FoundAnswers.Enqueue(PlatformAnswer.UseFound);
         var github = new FakeGitHub().Release("v0.1.0");
 
@@ -267,25 +277,32 @@ public sealed class ExistingPlatformTests : IDisposable
         Assert.AreEqual(0, prompts.Told.Count + prompts.Asked.Count + prompts.FoundAsked.Count);
     }
 
-    // A platform whose rdcore.json names its rdc, as RDCore's does.
-    private static FakeGitHub WithRdc(string tag)
+    // A platform with its rdc in rdcFolder, whose rdcore.json names it, as RDCore's does, unless named is false.
+    private static FakeGitHub WithRdc(string tag, string rdcFolder = InCliFolder, bool named = true)
     {
         var version = tag.TrimStart('v');
         var entries = FakeGitHub.Platform(version);
+        var hostService = named ? $$""", "hostService": "{{RdcPath(rdcFolder, Rdc)}}" """ : "";
         entries["rdcore.json"] =
-            $$"""{ "platformVersion": "{{version}}", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe", "hostService": "RDCore.CLI/rdc.exe" }""";
-        entries["RDCore.CLI/rdc.exe"] = "";
+            $$"""{ "platformVersion": "{{version}}", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe"{{hostService}} }""";
+        entries[RdcPath(rdcFolder, Rdc)] = "";
         return new FakeGitHub().Release(tag, entries: entries);
     }
 
     [TestMethod]
-    public async Task Once_a_deployed_version_is_the_one_in_use_its_rdc_puts_itself_on_the_PATH()
+    [DataRow(InCliFolder, true, DisplayName = "rdc in RDCore.CLI, named by rdcore.json")]
+    [DataRow(AtRoot, true, DisplayName = "rdc at the platform root, named by rdcore.json")]
+    [DataRow(InCliFolder, false, DisplayName = "rdc in RDCore.CLI, named by none")]
+    [DataRow(AtRoot, false, DisplayName = "rdc at the platform root, named by none")]
+    public async Task Once_a_deployed_version_is_the_one_in_use_its_rdc_puts_itself_on_the_PATH_told_its_platform_root(string rdcFolder,
+        bool named)
     {
-        var choice = await Source(WithRdc("v0.1.0")).GetAsync(TestContext.CancellationToken);
+        var choice = await Source(WithRdc("v0.1.0", rdcFolder, named)).GetAsync(TestContext.CancellationToken);
 
-        var (executable, arguments) = machine.Runs.Single();
-        Assert.AreEqual(Path.Combine(choice!.Root, "RDCore.CLI", "rdc.exe"), executable);
+        var (executable, arguments, environment) = machine.Runs.Single();
+        Assert.AreEqual(Path.Combine(choice!.Root, rdcFolder, Rdc), executable);
         CollectionAssert.AreEqual(new[] { "install", "--path-only" }, arguments);
+        Assert.AreEqual(choice.Root, environment[RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable]);
     }
 
     [TestMethod]
