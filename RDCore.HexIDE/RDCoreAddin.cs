@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using Avalonia.Threading;
 using HexIDE.Addins;
 using RDCore.HexIDE.Debugging;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Projects;
+using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
+using RDCore.HexIDE.Testing;
 using RDCore.PlatformInstaller;
 
 namespace RDCore.HexIDE;
@@ -20,6 +23,12 @@ public sealed class RDCoreAddin : IAddin
     private RDCoreProjectType? projectType;
     private IDisposable? projectTypeRegistration;
     private IDisposable? debugLaunchRegistration;
+    private IToolWindowHandle? testExplorer;
+    private IDisposable? testExplorerMenu;
+    private IDisposable? testExplorerCommand;
+
+    /// <summary>The Test Explorer's tool window and command.</summary>
+    internal const string TestExplorerId = "rdcore.testExplorer";
 
     /// <inheritdoc/>
     public void Initialize(IHexIdeHost host)
@@ -43,6 +52,13 @@ public sealed class RDCoreAddin : IAddin
         var platform = new PlatformSource(settings, AddinSettings.DefaultPath, installer, prompts, new Machine());
         server = new RDCoreServer(host, platform, prompts);
         debugLaunchRegistration = host.RegisterDebugLaunch(new RDCoreDebugLaunch(platform).Launch);
+
+        // The Test Explorer, under Add-ins > RDCore and as a command, over the test protocol of whichever server is registered.
+        var explorer = new TestExplorerViewModel(() => server?.Tests, change => Dispatcher.UIThread.Post(change));
+        testExplorer = host.ToolWindows.Register(TestExplorerId, Strings.TestExplorerTitle, null, () => new TestExplorerView(explorer,
+            (document, line, column) => host.Editor.NavigateTo(document.LocalPath, line, column, null)));
+        testExplorerMenu = host.Menus.Add("AddIns/RDCore", Strings.TestExplorerTitle, null, testExplorer.Show);
+        testExplorerCommand = host.RegisterCommand(TestExplorerId, Strings.TestExplorerTitle, testExplorer.Show);
 
         host.Events.ProjectLoaded += OnProjectLoaded;
         host.Events.ProjectUnloaded += OnProjectUnloaded;
@@ -70,6 +86,9 @@ public sealed class RDCoreAddin : IAddin
             host.Events.ProjectLoaded -= OnProjectLoaded;
             host.Events.ProjectUnloaded -= OnProjectUnloaded;
         }
+        testExplorerCommand?.Dispose();
+        testExplorerMenu?.Dispose();
+        testExplorer?.Dispose();
         server?.Dispose();
         debugLaunchRegistration?.Dispose();
         projectTypeRegistration?.Dispose();

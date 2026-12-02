@@ -18,6 +18,8 @@
   <ItemGroup>
     <!-- the platform's protocol, and nothing of the SDK's language server: no OmniSharp ships with the add-in. -->
     <PackageReference Include="RDCore.SDK.Protocols" Version="$(RDCoreSdkVersion)" />
+    <!-- the unit testing extension's test protocol: its records only, which depend on nothing. -->
+    <PackageReference Include="RDCore.UnitTesting.Protocol" Version="$(RDCoreUnitTestingProtocolVersion)" />
     <!-- HexIDE's own Avalonia is the one loaded, for the same reason. -->
     <PackageReference Include="Avalonia" Version="$(HexIdeAvaloniaVersion)" ExcludeAssets="runtime" />
     <!-- HexIDE's own StreamJsonRpc is the one loaded too: an add-in assembly the package doesn't carry resolves to HexIDE's,

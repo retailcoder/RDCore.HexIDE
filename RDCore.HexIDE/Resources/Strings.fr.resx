@@ -183,4 +183,49 @@ L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonction
 
 L'add-in cherche un autre RDCore, ou propose d'en installer un.</value>
   </data>
+  <data name="TestsNotConnected" xml:space="preserve">
+    <value>Ouvrez un projet RDCore pour en voir les tests.</value>
+  </data>
+  <data name="TestsFinding" xml:space="preserve">
+    <value>Recherche des tests...</value>
+  </data>
+  <data name="TestsNotFound" xml:space="preserve">
+    <value>Aucun test dans l'espace de travail.</value>
+  </data>
+  <data name="TestsFound" xml:space="preserve">
+    <value>Tests : {0}</value>
+  </data>
+  <data name="TestsRunning" xml:space="preserve">
+    <value>Exécution de {0}...</value>
+  </data>
+  <data name="TestsRan" xml:space="preserve">
+    <value>Réussis : {0} | Échoués : {1} | Non concluants : {2} | Ignorés : {3}</value>
+  </data>
+  <data name="TestsCancelled" xml:space="preserve">
+    <value>Annulé. Les résultats obtenus jusqu'ici restent.</value>
+  </data>
+  <data name="TestsFailed" xml:space="preserve">
+    <value>Impossible de trouver ou d'exécuter les tests : {0}</value>
+  </data>
+  <data name="TestsDuration" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="TestsRunAll" xml:space="preserve">
+    <value>Tout exécuter</value>
+  </data>
+  <data name="TestsRunFailed" xml:space="preserve">
+    <value>Exécuter les échecs</value>
+  </data>
+  <data name="TestsRunSelected" xml:space="preserve">
+    <value>Exécuter la sélection</value>
+  </data>
+  <data name="TestsRefresh" xml:space="preserve">
+    <value>Actualiser</value>
+  </data>
+  <data name="TestsCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="TestExplorerTitle" xml:space="preserve">
+    <value>Explorateur de tests</value>
+  </data>
 </root>

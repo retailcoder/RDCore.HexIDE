@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using HexIDE.Addins;
 using RDCore.SDK.Client;
+using RDCore.UnitTesting.Protocol;
 using StreamJsonRpc;
 using StreamJsonRpc.Protocol;
 
@@ -19,7 +20,10 @@ namespace RDCore.HexIDE.Server;
 /// </remarks>
 internal sealed class ConnectionChannel : IRDCorePlatformChannel
 {
-    /// <summary>The server-to-client requests and notifications RDCore's protocol has.</summary>
+    /// <summary>
+    /// The server-to-client requests and notifications RDCore's protocol has, and the unit testing extension's results, which the
+    /// language server relays (<see cref="TestRequests.Result"/>).
+    /// </summary>
     public static readonly IReadOnlyList<string> ServerToClient =
     [
         RDCorePlatformProtocol.SessionMessageBox,
@@ -27,6 +31,7 @@ internal sealed class ConnectionChannel : IRDCorePlatformChannel
         RDCorePlatformProtocol.RubberduckIndenterSettings,
         RDCorePlatformProtocol.RubberduckIndenterSettingsApply,
         RDCorePlatformProtocol.ListSettingValue,
+        TestRequests.Result,
     ];
 
     private readonly ConcurrentDictionary<string, Func<JsonElement?, CancellationToken, Task<JsonElement?>>> handlers = new();

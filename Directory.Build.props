@@ -40,6 +40,12 @@
     <RDCoreSdkVersion>0.2.4-alpha</RDCoreSdkVersion>
   </PropertyGroup>
 
+  <!-- the version of the RDCore.UnitTesting.Protocol package from nuget.org: the test protocol of RDCore's unit testing extension,
+       which the Test Explorer finds and runs tests with. -->
+  <PropertyGroup>
+    <RDCoreUnitTestingProtocolVersion>0.1.0-alpha</RDCoreUnitTestingProtocolVersion>
+  </PropertyGroup>
+
   <!-- the sources the add-in builds against until they are packages. tools/Get-Dependencies.ps1 fetches them into deps/, at the
        commits tools/dependencies.json pins: those two files and these properties are the only places that name them. -->
   <PropertyGroup>
