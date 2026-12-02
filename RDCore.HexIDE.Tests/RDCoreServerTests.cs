@@ -11,6 +11,7 @@ using RDCore.PlatformInstaller.Tests;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Semantics.Refactoring;
+using RDCore.UnitTesting.Protocol;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -97,8 +98,9 @@ public sealed class RDCoreServerTests : IDisposable
                 RDCorePlatformProtocol.SessionMessageBox, RDCorePlatformProtocol.SessionInputBox,
                 RDCorePlatformProtocol.RubberduckIndenterSettings, RDCorePlatformProtocol.RubberduckIndenterSettingsApply,
                 RDCorePlatformProtocol.ListSettingValue,
+                TestRequests.Result,
             },
-            registered.ServerMethods.Keys.ToArray(), "every server-to-client method RDCore's protocol has");
+            registered.ServerMethods.Keys.ToArray(), "every server-to-client method RDCore's protocol has, and the test results it relays");
         Assert.AreEqual("rdcore.", registered.CommandPrefix);
         CollectionAssert.AreEquivalent(new[] { RefactoringCommands.Rename, RefactoringCommands.GoToLocation, RefactoringCommands.ShowReferences },
             registered.ClientCommands.Keys.ToArray(), "the client-side commands RDCore's code actions and code lenses send");

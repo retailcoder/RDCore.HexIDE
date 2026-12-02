@@ -177,7 +177,7 @@ public sealed class TestExplorerTests
         await explorer.RunAllAsync();
         var project = Discovery.Projects[0];
         var module = project.Modules[0];
-        server.Discovery = Discovery with { Projects = [project with { Modules = [module with { Tests = module.Tests[1..] }] }] };
+        server.Discovery = Discovery with { Projects = [project with { Modules = [module with { Tests = [.. module.Tests.Skip(1)] }] }] };
 
         await explorer.RefreshAsync();
 
