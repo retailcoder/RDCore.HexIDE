@@ -41,12 +41,13 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// The RDCore.SDK version its <c>rdcore-&lt;version&gt;-&lt;rid&gt;.release.json</c> says the platform was built with: null for
     /// <see cref="Sdk"/>, <see cref="NoSdk"/> for a <c>release.json</c> without an <c>sdk</c>.
     /// </param>
+    /// <param name="protocols">The RDCore.SDK.Protocols version that <c>release.json</c> says the platform was built with, when it says one.</param>
     /// <param name="releaseInfo">Whether the release has its <c>release.json</c> beside its archive.</param>
     /// <param name="releaseInfoDigest">The digest SHA256SUMS lists for the <c>release.json</c>, when it isn't its own.</param>
     public FakeGitHub Release(string tag, bool prerelease = false, bool draft = false, string rid = "win-x64",
         IReadOnlyDictionary<string, string>? entries = null, string? digest = null, long? listedSize = null,
         string host = "github.com", bool binaryMarker = false, bool tarGz = false, byte[]? archive = null,
-        string? sdk = null, bool releaseInfo = true, string? releaseInfoDigest = null)
+        string? sdk = null, bool releaseInfo = true, string? releaseInfoDigest = null, string? protocols = null)
     {
         var version = tag.TrimStart('v');
         var download = $"https://{host}/rubberduck-vba/RDCore/releases/download/{tag}";
@@ -56,7 +57,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
         var sumsUrl = $"{download}/SHA256SUMS";
         var infoName = $"rdcore-{version}-{rid}.release.json";
         var infoUrl = $"{download}/{infoName}";
-        var info = Encoding.UTF8.GetBytes(ReleaseInfo(sdk ?? Sdk));
+        var info = Encoding.UTF8.GetBytes(ReleaseInfo(sdk ?? Sdk, protocols));
         files[zipUrl] = zip;
         files[infoUrl] = info;
         files[sumsUrl] = Encoding.UTF8.GetBytes(
@@ -89,9 +90,13 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// A release's <c>release.json</c>, as RDCore's release workflow writes one, saying the platform was built with RDCore.SDK
     /// <paramref name="sdk"/>; one without an <c>sdk</c> for <see cref="NoSdk"/>.
     /// </summary>
-    public static string ReleaseInfo(string sdk) => sdk.Length == 0
-        ? """{ "schema": 1, "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" } }"""
-        : $$"""{ "schema": 1, "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" }, "sdk": { "package": "RDCore.SDK", "version": "{{sdk}}" } }""";
+    public static string ReleaseInfo(string sdk, string? protocols = null) =>
+        $$"""{ "schema": 1, "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" }{{Entry("sdk", "RDCore.SDK", sdk)}}{{Entry("protocols", "RDCore.SDK.Protocols", protocols)}} }""";
+
+    // A package entry of a release.json, or nothing for a version that is null or empty.
+    private static string Entry(string member, string package, string? version) => string.IsNullOrEmpty(version)
+        ? ""
+        : $$""", "{{member}}": { "package": "{{package}}", "version": "{{version}}" }""";
 
     /// <summary>A zip of <paramref name="entries"/>, as a release's would be.</summary>
     public static byte[] ZipOf(IReadOnlyDictionary<string, string> entries) => Zip(entries);

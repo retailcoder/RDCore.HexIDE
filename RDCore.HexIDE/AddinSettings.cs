@@ -20,7 +20,7 @@ internal sealed record AddinSettings
     /// <item>a development build, such as a build's <c>artifacts/rdcore-dev</c>, which has no <c>release.json</c>: for working on
     /// RDCore itself, and before any release is published. It runs as it is.</item>
     /// <item>an RDCore the user chose, already on the machine (<see cref="SavePlatformRoot"/>): a release's platform, which has a
-    /// <c>release.json</c>. It runs while it was built with an RDCore.SDK compatible with the add-in's own.</item>
+    /// <c>release.json</c>. It runs while it was built with an RDCore.SDK.Protocols compatible with the add-in's own.</item>
     /// </list>
     /// Nothing is downloaded while it is set and runs.
     /// </summary>
@@ -50,10 +50,10 @@ internal sealed record AddinSettings
             .Split('+')[0].Contains('-') ?? false;
 
     /// <summary>
-    /// The version of the RDCore.SDK package the add-in runs with, as the SDK says it (<see cref="RDCoreSdk.Version"/>): the
-    /// installer offers only a platform built with a compatible one.
+    /// The version of the RDCore.SDK.Protocols package the add-in runs with, as the package says it
+    /// (<see cref="RDCoreSdk.Version"/>): the installer offers only a platform built with a compatible one.
     /// </summary>
-    public static PlatformVersion SdkVersion => RDCoreSdk.Version;
+    public static PlatformVersion ProtocolsVersion => RDCoreSdk.Version;
 
     /// <summary>
     /// Writes <paramref name="platformRoot"/> as the <c>platformRoot</c> of the settings at <paramref name="path"/>, or takes it out

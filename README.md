@@ -33,7 +33,7 @@ When an RDCore project opens, or a run starts, the add-in looks for RDCore's pla
 3. An `rdc` on your PATH outside that folder, as an unpacked release archive leaves one. The add-in asks whether to use it, to install RDCore instead, or to locate another one.
 4. Otherwise, the newest release, downloaded from RDCore's GitHub releases once you agree, or an RDCore you locate instead.
 
-An RDCore found on your PATH, or one you locate, is used only when it was built for your machine, with an RDCore.SDK compatible with the add-in's RDCore.SDK.Protocols, as its `release.json` says: the same major and minor versions before 1.0, and the same major version from 1.0. An RDCore you chose is checked again at each start: when it no longer suits the add-in, the add-in says so and looks for another.
+An RDCore found on your PATH, or one you locate, is used only when it was built for your machine, with an RDCore.SDK.Protocols compatible with the add-in's, as the `protocols` of its `release.json` says: the same major and minor versions before 1.0, and the same major version from 1.0. An RDCore you chose is checked again at each start: when it no longer suits the add-in, the add-in says so and looks for another.
 
 The add-in installs RDCore in that folder, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed while an RDCore already on the machine is in use, so there is never a second copy of it.
 
@@ -77,7 +77,7 @@ Two settings are for working on RDCore and on the add-in. The add-in reads them 
 ```
 
 - `platformRoot` runs the platform at that folder, such as a build's `artifacts/rdcore-dev`, instead of an installed one. Nothing is downloaded while it is set, and it wins over `developmentFeed`. A development build has no `release.json` and runs as it is; a folder with one, as a release's platform has, runs while it suits the add-in.
-- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -SdkVersion 0.2.1-alpha` writes one: `-SdkVersion` names the RDCore.SDK version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK compatible with the add-in's RDCore.SDK.Protocols, as it does for a published release.
+- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -ProtocolsVersion 0.3.2-alpha` writes one: `-ProtocolsVersion` names the RDCore.SDK.Protocols version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK.Protocols compatible with the add-in's, as it does for a published release.
 
 ## See also
 

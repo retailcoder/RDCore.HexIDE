@@ -12,11 +12,13 @@ namespace RDCore.PlatformInstaller;
 /// <param name="RuntimeIdentifier">The runtime identifier its <c>rdcore.json</c> names, or null when it names none.</param>
 /// <param name="HostService">The full path of the <c>rdc</c> executable its <c>rdcore.json</c> names, or null when it names none.</param>
 /// <param name="HasReleaseInfo">Whether it has a <c>release.json</c>, as a release's platform has and a development build doesn't.</param>
-/// <param name="SdkVersion">
-/// The RDCore.SDK version its <c>release.json</c> says it was built with, or null when it says none, or isn't a release manifest.
+/// <param name="ProtocolsVersion">
+/// The RDCore.SDK.Protocols version its <c>release.json</c> says it was built with (<see cref="PlatformReleaseManifest.ProtocolsVersion"/>,
+/// which reads the <c>sdk</c> entry of a release.json that has no <c>protocols</c>), or null when it says none, or isn't a release
+/// manifest. It is the SDK's version when the release.json has no <c>protocols</c>: never print it as a Protocols version.
 /// </param>
 public sealed record PlatformFolder(string Root, string Version, string? RuntimeIdentifier, string? HostService, bool HasReleaseInfo,
-    PlatformVersion? SdkVersion)
+    PlatformVersion? ProtocolsVersion)
 {
     /// <summary>
     /// The platform at <paramref name="root"/>, or null when the folder isn't one: it has no <c>rdcore.json</c> that can be
@@ -40,7 +42,7 @@ public sealed record PlatformFolder(string Root, string Version, string? Runtime
                 ? Path.GetFullPath(Path.Combine(full, named.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar)))
                 : null;
             return new PlatformFolder(full, manifest.PlatformVersion, NoneIfEmpty(manifest.RuntimeIdentifier), host, hasReleaseInfo,
-                hasReleaseInfo ? SdkOf(full) : null);
+                hasReleaseInfo ? ProtocolsOf(full) : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
@@ -48,12 +50,12 @@ public sealed record PlatformFolder(string Root, string Version, string? Runtime
         }
     }
 
-    // a release.json that is too big, or isn't one, says nothing of the RDCore.SDK: its folder is still one that has one.
-    private static PlatformVersion? SdkOf(string root)
+    // a release.json that is too big, or isn't one, says nothing of the RDCore.SDK.Protocols: its folder is still one that has one.
+    private static PlatformVersion? ProtocolsOf(string root)
     {
         try
         {
-            return PlatformReleaseManifest.Read(root)?.SdkVersion;
+            return PlatformReleaseManifest.Read(root)?.ProtocolsVersion;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -62,11 +64,11 @@ public sealed record PlatformFolder(string Root, string Version, string? Runtime
     }
 
     /// <summary>
-    /// Whether it was built with an RDCore.SDK compatible with <paramref name="sdk"/>, the one a client was built with, by the
-    /// SDK's rule (<see cref="PlatformVersion.IsCompatibleWith"/>). One that doesn't say isn't.
+    /// Whether it was built with an RDCore.SDK.Protocols compatible with <paramref name="protocols"/>, the one a client was built
+    /// with, by the package's rule (<see cref="PlatformVersion.IsCompatibleWith"/>). One that doesn't say isn't.
     /// </summary>
-    /// <param name="sdk">The RDCore.SDK version the client was built with.</param>
-    public bool IsBuiltWith(PlatformVersion sdk) => SdkVersion is { } built && built.IsCompatibleWith(sdk);
+    /// <param name="protocols">The RDCore.SDK.Protocols version the client was built with.</param>
+    public bool IsBuiltWith(PlatformVersion protocols) => ProtocolsVersion is { } built && built.IsCompatibleWith(protocols);
 
     /// <summary>Whether it was built for <paramref name="runtimeIdentifier"/>; one whose <c>rdcore.json</c> names none is taken to be.</summary>
     /// <param name="runtimeIdentifier">The runtime identifier, as <see cref="PlatformInstallerOptions.MachineRuntimeIdentifier"/>.</param>
