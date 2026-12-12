@@ -134,10 +134,10 @@ internal static class Strings
 
     public static string NotAPlatformFolder => Get(nameof(NotAPlatformFolder));
 
-    public static string SdkUnknown => Get(nameof(SdkUnknown));
+    public static string ProtocolsUnknown => Get(nameof(ProtocolsUnknown));
 
-    /// <summary>{0}: the RDCore.SDK version it was built with; {1}: the versions the add-in works with, as <c>0.1.x</c>.</summary>
-    public static string SdkIncompatible(string built, string range) => Format(nameof(SdkIncompatible), built, range);
+    /// <summary>{0}: the RDCore.SDK.Protocols versions the add-in works with, as <c>0.1.x</c>.</summary>
+    public static string ProtocolsIncompatible(string range) => Format(nameof(ProtocolsIncompatible), range);
 
     /// <summary>{0}: the runtime identifier it was built for; {1}: the machine's.</summary>
     public static string OtherSystem(string built, string machine) => Format(nameof(OtherSystem), built, machine);

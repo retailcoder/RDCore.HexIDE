@@ -27,7 +27,7 @@ internal sealed class PlatformUnavailableException(string message, Exception? in
 /// <remarks>
 /// <para>
 /// <b>Only an RDCore that suits the add-in.</b> One found on the PATH, or located, is used only when it was built for this
-/// machine, with an RDCore.SDK compatible with the add-in's own, as its <c>release.json</c> says. The add-in doesn't update
+/// machine, with an RDCore.SDK.Protocols compatible with the add-in's own, as its <c>release.json</c> says. The add-in doesn't update
 /// one it uses: it checks it again at each start, and when it doesn't suit the add-in, it says so and looks for another.
 /// </para>
 /// <para>
@@ -270,15 +270,15 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             return Strings.OtherSystem(platform.RuntimeIdentifier!, machineRid);
         }
 
-        if (platform.SdkVersion is not { } built)
+        if (platform.ProtocolsVersion is null)
         {
-            return Strings.SdkUnknown;
+            return Strings.ProtocolsUnknown;
         }
 
-        var sdk = AddinSettings.SdkVersion;
-        return platform.IsBuiltWith(sdk)
+        var protocols = AddinSettings.ProtocolsVersion;
+        return platform.IsBuiltWith(protocols)
             ? null
-            : Strings.SdkIncompatible(built.Text, sdk.CompatibleRange);
+            : Strings.ProtocolsIncompatible(protocols.CompatibleRange);
     }
 
     private static bool IsInside(string path, string root)

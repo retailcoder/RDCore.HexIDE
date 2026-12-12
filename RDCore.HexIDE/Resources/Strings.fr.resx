@@ -169,11 +169,11 @@ L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonction
   <data name="NotAPlatformFolder" xml:space="preserve">
     <value>ce n'est pas une plateforme RDCore : il n'y a pas de rdcore.json, ou pas le serveur de langage que nomme son rdcore.json.</value>
   </data>
-  <data name="SdkUnknown" xml:space="preserve">
-    <value>elle ne dit pas avec quel RDCore.SDK elle a été bâtie : il n'y a pas de release.json, ou son release.json n'a pas de sdk.</value>
+  <data name="ProtocolsUnknown" xml:space="preserve">
+    <value>elle ne dit pas, sous une forme que cet add-in lit, pour quel RDCore.SDK.Protocols elle a été bâtie.</value>
   </data>
-  <data name="SdkIncompatible" xml:space="preserve">
-    <value>elle a été bâtie avec RDCore.SDK {0}, et cette version de l'add-in fonctionne avec RDCore.SDK {1}.</value>
+  <data name="ProtocolsIncompatible" xml:space="preserve">
+    <value>elle a été bâtie pour un autre RDCore.SDK.Protocols, et cette version de l'add-in fonctionne avec RDCore.SDK.Protocols {0}.</value>
   </data>
   <data name="OtherSystem" xml:space="preserve">
     <value>elle a été bâtie pour {0}, et ce poste est {1}.</value>

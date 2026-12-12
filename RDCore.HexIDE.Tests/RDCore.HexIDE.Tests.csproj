@@ -27,8 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- the RDCore.SDK version the add-in is built with, which the SDK stamps into the assemblies it loads. -->
-    <AssemblyMetadata Include="RDCoreSdkVersion" Value="$(RDCoreSdkVersion)" />
+    <!-- the RDCore.SDK.Protocols version the add-in is built with, which the package stamps into the assemblies it loads. -->
+    <AssemblyMetadata Include="RDCoreSdkProtocolsVersion" Value="$(RDCoreSdkProtocolsVersion)" />
   </ItemGroup>
 
   <ItemGroup>

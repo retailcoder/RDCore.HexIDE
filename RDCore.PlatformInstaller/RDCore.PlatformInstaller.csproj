@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="RDCore.SDK.Protocols" Version="$(RDCoreSdkVersion)" />
+    <PackageReference Include="RDCore.SDK.Protocols" Version="$(RDCoreSdkProtocolsVersion)" />
   </ItemGroup>
 
   <ItemGroup>

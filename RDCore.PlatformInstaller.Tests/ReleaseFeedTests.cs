@@ -6,13 +6,13 @@ namespace RDCore.PlatformInstaller.Tests;
 public class ReleaseFeedTests
 {
     private static ReleaseFeed Feed(FakeGitHub github, ReleaseChannel channel = ReleaseChannel.Stable, string rid = "win-x64",
-        string? sdk = null, long maxReleaseInfoBytes = 4L << 20) =>
+        string? protocols = null, long maxReleaseInfoBytes = 4L << 20) =>
         new(new HttpClient(github), new PlatformInstallerOptions
         {
             Root = Path.GetTempPath(),
             Channel = channel,
             RuntimeIdentifier = rid,
-            SdkVersion = sdk is null ? null : PlatformVersion.Parse(sdk),
+            ProtocolsVersion = protocols is null ? null : PlatformVersion.Parse(protocols),
             MaxReleaseInfoBytes = maxReleaseInfoBytes,
         });
 
@@ -24,10 +24,30 @@ public class ReleaseFeedTests
             .Release("v0.1.1", sdk: "0.1.1-alpha")
             .Release("v0.2.0", sdk: "0.2.0-alpha");
 
-        var latest = await Feed(github, sdk: "0.1.1-alpha").FindLatestAsync(TestContext.CancellationToken);
+        var latest = await Feed(github, protocols: "0.1.1-alpha").FindLatestAsync(TestContext.CancellationToken);
 
         Assert.AreEqual("0.1.1", latest?.Version.Text);
         Assert.IsFalse(github.Requests.Any(request => request.AbsolutePath.EndsWith(".zip")), "no archive is downloaded to choose");
+    }
+
+    [TestMethod]
+    public async Task A_release_built_on_a_newer_SDK_with_a_compatible_Protocols_is_offered_and_one_with_another_Protocols_minor_is_not()
+    {
+        var github = new FakeGitHub()
+            .Release("v0.1.0", sdk: "0.4.0-alpha", protocols: "0.3.5-alpha")
+            .Release("v0.1.1", sdk: "0.3.0-alpha", protocols: "0.4.0-alpha");
+
+        var latest = await Feed(github, protocols: "0.3.2-alpha").FindLatestAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual("0.1.0", latest?.Version.Text);
+    }
+
+    [TestMethod]
+    public async Task A_release_with_a_malformed_protocols_entry_is_not_offered_even_when_its_sdk_matches()
+    {
+        var github = new FakeGitHub().Release("v0.1.0", sdk: "0.3.2-alpha", protocols: "not a version");
+
+        Assert.IsNull(await Feed(github, protocols: "0.3.2-alpha").FindLatestAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -35,7 +55,7 @@ public class ReleaseFeedTests
     {
         var github = new FakeGitHub().Release("v0.2.0", sdk: "0.2.0-alpha").Release("v1.0.0", sdk: "1.0.0");
 
-        Assert.IsNull(await Feed(github, sdk: "0.1.1-alpha").FindLatestAsync(TestContext.CancellationToken));
+        Assert.IsNull(await Feed(github, protocols: "0.1.1-alpha").FindLatestAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -43,7 +63,7 @@ public class ReleaseFeedTests
     {
         var github = new FakeGitHub().Release("v0.1.0").Release("v0.1.1", sdk: FakeGitHub.NoSdk);
 
-        Assert.AreEqual("0.1.0", (await Feed(github, sdk: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
+        Assert.AreEqual("0.1.0", (await Feed(github, protocols: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
     }
 
     [TestMethod]
@@ -51,7 +71,7 @@ public class ReleaseFeedTests
     {
         var github = new FakeGitHub().Release("v0.1.0").Release("v0.1.1", releaseInfo: false);
 
-        Assert.AreEqual("0.1.0", (await Feed(github, sdk: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
+        Assert.AreEqual("0.1.0", (await Feed(github, protocols: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
     }
 
     [TestMethod]
@@ -59,7 +79,7 @@ public class ReleaseFeedTests
     {
         var github = new FakeGitHub().Release("v0.1.0").Release("v0.1.1", releaseInfoDigest: new string('0', 64));
 
-        Assert.AreEqual("0.1.0", (await Feed(github, sdk: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
+        Assert.AreEqual("0.1.0", (await Feed(github, protocols: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken))?.Version.Text);
     }
 
     [TestMethod]
@@ -69,7 +89,7 @@ public class ReleaseFeedTests
     {
         var github = new FakeGitHub { Unsized = unsized }.Release("v0.1.0");
 
-        Assert.IsNull(await Feed(github, sdk: FakeGitHub.Sdk, maxReleaseInfoBytes: 16).FindLatestAsync(TestContext.CancellationToken));
+        Assert.IsNull(await Feed(github, protocols: FakeGitHub.Sdk, maxReleaseInfoBytes: 16).FindLatestAsync(TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -78,7 +98,7 @@ public class ReleaseFeedTests
         var github = new FakeGitHub().Release("v0.2.0", sdk: "0.2.0-alpha");
 
         Assert.AreEqual("0.2.0",
-            (await Feed(github, sdk: "0.1.1-alpha").FindAsync(PlatformVersion.Parse("0.2.0"), TestContext.CancellationToken))?.Version.Text);
+            (await Feed(github, protocols: "0.1.1-alpha").FindAsync(PlatformVersion.Parse("0.2.0"), TestContext.CancellationToken))?.Version.Text);
     }
 
     private static FakeGitHub Releases() => new FakeGitHub()
