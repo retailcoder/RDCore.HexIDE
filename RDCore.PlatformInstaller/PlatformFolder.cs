@@ -14,7 +14,7 @@ namespace RDCore.PlatformInstaller;
 /// <param name="HasReleaseInfo">Whether it has a <c>release.json</c>, as a release's platform has and a development build doesn't.</param>
 /// <param name="ProtocolsVersion">
 /// The RDCore.SDK.Protocols version its <c>release.json</c> says it was built with (<see cref="PlatformReleaseManifest.ProtocolsVersion"/>,
-/// which reads the <c>sdk</c> entry of a release.json that has no <c>protocols</c>), or null when it says none, or isn't a release
+/// which reads the <c>sdk</c> entry of a release.json that has no <c>protocols</c>), or null when it says none, or is not a release
 /// manifest. It is the SDK's version when the release.json has no <c>protocols</c>: never print it as a Protocols version.
 /// </param>
 public sealed record PlatformFolder(string Root, string Version, string? RuntimeIdentifier, string? HostService, bool HasReleaseInfo,
@@ -50,7 +50,7 @@ public sealed record PlatformFolder(string Root, string Version, string? Runtime
         }
     }
 
-    // a release.json that is too big, or isn't one, says nothing of the RDCore.SDK.Protocols: its folder is still one that has one.
+    // a release.json that is too big, or is not one, says nothing of the RDCore.SDK.Protocols: its folder is still one that has one.
     private static PlatformVersion? ProtocolsOf(string root)
     {
         try
@@ -65,7 +65,7 @@ public sealed record PlatformFolder(string Root, string Version, string? Runtime
 
     /// <summary>
     /// Whether it was built with an RDCore.SDK.Protocols compatible with <paramref name="protocols"/>, the one a client was built
-    /// with, by the package's rule (<see cref="PlatformVersion.IsCompatibleWith"/>). One that doesn't say isn't.
+    /// with, by the package's rule (<see cref="PlatformVersion.IsCompatibleWith"/>). One that does not say is not.
     /// </summary>
     /// <param name="protocols">The RDCore.SDK.Protocols version the client was built with.</param>
     public bool IsBuiltWith(PlatformVersion protocols) => ProtocolsVersion is { } built && built.IsCompatibleWith(protocols);

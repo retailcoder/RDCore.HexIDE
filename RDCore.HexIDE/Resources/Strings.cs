@@ -136,7 +136,10 @@ internal static class Strings
 
     public static string ProtocolsUnknown => Get(nameof(ProtocolsUnknown));
 
-    /// <summary>{0}: the RDCore.SDK.Protocols versions the add-in works with, as <c>0.1.x</c>.</summary>
+    /// <summary>
+    /// The platform was built for another RDCore.SDK.Protocols than the add-in works with.
+    /// </summary>
+    /// <param name="range">The RDCore.SDK.Protocols versions the add-in works with, as <c>0.1.x</c>.</param>
     public static string ProtocolsIncompatible(string range) => Format(nameof(ProtocolsIncompatible), range);
 
     /// <summary>{0}: the runtime identifier it was built for; {1}: the machine's.</summary>

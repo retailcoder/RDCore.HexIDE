@@ -258,7 +258,7 @@ public sealed class ExistingPlatformTests : IDisposable
     }
 
     [TestMethod]
-    [DataRow("malformed", DisplayName = "a protocols entry that isn't a version, whatever its sdk")]
+    [DataRow("malformed", DisplayName = "a protocols entry that is not a version, whatever its sdk")]
     [DataRow("no sdk", DisplayName = "a release.json with neither entry")]
     public async Task A_located_platform_that_doesn_t_say_its_Protocols_in_a_form_the_add_in_reads_is_refused_as_unknown(string says)
     {
