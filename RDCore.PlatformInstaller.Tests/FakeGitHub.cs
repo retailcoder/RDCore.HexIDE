@@ -91,7 +91,8 @@ internal sealed class FakeGitHub : HttpMessageHandler
     /// <paramref name="sdk"/>; one without an <c>sdk</c> for <see cref="NoSdk"/>.
     /// </summary>
     public static string ReleaseInfo(string sdk, string? protocols = null) =>
-        $$"""{ "schema": 1, "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" }{{Entry("sdk", "RDCore.SDK", sdk)}}{{Entry("protocols", "RDCore.SDK.Protocols", protocols)}} }""";
+        """{ "schema": 1, "runtime": { "name": "Microsoft.NETCore.App", "minimumVersion": "10.0.0" }"""
+        + Entry("sdk", "RDCore.SDK", sdk) + Entry("protocols", "RDCore.SDK.Protocols", protocols) + " }";
 
     // A package entry of a release.json, or nothing for a version that is null or empty.
     private static string Entry(string member, string package, string? version) => string.IsNullOrEmpty(version)
