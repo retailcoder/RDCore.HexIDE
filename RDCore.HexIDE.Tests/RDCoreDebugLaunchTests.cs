@@ -82,6 +82,32 @@ public sealed class RDCoreDebugLaunchTests : IDisposable
         Assert.IsFalse(launch.Claims(Project("Ledger.vbp")));
     }
 
+    // a .vbp as HexIDE gives it: its [HexIDE] section, with keys compared case-insensitively as HexIDE reads them.
+    private AddinProjectInfo Vbp(string targets) => Project("Ledger.vbp") with
+    {
+        HexIdeSection = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Targets"] = targets },
+    };
+
+    [TestMethod]
+    [DataRow("RDCore")]
+    [DataRow("rdcore")]
+    [DataRow("VB6;RDCore")]
+    [DataRow(" VB6 ; RDCore ")]
+    public void It_is_offered_for_a_vbp_whose_HexIDE_targets_name_RDCore(string targets)
+    {
+        Assert.IsTrue(DebugLaunch().Launch.Claims(Vbp(targets)));
+    }
+
+    [TestMethod]
+    [DataRow("VB6")]
+    [DataRow("VB6;RDCore2")]
+    [DataRow("VB6,RDCore")]
+    [DataRow("")]
+    public void It_is_not_offered_for_a_vbp_whose_HexIDE_targets_name_no_RDCore(string targets)
+    {
+        Assert.IsFalse(DebugLaunch().Launch.Claims(Vbp(targets)));
+    }
+
     [TestMethod]
     public async Task A_run_starts_the_platform_s_debug_adapter_for_the_project_s_folder_and_leaves_what_runs_to_it()
     {

@@ -34,12 +34,23 @@ internal sealed class RDCoreDebugLaunch(PlatformSource platform)
     /// <summary>What the Run menu calls it.</summary>
     public const string Title = "RDCore";
 
-    /// <summary>The launch HexIDE is given: one for RDCore projects only.</summary>
+    // the id a .vbp's [HexIDE] Targets list names RDCore by, compared without regard to case as HexIDE compares its engines' ids.
+    private const string TargetId = "RDCore";
+
+    /// <summary>
+    /// The launch HexIDE is given: one for RDCore projects, and for a .vbp whose <c>[HexIDE]</c> section's <c>Targets</c>, a list
+    /// separated by <c>;</c>, names RDCore.
+    /// </summary>
     public AddinDebugLaunch Launch => new(Title)
     {
-        Claims = project => RDCoreServer.IsRDCoreProject(project.ProjectPath),
+        Claims = project => RDCoreServer.IsRDCoreProject(project.ProjectPath) || TargetsRDCore(project),
         CreateConfigurationAsync = CreateConfigurationAsync,
     };
+
+    // the value is the project file's text, chosen by whoever wrote the file: it is compared, and nothing else.
+    private static bool TargetsRDCore(AddinProjectInfo project) =>
+        project.HexIdeSection.TryGetValue("Targets", out var targets)
+        && targets.Split(';', StringSplitOptions.TrimEntries).Contains(TargetId, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The configuration for one run of <paramref name="project"/>.</summary>
     /// <exception cref="InvalidOperationException">There is no platform to run, or it can't be used; the message says why, in the user's language.</exception>

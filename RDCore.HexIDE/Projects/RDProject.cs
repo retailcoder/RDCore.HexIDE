@@ -59,7 +59,7 @@ internal sealed record RDProject(string Name, IReadOnlyList<RDProjectMember> Mem
             if (Within(root, module.RelativeUri) is { } full && listed.Add(full))
             {
                 var (source, digest) = ReadMember(full);
-                members.Add(new RDProjectMember(full, KindOf(module.Super, source), digest));
+                members.Add(new RDProjectMember(full, KindOf(module, source), digest));
             }
         }
         foreach (var other in project.OtherFiles)
@@ -95,7 +95,7 @@ internal sealed record RDProject(string Name, IReadOnlyList<RDProjectMember> Mem
     }
 
     /// <summary>What a module is, by the platform's own rule (<see cref="ProjectModuleKinds"/>), as HexIDE names it.</summary>
-    internal static AddinMemberKind KindOf(DocClassType? super, string? source) => ProjectModuleKinds.Of(super, source) switch
+    internal static AddinMemberKind KindOf(RDCoreModule module, string? source) => ProjectModuleKinds.Of(module, source) switch
     {
         ProjectModuleKind.Document => AddinMemberKind.DocumentModule,
         ProjectModuleKind.Class => DesignerKindOf(source) ?? AddinMemberKind.ClassModule,
