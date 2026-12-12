@@ -28,14 +28,14 @@ public sealed class DevelopmentFeedTests : IDisposable
     private string Feed => Path.Combine(folder, "feed");
 
     // A feed of one release, laid out as tools/New-DevelopmentFeed.ps1 writes one.
-    private void Publish(string version, string? digest = null, string? sdk = null)
+    private void Publish(string version, string? digest = null, string? protocols = null)
     {
         var zipName = $"rdcore-{version}-win-x64.zip";
         var infoName = $"rdcore-{version}-win-x64.release.json";
         var download = $"rubberduck-vba/RDCore/releases/download/v{version}";
         var zip = FakeGitHub.ZipOf(FakeGitHub.Platform(version));
         Write($"github.com/{download}/{zipName}", zip);
-        var info = System.Text.Encoding.UTF8.GetBytes(FakeGitHub.ReleaseInfo(sdk ?? AddinSettings.SdkVersion.Text));
+        var info = System.Text.Encoding.UTF8.GetBytes(FakeGitHub.ReleaseInfo("", protocols ?? AddinSettings.ProtocolsVersion.Text));
         Write($"github.com/{download}/{infoName}", info);
         var sums = System.Text.Encoding.UTF8.GetBytes($"{digest ?? Convert.ToHexStringLower(SHA256.HashData(zip))}  {zipName}\n"
             + $"{Convert.ToHexStringLower(SHA256.HashData(info))}  {infoName}\n");
@@ -64,22 +64,22 @@ public sealed class DevelopmentFeedTests : IDisposable
         }
     }
 
-    // As the add-in makes its own, with the RDCore.SDK version it is built with.
+    // As the add-in makes its own, with the RDCore.SDK.Protocols version it is built with.
     private PlatformInstaller.PlatformInstaller Installer() => new(
         new PlatformInstallerOptions
         {
             Root = Path.Combine(folder, "installed"),
             Channel = ReleaseChannel.Preview,
             RuntimeIdentifier = "win-x64",
-            SdkVersion = AddinSettings.SdkVersion,
+            ProtocolsVersion = AddinSettings.ProtocolsVersion,
         },
         new HttpClient(new DevelopmentFeed(Feed)));
 
     [TestMethod]
-    public async Task A_release_in_the_folder_built_with_an_RDCore_SDK_the_add_in_isn_t_compatible_with_is_not_offered()
+    public async Task A_release_in_the_folder_built_with_a_Protocols_the_add_in_isn_t_compatible_with_is_not_offered()
     {
-        var sdk = AddinSettings.SdkVersion.Core;
-        Publish("0.1.0-dev.1", sdk: sdk.Major == 0 ? $"0.{sdk.Minor + 1}.0" : $"{sdk.Major + 1}.0.0");
+        var protocols = AddinSettings.ProtocolsVersion.Core;
+        Publish("0.1.0-dev.1", protocols: protocols.Major == 0 ? $"0.{protocols.Minor + 1}.0" : $"{protocols.Major + 1}.0.0");
 
         Assert.IsNull(await Installer().Feed.FindLatestAsync(TestContext.CancellationToken));
     }

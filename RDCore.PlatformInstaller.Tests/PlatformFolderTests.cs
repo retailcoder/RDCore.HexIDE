@@ -39,11 +39,38 @@ public sealed class PlatformFolderTests : IDisposable
         Assert.AreEqual("linux-x64", folder.RuntimeIdentifier);
         Assert.AreEqual(Path.Combine(Path.GetFullPath(root), "RDCore.CLI", "rdc"), folder.HostService);
         Assert.IsTrue(folder.HasReleaseInfo);
-        Assert.AreEqual("0.1.1-alpha", folder.SdkVersion?.Text);
+        Assert.AreEqual("0.1.1-alpha", folder.ProtocolsVersion?.Text, "a release.json with no protocols reads as its sdk");
         Assert.IsTrue(folder.IsBuiltWith(PlatformVersion.Parse("0.1.0-alpha")));
         Assert.IsFalse(folder.IsBuiltWith(PlatformVersion.Parse("0.2.0")));
         Assert.IsTrue(folder.IsFor("linux-x64"));
         Assert.IsFalse(folder.IsFor("win-x64"));
+    }
+
+    [TestMethod]
+    public void A_platform_on_a_newer_SDK_is_built_with_the_Protocols_its_release_json_names()
+    {
+        Write("rdcore.json", """{ "platformVersion": "0.1.0", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe" }""");
+        Write("RDCore.LanguageServer/RDCore.LanguageServer.exe", "");
+        Write("release.json", FakeGitHub.ReleaseInfo("0.4.0-alpha", "0.3.5-alpha"));
+
+        var folder = PlatformFolder.Read(root)!;
+
+        Assert.AreEqual("0.3.5-alpha", folder.ProtocolsVersion?.Text);
+        Assert.IsTrue(folder.IsBuiltWith(PlatformVersion.Parse("0.3.2-alpha")));
+        Assert.IsFalse(folder.IsBuiltWith(PlatformVersion.Parse("0.4.0-alpha")), "the sdk entry is not the one compared");
+    }
+
+    [TestMethod]
+    public void A_malformed_protocols_entry_says_no_Protocols_and_does_not_fall_back_to_the_sdk()
+    {
+        Write("rdcore.json", """{ "platformVersion": "0.1.0", "langService": "RDCore.LanguageServer/RDCore.LanguageServer.exe" }""");
+        Write("RDCore.LanguageServer/RDCore.LanguageServer.exe", "");
+        Write("release.json", FakeGitHub.ReleaseInfo("0.3.2-alpha", "not a version"));
+
+        var folder = PlatformFolder.Read(root)!;
+
+        Assert.IsNull(folder.ProtocolsVersion);
+        Assert.IsFalse(folder.IsBuiltWith(PlatformVersion.Parse("0.3.2-alpha")));
     }
 
     [TestMethod]
@@ -56,7 +83,7 @@ public sealed class PlatformFolderTests : IDisposable
 
         Assert.IsNotNull(folder);
         Assert.IsFalse(folder.HasReleaseInfo);
-        Assert.IsNull(folder.SdkVersion);
+        Assert.IsNull(folder.ProtocolsVersion);
         Assert.IsFalse(folder.IsBuiltWith(PlatformVersion.Parse("0.1.1-alpha")));
         Assert.IsTrue(folder.IsFor("win-x64"), "one that names no system is taken to be for this one");
     }

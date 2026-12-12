@@ -37,7 +37,7 @@ public sealed class RDCoreAddin : IAddin
             {
                 Root = PlatformInstallerOptions.DefaultRoot,
                 Channel = settings.EffectiveChannel,
-                SdkVersion = AddinSettings.SdkVersion,
+                ProtocolsVersion = AddinSettings.ProtocolsVersion,
             }, http);
         // One source, so the server and a run share the one question and its answer.
         var platform = new PlatformSource(settings, AddinSettings.DefaultPath, installer, prompts, new Machine());

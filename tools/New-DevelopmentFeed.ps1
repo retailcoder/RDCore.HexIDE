@@ -13,14 +13,15 @@
     stays executable once the add-in unpacks it on Linux or macOS.
 
     Beside it is rdcore-<version>-<rid>.release.json, which SHA256SUMS lists too: the platform's own release.json, with the
-    RDCore.SDK version it was built with as its "sdk". The add-in offers only a release built with an RDCore.SDK compatible
-    with its own; an incompatible -SdkVersion writes a release that the add-in does not offer, to try that case.
+    RDCore.SDK.Protocols version it was built with as its "protocols". The add-in offers only a release built with an
+    RDCore.SDK.Protocols compatible with its own; an incompatible -ProtocolsVersion writes a release that the add-in does not
+    offer, to try that case.
 
     Point the add-in at the feed with "developmentFeed" in %LOCALAPPDATA%\RDCore\HexIDE\settings.json, and leave
     "platformRoot" out: that wins, and nothing is downloaded while it is set.
 
 .EXAMPLE
-    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -SdkVersion 0.2.1-alpha
+    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -ProtocolsVersion 0.3.2-alpha
 #>
 [CmdletBinding()]
 param(
@@ -31,9 +32,10 @@ param(
     [Parameter(Mandatory)] [string] $Destination,
     # The runtime identifier the platform was built for; by default the "rid" its rdcore.json names, or win-x64 without one.
     [string] $RuntimeIdentifier,
-    # The RDCore.SDK version the platform was built with (RDCoreSdkVersion, in RDCore's Directory.Build.props); by default the
-    # "sdk" its release.json names. A platform without one, as a development build is, needs it.
-    [string] $SdkVersion,
+    # The RDCore.SDK.Protocols version the platform was built with (RDCoreSdkProtocolsVersion, in the SDK's Directory.Build.props); by
+    # default the "protocols" its release.json names, or its "sdk" when it has no "protocols". A platform without a release.json, as
+    # a development build is, needs it.
+    [string] $ProtocolsVersion,
     [string] $Repository = 'rubberduck-vba/RDCore'
 )
 
@@ -48,9 +50,9 @@ if (-not $RuntimeIdentifier) {
 
 $releaseJsonPath = Join-Path $Platform 'release.json'
 $info = if (Test-Path $releaseJsonPath) { Get-Content $releaseJsonPath -Raw | ConvertFrom-Json -AsHashtable } else { [ordered]@{ schema = 1 } }
-if ($SdkVersion) { $info.sdk = [ordered]@{ package = 'RDCore.SDK'; version = $SdkVersion } }
-elseif (-not $info.sdk) {
-    throw "$Platform has no release.json naming the RDCore.SDK it was built with: pass -SdkVersion, as RDCore's Directory.Build.props names it (RDCoreSdkVersion)."
+if ($ProtocolsVersion) { $info.protocols = [ordered]@{ package = 'RDCore.SDK.Protocols'; version = $ProtocolsVersion } }
+elseif (-not $info.protocols -and -not $info.sdk) {
+    throw "$Platform has no release.json naming the RDCore.SDK.Protocols it was built with: pass -ProtocolsVersion, as RDCore's SDK names it (RDCoreSdkProtocolsVersion)."
 }
 
 $tag = "v$Version"
@@ -140,4 +142,5 @@ $releases += [ordered]@{
     )
 }
 ConvertTo-Json -InputObject $releases -Depth 4 | Set-Content $list -Encoding utf8NoBOM
-Write-Host "RDCore $Version ($RuntimeIdentifier, RDCore.SDK $($info.sdk.version)) is in the feed at $Destination ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, sha256 $($digest.Substring(0, 12)))."
+$built = if ($info.protocols) { "RDCore.SDK.Protocols $($info.protocols.version)" } else { "RDCore.SDK $($info.sdk.version), no protocols" }
+Write-Host "RDCore $Version ($RuntimeIdentifier, $built) is in the feed at $Destination ($([math]::Round((Get-Item $archive).Length / 1MB, 1)) MB, sha256 $($digest.Substring(0, 12)))."

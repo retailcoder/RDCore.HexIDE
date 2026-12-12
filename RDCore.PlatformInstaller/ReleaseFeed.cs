@@ -11,7 +11,7 @@ namespace RDCore.PlatformInstaller;
 /// offered: a tag's release is a draft until a maintainer publishes it, and an anonymous caller doesn't see it before then.
 /// </summary>
 /// <param name="http">Reads the releases, and the <c>release.json</c> and <c>SHA256SUMS</c> of each one it might offer.</param>
-/// <param name="options">The repository, the channel, the runtime identifier, the RDCore.SDK version and the bounds.</param>
+/// <param name="options">The repository, the channel, the runtime identifier, the RDCore.SDK.Protocols version and the bounds.</param>
 public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions options)
 {
     internal const string ChecksumsAsset = "SHA256SUMS";
@@ -19,8 +19,8 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
     /// <summary>
     /// The newest release the channel offers that has a platform for the runtime identifier, or null when none has. The stable
     /// channel offers no release whose version is a prerelease's, whatever the release says it is. With
-    /// <see cref="PlatformInstallerOptions.SdkVersion"/>, a release is offered only when its platform was built with a
-    /// compatible RDCore.SDK: a newer one that wasn't is passed over for the newest that was.
+    /// <see cref="PlatformInstallerOptions.ProtocolsVersion"/>, a release is offered only when its platform was built with a
+    /// compatible RDCore.SDK.Protocols: a newer one that was not is passed over for the newest that was.
     /// </summary>
     /// <param name="cancellationToken">Ends the search.</param>
     /// <exception cref="HttpRequestException">The releases couldn't be reached.</exception>
@@ -33,7 +33,8 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
             .OrderByDescending(release => release.Version);
         foreach (var release in offered)
         {
-            if (options.SdkVersion is not { } sdk || await IsBuiltWithAsync(release, sdk, cancellationToken).ConfigureAwait(false))
+            if (options.ProtocolsVersion is not { } protocols
+                || await IsBuiltWithAsync(release, protocols, cancellationToken).ConfigureAwait(false))
             {
                 return release;
             }
@@ -43,7 +44,7 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
 
     /// <summary>
     /// The published release of <paramref name="version"/> for the runtime identifier, whatever the channel, or null when there
-    /// is none: it was taken down, or never had a platform for this machine. It is found whatever RDCore.SDK it was built with,
+    /// is none: it was taken down, or never had a platform for this machine. It is found whatever RDCore.SDK.Protocols it was built with,
     /// as a version deployed already is the one asked for.
     /// </summary>
     /// <param name="version">The version.</param>
@@ -55,11 +56,11 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
             .Select(release => release.Release)
             .FirstOrDefault(release => release.Version.Equals(version));
 
-    // Whether the release's release.json says its platform was built with an RDCore.SDK compatible with the client's, by the
-    // SDK's rule (PlatformVersion.IsCompatibleWith). One the release doesn't have, that isn't there, is bigger than one should be,
+    // Whether the release's release.json says its platform was built with an RDCore.SDK.Protocols compatible with the client's, by
+    // the package's rule (PlatformReleaseManifest.IsBuiltWith). One the release does not have, that is not there, is bigger than one should be,
     // isn't a release manifest, or doesn't match the release's SHA256SUMS says nothing the client can rely on, and its release is
     // not offered.
-    private async Task<bool> IsBuiltWithAsync(PlatformRelease release, PlatformVersion sdk, CancellationToken cancellationToken)
+    private async Task<bool> IsBuiltWithAsync(PlatformRelease release, PlatformVersion protocols, CancellationToken cancellationToken)
     {
         if (release.ReleaseInfo is not { } url)
         {
@@ -76,7 +77,7 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
 
             var expected = Sha256Sums.Find(Encoding.UTF8.GetString(sums), Path.GetFileName(url.AbsolutePath));
             return expected is not null && Convert.ToHexStringLower(SHA256.HashData(info)) == expected
-                && PlatformReleaseManifest.Parse(info).IsBuiltWith(sdk);
+                && PlatformReleaseManifest.Parse(info).IsBuiltWith(protocols);
         }
         catch (Exception ex) when (ex is PlatformInstallException or InvalidDataException)
         {

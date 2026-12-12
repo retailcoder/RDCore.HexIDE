@@ -169,11 +169,11 @@ Use it? The add-in doesn't update it, and tells you if it stops working with the
   <data name="NotAPlatformFolder" xml:space="preserve">
     <value>it isn't an RDCore platform: it has no rdcore.json, or not the language server its rdcore.json names.</value>
   </data>
-  <data name="SdkUnknown" xml:space="preserve">
-    <value>it doesn't say which RDCore.SDK it was built with: it has no release.json, or its release.json has no sdk.</value>
+  <data name="ProtocolsUnknown" xml:space="preserve">
+    <value>it does not say, in a form the add-in reads, which RDCore.SDK.Protocols it was built for.</value>
   </data>
-  <data name="SdkIncompatible" xml:space="preserve">
-    <value>it was built with RDCore.SDK {0}, and this version of the add-in works with RDCore.SDK {1}.</value>
+  <data name="ProtocolsIncompatible" xml:space="preserve">
+    <value>it was built for another RDCore.SDK.Protocols, and this version of the add-in works with RDCore.SDK.Protocols {0}.</value>
   </data>
   <data name="OtherSystem" xml:space="preserve">
     <value>it was built for {0}, and this machine is {1}.</value>

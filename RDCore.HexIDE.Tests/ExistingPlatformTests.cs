@@ -1,3 +1,4 @@
+using System.Globalization;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.PlatformInstaller;
@@ -48,8 +49,9 @@ public sealed class ExistingPlatformTests : IDisposable
     private static string RdcPath(string rdcFolder, string rdc) => rdcFolder.Length == 0 ? rdc : $"{rdcFolder}/{rdc}";
 
     // An RDCore as an unpacked release archive leaves one: its rdc in RDCore.CLI unless the test puts it at the root, and a
-    // release.json naming the RDCore.SDK it was built with, unless it has none.
-    private string Unpacked(string where, string? sdk = null, bool releaseInfo = true, string? rid = null, string rdcFolder = InCliFolder)
+    // release.json naming the RDCore.SDK it was built with, and the RDCore.SDK.Protocols when the test says one, unless it has none.
+    private string Unpacked(string where, string? sdk = null, bool releaseInfo = true, string? rid = null, string rdcFolder = InCliFolder,
+        string? protocols = null)
     {
         var root = Path.Combine(folder, where);
         Directory.CreateDirectory(Path.Combine(root, "RDCore.LanguageServer"));
@@ -61,7 +63,7 @@ public sealed class ExistingPlatformTests : IDisposable
         File.WriteAllText(Path.Combine(root, rdcFolder, Rdc), "");
         if (releaseInfo)
         {
-            File.WriteAllText(Path.Combine(root, "release.json"), FakeGitHub.ReleaseInfo(sdk ?? FakeGitHub.Sdk));
+            File.WriteAllText(Path.Combine(root, "release.json"), FakeGitHub.ReleaseInfo(sdk ?? FakeGitHub.Sdk, protocols));
         }
         return root;
     }
@@ -70,17 +72,27 @@ public sealed class ExistingPlatformTests : IDisposable
     {
         get
         {
-            var sdk = AddinSettings.SdkVersion.Core;
-            return sdk.Major == 0 ? $"0.{sdk.Minor + 1}.0" : $"{sdk.Major + 1}.0.0";
+            var protocols = AddinSettings.ProtocolsVersion.Core;
+            return protocols.Major == 0 ? $"0.{protocols.Minor + 1}.0" : $"{protocols.Major + 1}.0.0";
         }
     }
 
-    private static string SdkRange
+    // A platform older than the add-in, as an sdk-only release.json names one.
+    private static string OlderSdk
     {
         get
         {
-            var sdk = AddinSettings.SdkVersion.Core;
-            return sdk.Major > 0 ? $"{sdk.Major}.x" : $"{sdk.Major}.{sdk.Minor}.x";
+            var protocols = AddinSettings.ProtocolsVersion.Core;
+            return protocols.Major == 0 ? $"0.{protocols.Minor - 1}.0" : $"{protocols.Major - 1}.0.0";
+        }
+    }
+
+    private static string ProtocolsRange
+    {
+        get
+        {
+            var protocols = AddinSettings.ProtocolsVersion.Core;
+            return protocols.Major > 0 ? $"{protocols.Major}.x" : $"{protocols.Major}.{protocols.Minor}.x";
         }
     }
 
@@ -212,11 +224,77 @@ public sealed class ExistingPlatformTests : IDisposable
             new[]
             {
                 Strings.PlatformRootUnusable(notAPlatform, Strings.NotAPlatformFolder),
-                Strings.PlatformRootUnusable(incompatible, Strings.SdkIncompatible(IncompatibleSdk, SdkRange)),
+                Strings.PlatformRootUnusable(incompatible, Strings.ProtocolsIncompatible(ProtocolsRange)),
             },
             prompts.Told);
         Assert.AreEqual(good, SavedPlatformRoot);
         Assert.IsFalse(github.Requests.Any(request => request.AbsolutePath.EndsWith(".zip")), "nothing downloaded");
+    }
+
+    [TestMethod]
+    public async Task A_platform_on_a_newer_SDK_built_with_a_compatible_Protocols_is_used()
+    {
+        var unpacked = Unpacked("archive", sdk: IncompatibleSdk, protocols: FakeGitHub.Sdk);
+        machine.Path.Add(Path.Combine(unpacked, "RDCore.CLI"));
+        prompts.FoundAnswers.Enqueue(PlatformAnswer.UseFound);
+
+        var choice = await Source(new FakeGitHub().Release("v0.1.0")).GetAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(unpacked, choice?.Root);
+        Assert.AreEqual(unpacked, prompts.FoundAsked.Single().Root);
+    }
+
+    [TestMethod]
+    [DataRow("older", DisplayName = "an sdk-only release.json of an older platform")]
+    [DataRow("another minor", DisplayName = "a protocols entry of another minor, whatever its sdk")]
+    public async Task A_located_platform_built_for_another_Protocols_is_refused_with_the_range_the_add_in_works_with(string built)
+    {
+        var refused = built == "older"
+            ? Unpacked("old", sdk: OlderSdk)
+            : Unpacked("old", sdk: FakeGitHub.Sdk, protocols: IncompatibleSdk);
+        await LocateAsync(refused);
+
+        Assert.AreEqual(Strings.PlatformRootUnusable(refused, Strings.ProtocolsIncompatible(ProtocolsRange)), prompts.Told.Single());
+    }
+
+    [TestMethod]
+    [DataRow("malformed", DisplayName = "a protocols entry that is not a version, whatever its sdk")]
+    [DataRow("no sdk", DisplayName = "a release.json with neither entry")]
+    public async Task A_located_platform_that_doesn_t_say_its_Protocols_in_a_form_the_add_in_reads_is_refused_as_unknown(string says)
+    {
+        var refused = says == "malformed"
+            ? Unpacked("old", sdk: FakeGitHub.Sdk, protocols: "not a version")
+            : Unpacked("old", sdk: FakeGitHub.NoSdk);
+        await LocateAsync(refused);
+
+        Assert.AreEqual(Strings.PlatformRootUnusable(refused, Strings.ProtocolsUnknown), prompts.Told.Single());
+    }
+
+    [TestMethod]
+    [DataRow("en-CA")]
+    [DataRow("fr-CA")]
+    public void The_Protocols_refusals_name_the_package_and_the_range_in_each_language(string culture)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        try
+        {
+            StringAssert.Contains(Strings.ProtocolsIncompatible("0.3.x"), "RDCore.SDK.Protocols 0.3.x");
+            StringAssert.Contains(Strings.ProtocolsUnknown, "RDCore.SDK.Protocols");
+            Assert.AreEqual(culture == "fr-CA", Strings.ProtocolsUnknown.StartsWith("elle ", StringComparison.Ordinal));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
+    }
+
+    // The user locates the folder and it is refused, so the add-in tells why and asks no more.
+    private async Task LocateAsync(string refused)
+    {
+        prompts.DownloadAnswers.Enqueue(PlatformAnswer.Locate);
+        prompts.Folders.Enqueue(refused);
+        await Source(new FakeGitHub().Release("v0.1.0")).GetAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -258,7 +336,7 @@ public sealed class ExistingPlatformTests : IDisposable
 
         var choice = await source.GetAsync(TestContext.CancellationToken);
 
-        Assert.AreEqual(Strings.ChosenPlatformUnsuitable("0.1.0", chosen, Strings.SdkIncompatible(IncompatibleSdk, SdkRange)),
+        Assert.AreEqual(Strings.ChosenPlatformUnsuitable("0.1.0", chosen, Strings.ProtocolsIncompatible(ProtocolsRange)),
             prompts.Told.Single());
         Assert.AreEqual("0.1.0", choice?.Installed?.Version.Text);
         Assert.IsNull(SavedPlatformRoot);
