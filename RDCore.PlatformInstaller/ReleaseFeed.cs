@@ -20,7 +20,7 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
     /// The newest release the channel offers that has a platform for the runtime identifier, or null when none has. The stable
     /// channel offers no release whose version is a prerelease's, whatever the release says it is. With
     /// <see cref="PlatformInstallerOptions.ProtocolsVersion"/>, a release is offered only when its platform was built with a
-    /// compatible RDCore.SDK.Protocols: a newer one that wasn't is passed over for the newest that was.
+    /// compatible RDCore.SDK.Protocols: a newer one that was not is passed over for the newest that was.
     /// </summary>
     /// <param name="cancellationToken">Ends the search.</param>
     /// <exception cref="HttpRequestException">The releases couldn't be reached.</exception>
@@ -57,7 +57,7 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
             .FirstOrDefault(release => release.Version.Equals(version));
 
     // Whether the release's release.json says its platform was built with an RDCore.SDK.Protocols compatible with the client's, by
-    // the package's rule (PlatformReleaseManifest.IsBuiltWith). One the release doesn't have, that isn't there, is bigger than one should be,
+    // the package's rule (PlatformReleaseManifest.IsBuiltWith). One the release does not have, that is not there, is bigger than one should be,
     // isn't a release manifest, or doesn't match the release's SHA256SUMS says nothing the client can rely on, and its release is
     // not offered.
     private async Task<bool> IsBuiltWithAsync(PlatformRelease release, PlatformVersion protocols, CancellationToken cancellationToken)

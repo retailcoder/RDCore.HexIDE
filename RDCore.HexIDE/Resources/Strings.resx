@@ -170,7 +170,7 @@ Use it? The add-in doesn't update it, and tells you if it stops working with the
     <value>it isn't an RDCore platform: it has no rdcore.json, or not the language server its rdcore.json names.</value>
   </data>
   <data name="ProtocolsUnknown" xml:space="preserve">
-    <value>it doesn't say, in a form this add-in reads, which RDCore.SDK.Protocols it was built for.</value>
+    <value>it does not say, in a form the add-in reads, which RDCore.SDK.Protocols it was built for.</value>
   </data>
   <data name="ProtocolsIncompatible" xml:space="preserve">
     <value>it was built for another RDCore.SDK.Protocols, and this version of the add-in works with RDCore.SDK.Protocols {0}.</value>

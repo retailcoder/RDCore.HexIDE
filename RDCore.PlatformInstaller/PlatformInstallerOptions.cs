@@ -56,8 +56,8 @@ public sealed record PlatformInstallerOptions
     /// <summary>
     /// The version of the <c>RDCore.SDK.Protocols</c> package the client was built with. A release is offered only when its
     /// platform was built with a compatible one, as its <c>rdcore-&lt;version&gt;-&lt;rid&gt;.release.json</c> says: the same major
-    /// and minor versions before 1.0, and the same major version from 1.0. A release whose <c>release.json</c> doesn't say, or
-    /// doesn't match the release's <c>SHA256SUMS</c>, is not offered. Null offers every release, whatever it was built with.
+    /// and minor versions before 1.0, and the same major version from 1.0. A release whose <c>release.json</c> does not say, or
+    /// does not match the release's <c>SHA256SUMS</c>, is not offered. Null offers every release, whatever it was built with.
     /// </summary>
     public PlatformVersion? ProtocolsVersion { get; init; }
 
