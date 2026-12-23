@@ -152,8 +152,9 @@ public sealed class ReleaseFeed(HttpClient http, PlatformInstallerOptions option
             return null;
         }
 
-        // The archive is named by the platform manifest's version and the runtime identifier it was built for: a zip for
-        // Windows, a tar.gz for Linux and macOS. Its release.json beside it is named as it is.
+        // The archive is named by the runtime identifier it was built for: a zip for Windows, a tar.gz for Linux and macOS. Its
+        // release.json beside it is named as it is. Older releases also have their version in both names, before the
+        // runtime identifier, so only a name's two ends are compared; the version is the tag's.
         var zipSuffix = $"-{options.RuntimeIdentifier}.zip";
         var tarGzSuffix = $"-{options.RuntimeIdentifier}.tar.gz";
         var releaseInfoSuffix = $"-{options.RuntimeIdentifier}.release.json";
