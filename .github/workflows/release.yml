@@ -42,6 +42,8 @@ jobs:
       "VERSION=$($Matches.version)" >> $env:GITHUB_ENV
       "VERSION_SUFFIX=$($Matches.suffix)" >> $env:GITHUB_ENV
       "PACKAGE=rdcore-hexide-$($Matches.version)-win-x64" >> $env:GITHUB_ENV
+      # The zip has the same name at every release, so a link to it needs no edit; its top folder has the version, as addin.json does.
+      "ASSET=rdcore-hexide-win-x64.zip" >> $env:GITHUB_ENV
 
    - name: Setup .NET
      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -118,12 +120,12 @@ jobs:
      shell: pwsh
      run: |
       $release = Join-Path $env:RUNNER_TEMP 'release'
-      $zip = Join-Path $release "$env:PACKAGE.zip"
-      # The zip's top folder is the package, named as the zip.
+      $zip = Join-Path $release $env:ASSET
+      # The zip's top folder is the package.
       Compress-Archive -Path (Join-Path $release $env:PACKAGE) -DestinationPath $zip
       $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-      [IO.File]::WriteAllText("$zip.sha256", "$hash  $env:PACKAGE.zip`n")
-      Write-Host "$env:PACKAGE.zip SHA-256: $hash"
+      [IO.File]::WriteAllText("$zip.sha256", "$hash  $env:ASSET`n")
+      Write-Host "$env:ASSET (RDCore for HexIDE $env:VERSION) SHA-256: $hash"
 
    # A tag has one release. One made on the Releases page with its notes, which makes the tag, is the one this run fills: the
    # package is uploaded to it, and its title and notes stay as they are. A tag pushed without one gets a draft. `gh release
@@ -176,7 +178,7 @@ jobs:
       # A draft: its notes are the ones written and reviewed with the release, pasted in before it is published.
       $release = Join-Path $env:RUNNER_TEMP 'release'
       $prerelease = if ($env:VERSION.Contains('-')) { '--prerelease' }
-      gh release create $env:GITHUB_REF_NAME (Join-Path $release "$env:PACKAGE.zip") (Join-Path $release "$env:PACKAGE.zip.sha256") `
+      gh release create $env:GITHUB_REF_NAME (Join-Path $release $env:ASSET) (Join-Path $release "$env:ASSET.sha256") `
           --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "RDCore for HexIDE $env:VERSION" `
           --notes "RDCore for HexIDE $env:VERSION, signed by the release workflow with RDCore's publisher key." $prerelease
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -188,6 +190,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
      run: |
       $release = Join-Path $env:RUNNER_TEMP 'release'
-      gh release upload $env:GITHUB_REF_NAME (Join-Path $release "$env:PACKAGE.zip") (Join-Path $release "$env:PACKAGE.zip.sha256") `
+      gh release upload $env:GITHUB_REF_NAME (Join-Path $release $env:ASSET) (Join-Path $release "$env:ASSET.sha256") `
           --repo $env:GITHUB_REPOSITORY
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
