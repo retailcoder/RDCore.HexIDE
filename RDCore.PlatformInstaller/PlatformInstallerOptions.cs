@@ -70,7 +70,8 @@ public sealed record PlatformInstallerOptions
     /// <summary>
     /// The runtime identifier of a platform built for this machine: its system (<c>win</c>, <c>osx</c> or <c>linux</c>) and the
     /// process's architecture, as in <c>win-x64</c> or <c>osx-arm64</c>. Releases carry a platform for <c>win-x64</c>,
-    /// <c>linux-x64</c>, <c>osx-x64</c> and <c>osx-arm64</c>; on any other machine, no release is offered.
+    /// <c>linux-x64</c>, <c>osx-x64</c> and <c>osx-arm64</c>. There is none for <c>win-arm64</c>: there, as on any other machine
+    /// not listed, no release is offered.
     /// </summary>
     public static string MachineRuntimeIdentifier =>
         $"{(OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";

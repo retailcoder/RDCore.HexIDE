@@ -20,9 +20,10 @@ internal sealed class PlatformUnavailableException(string message, Exception? in
 /// <item>the platform in use in the installer's root, or another version deployed there when that one doesn't suit the add-in;</item>
 /// <item>an RDCore on the user's PATH outside that root, as an unpacked release archive leaves one, once the user chooses to
 /// use it;</item>
-/// <item>the newest release, downloaded only once the user agrees, or an RDCore the user locates instead.</item>
+/// <item>the newest release that works with the add-in, downloaded only once the user agrees, or an RDCore the user locates instead,
+/// which that question offers.</item>
 /// </list>
-/// Nothing is installed when an RDCore on the machine can be used, so the add-in never makes a second copy of it.
+/// Nothing is installed without the user's consent, nor while the add-in uses an RDCore on the machine.
 /// </summary>
 /// <remarks>
 /// <para>
