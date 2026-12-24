@@ -37,7 +37,7 @@
   <!-- the version of the RDCore.SDK.Protocols package from nuget.org: the platform's protocol, which the add-in talks to the platform
        through. A platform's manifest names the RDCore.SDK.Protocols it was built with, which the add-in compares with this version. -->
   <PropertyGroup>
-    <RDCoreSdkProtocolsVersion>0.6.0-alpha</RDCoreSdkProtocolsVersion>
+    <RDCoreSdkProtocolsVersion>0.6.1-alpha</RDCoreSdkProtocolsVersion>
   </PropertyGroup>
 
   <!-- the sources the add-in builds against until they are packages. tools/Get-Dependencies.ps1 fetches them into deps/, at the
