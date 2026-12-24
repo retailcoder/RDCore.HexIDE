@@ -148,4 +148,8 @@ internal static class Strings
     /// <summary>{0}: the version; {1}: its folder; {2}: why, after a colon.</summary>
     public static string ChosenPlatformUnsuitable(string version, string folder, string reason) =>
         Format(nameof(ChosenPlatformUnsuitable), version, folder, reason);
+
+    /// <summary>{0}: the version; {1}: why, after a colon.</summary>
+    public static string InstalledPlatformUnsuitable(string version, string reason) =>
+        Format(nameof(InstalledPlatformUnsuitable), version, reason);
 }

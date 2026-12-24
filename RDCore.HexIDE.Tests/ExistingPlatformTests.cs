@@ -344,6 +344,66 @@ public sealed class ExistingPlatformTests : IDisposable
         Assert.AreEqual(1, prompts.Told.Count, "said once");
     }
 
+    // An RDCore an older add-in, or rdc install, left in use in the installer's root, built with Protocols this add-in can't use.
+    private async Task<string> InstallOlderAsync()
+    {
+        var entries = FakeGitHub.Platform("0.1.0");
+        entries["release.json"] = FakeGitHub.ReleaseInfo(OlderSdk);
+        var installer = new PlatformInstaller.PlatformInstaller(
+            new PlatformInstallerOptions { Root = InstallerRoot, Channel = ReleaseChannel.Preview, RuntimeIdentifier = "win-x64" },
+            new HttpClient(new FakeGitHub().Release("v0.1.0", entries: entries)));
+        var release = await installer.Feed.FindLatestAsync(TestContext.CancellationToken);
+        Assert.IsNotNull(release);
+        return (await installer.InstallAsync(release, null, TestContext.CancellationToken)).Root;
+    }
+
+    private static string OlderInstalled => Strings.InstalledPlatformUnsuitable("0.1.0", Strings.ProtocolsIncompatible(ProtocolsRange));
+
+    [TestMethod]
+    public async Task An_installed_RDCore_that_doesn_t_suit_this_add_in_is_told_and_left_there_and_the_release_the_user_agrees_to_is_used()
+    {
+        var older = await InstallOlderAsync();
+        var source = Source(new FakeGitHub().Release("v0.2.0"));
+
+        var choice = await source.GetAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(OlderInstalled, prompts.Told.Single());
+        Assert.AreEqual("0.2.0", prompts.Asked.Single().Version.Text);
+        Assert.IsTrue(prompts.AskedWithLocate.Single(), "asked as when nothing is installed");
+        Assert.AreEqual("0.2.0", choice?.Installed?.Version.Text);
+        Assert.IsTrue(File.Exists(Path.Combine(older, "rdcore.json")));
+        Assert.AreEqual(choice?.Root, (await source.GetAsync(TestContext.CancellationToken))?.Root);
+        Assert.AreEqual(1, prompts.Asked.Count, "the one installed is used from then on");
+    }
+
+    [TestMethod]
+    public async Task Not_now_to_replacing_an_installed_RDCore_starts_nothing_and_holds_until_a_run()
+    {
+        await InstallOlderAsync();
+        prompts.Answer = false;
+        var source = Source(new FakeGitHub().Release("v0.2.0"));
+
+        Assert.IsNull(await source.GetAsync(TestContext.CancellationToken));
+        Assert.IsNull(await source.GetAsync(TestContext.CancellationToken));
+        Assert.AreEqual(1, prompts.Asked.Count, "a second project doesn't ask again");
+
+        var refused = await Assert.ThrowsExactlyAsync<PlatformUnavailableException>(() => source.GetToRunAsync(TestContext.CancellationToken));
+        Assert.AreEqual(Strings.DownloadDeclined, refused.Message);
+        Assert.AreEqual(2, prompts.Asked.Count, "a run asks again");
+        Assert.AreEqual(OlderInstalled, prompts.Told.Single(), "said once");
+    }
+
+    [TestMethod]
+    public async Task With_no_release_to_replace_an_installed_RDCore_both_reasons_are_told_and_nothing_starts()
+    {
+        await InstallOlderAsync();
+
+        Assert.IsNull(await Source(new FakeGitHub()).GetAsync(TestContext.CancellationToken));
+
+        CollectionAssert.AreEqual(new[] { OlderInstalled, Strings.NoRelease }, prompts.Told);
+        Assert.AreEqual(0, prompts.Asked.Count);
+    }
+
     [TestMethod]
     public async Task A_development_build_in_the_settings_runs_as_it_is_without_a_release_json()
     {

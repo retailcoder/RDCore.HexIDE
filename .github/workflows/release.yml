@@ -13,6 +13,7 @@ permissions:
 
 env:
  # HexIDE's packer is built from hexide-io/HexIDE at this commit: a pull request moves it, as it moves an action's pin.
+ # trust/README.md lists what changes with it when the publisher key is replaced.
  HEXIDE_PACKER_COMMIT: 8bfabfa855f39db558efdbd0d9f708fa0b0cec27
 
 jobs:
@@ -82,7 +83,7 @@ jobs:
       $hexide = Join-Path $env:RUNNER_TEMP 'hexide'
       git init --quiet $hexide
       git -C $hexide remote add origin https://github.com/hexide-io/HexIDE.git
-      $paths = '/global.json', '/NuGet.Config', '/Directory.Packages.props', '/IDE/Directory.Build.props', '/IDE/HexIDE.Core/', '/IDE/HexIDE.AddinPacker/'
+      $paths = '/global.json', '/NuGet.Config', '/Directory.Packages.props', '/IDE/Directory.Build.props', '/IDE/HexIDE.Core/', '/IDE/HexIDE.AddinPacker/', '/IDE/Shared/'
       git -C $hexide sparse-checkout set --no-cone @paths
       git -C $hexide fetch --quiet --depth 1 origin $env:HEXIDE_PACKER_COMMIT
       git -C $hexide checkout --quiet FETCH_HEAD

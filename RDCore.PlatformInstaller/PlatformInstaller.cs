@@ -56,6 +56,10 @@ public sealed class PlatformInstaller
     /// <summary>The platform in use, or null when none is deployed, or the one named is gone or incomplete.</summary>
     public DeployedPlatform? Current => shared.Current;
 
+    /// <summary>The deployed platform a client built with <paramref name="protocols"/> uses, as <see cref="SharedPlatformRoot.CurrentFor"/> finds it.</summary>
+    /// <param name="protocols">The RDCore.SDK.Protocols version the client was built with.</param>
+    public DeployedPlatform? CurrentFor(PlatformVersion protocols) => shared.CurrentFor(protocols);
+
     /// <summary>The folder the installer owns, <see cref="PlatformInstallerOptions.Root"/>.</summary>
     public string Root => options.Root;
 

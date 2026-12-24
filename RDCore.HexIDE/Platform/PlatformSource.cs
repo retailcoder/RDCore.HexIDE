@@ -17,18 +17,23 @@ internal sealed class PlatformUnavailableException(string message, Exception? in
 /// The platform RDCore runs from, found in this order:
 /// <list type="number">
 /// <item>the platform root the settings name: a development build, or an RDCore the user chose;</item>
-/// <item>the platform in use in the installer's root;</item>
+/// <item>the platform in use in the installer's root, or another version deployed there when that one doesn't suit the add-in;</item>
 /// <item>an RDCore on the user's PATH outside that root, as an unpacked release archive leaves one, once the user chooses to
 /// use it;</item>
-/// <item>the newest release, downloaded only once the user agrees, or an RDCore the user locates instead.</item>
+/// <item>the newest release that works with the add-in, downloaded only once the user agrees, or an RDCore the user locates instead,
+/// which that question offers.</item>
 /// </list>
-/// Nothing is installed when an RDCore on the machine can be used, so the add-in never makes a second copy of it.
+/// Nothing is installed without the user's consent, nor while the add-in uses an RDCore on the machine.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Only an RDCore that suits the add-in.</b> One found on the PATH, or located, is used only when it was built for this
 /// machine, with an RDCore.SDK.Protocols compatible with the add-in's own, as its <c>release.json</c> says. The add-in does not update
 /// one it uses: it checks it again at each start, and when it doesn't suit the add-in, it says so and looks for another.
+/// </para>
+/// <para>
+/// <b>An installed RDCore built with an incompatible RDCore.SDK.Protocols is never started.</b> The user is told once until HexIDE
+/// restarts, then asked what they are asked when none is installed. It stays installed, whatever they answer.
 /// </para>
 /// <para>
 /// <b>One question at a time.</b> RDCore projects opened, and runs started, while the user is asked share the one question and
@@ -66,6 +71,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     private Task<Decision>? asking;
     private bool declined;
     private bool toldUnsuitable;
+    private bool toldInstalledUnsuitable;
     private AddinSettings settings = settings;
 
     /// <summary>
@@ -104,7 +110,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             return configured;
         }
 
-        if (installer.Current is { } installed)
+        if (installer.CurrentFor(AddinSettings.ProtocolsVersion) is { } installed)
         {
             return new PlatformChoice(installed.Root, installed);
         }
@@ -174,10 +180,18 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         return null;
     }
 
-    // Where RDCore comes from, when the machine has no platform in use: one found on the PATH, the newest release, or one the
+    // Where RDCore comes from, when none the add-in can use is installed: one found on the PATH, the newest release, or one the
     // user locates. Nothing is downloaded here.
     private async Task<Decision> ChooseAsync()
     {
+        // Told as part of the shared question, so no project asks it while another's user still reads this.
+        if (!toldInstalledUnsuitable && installer.Current is { } installed
+            && PlatformFolder.Read(installed.Root) is { } unsuitable && Unsuitable(unsuitable) is { } why)
+        {
+            toldInstalledUnsuitable = true;
+            await prompts.TellAsync(Strings.InstalledPlatformUnsuitable(installed.Version.Text, why));
+        }
+
         var target = PlatformInstallerOptions.DefaultRoot;
         if (FindOnPath() is { } found)
         {
@@ -223,7 +237,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     }
 
     // The first rdc on the PATH whose platform suits the add-in, followed through a link to where it is. One in the installer's
-    // root isn't offered: that root's platform in use was found already, when there is one.
+    // root isn't offered: one there that suits the add-in was found already.
     private PlatformFolder? FindOnPath()
     {
         var name = OperatingSystem.IsWindows() ? "rdc.exe" : "rdc";

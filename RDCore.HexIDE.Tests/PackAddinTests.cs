@@ -154,6 +154,9 @@ public sealed class PackAddinTests : IDisposable
         Assert.AreEqual("RDCore's language server and runtime for RDCore projects (.rdproj).", manifest.GetProperty("description").GetString());
         Assert.AreEqual("9562-7303 Québec inc.", manifest.GetProperty("author").GetString());
         Assert.AreEqual("RDCore.HexIDE.dll", manifest.GetProperty("entry").GetString());
+        // What the add-in does through HexIDE: its language server, the projects it opens and follows, and the runs it starts.
+        CollectionAssert.AreEquivalent(new[] { "languageServer.contribute", "project.read", "program.run" },
+            manifest.GetProperty("capabilities").EnumerateArray().Select(capability => capability.GetString()).ToArray());
         var inPackage = PackageFiles().Where(file => file != "addin.json").Order(StringComparer.Ordinal);
         CollectionAssert.AreEqual(inPackage.ToArray(),
             manifest.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()).Order(StringComparer.Ordinal).ToArray());

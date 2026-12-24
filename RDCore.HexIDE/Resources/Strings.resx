@@ -16,7 +16,7 @@
     <value>RDCore platform</value>
   </data>
   <data name="DownloadQuestion" xml:space="preserve">
-    <value>This project is an RDCore project, and RDCore's platform isn't on this machine yet.
+    <value>This project is an RDCore project, and it needs RDCore's platform.
 
 Download RDCore {0} now? It is about {1}, from {2}, and goes in {3}. Its rdc command is added to your PATH.</value>
   </data>
@@ -39,7 +39,7 @@ Download RDCore {0} now? It is about {1}, from {2}, and goes in {3}. Its rdc com
     <value>Finishing…</value>
   </data>
   <data name="NoRelease" xml:space="preserve">
-    <value>No RDCore release is published for this machine yet, so RDCore can't run for this project.</value>
+    <value>No RDCore release that works with this version of the add-in is published for this machine yet, so RDCore can't run for this project.</value>
   </data>
   <data name="ReleasesUnreachable" xml:space="preserve">
     <value>RDCore's releases couldn't be reached, so RDCore can't run for this project yet: {0}</value>
@@ -152,7 +152,7 @@ Download RDCore {0} now? It is about {1}, from {2}, and goes in {3}. Its rdc com
   <data name="FoundQuestion" xml:space="preserve">
     <value>RDCore {0} is already on this machine, in {1}.
 
-Use it? The add-in doesn't update it, and tells you if it stops working with the add-in. Or install RDCore in {2}, where the add-in keeps it up to date and adds its rdc command to your PATH.</value>
+Use it? The add-in doesn't update it, and tells you if it stops working with the add-in. Or install the newest RDCore release that works with the add-in, in {2}, and add its rdc command to your PATH.</value>
   </data>
   <data name="UseFound" xml:space="preserve">
     <value>Use it</value>
@@ -182,5 +182,10 @@ Use it? The add-in doesn't update it, and tells you if it stops working with the
     <value>The RDCore {0} platform in {1} can't be used with this version of the add-in: {2}
 
 The add-in looks for another RDCore, or offers to install one.</value>
+  </data>
+  <data name="InstalledPlatformUnsuitable" xml:space="preserve">
+    <value>RDCore {0} is installed on this machine, but it can't be used with this version of the add-in: {1}
+
+The add-in looks for another RDCore, or offers to install one. RDCore {0} stays on this machine. Until the add-in has an RDCore it can use, RDCore projects open in HexIDE without RDCore's language server, and can't run.</value>
   </data>
 </root>

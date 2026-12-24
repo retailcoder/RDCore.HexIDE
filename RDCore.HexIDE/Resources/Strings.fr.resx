@@ -16,7 +16,7 @@
     <value>Plateforme RDCore</value>
   </data>
   <data name="DownloadQuestion" xml:space="preserve">
-    <value>Ce projet est un projet RDCore, et la plateforme de RDCore n'est pas encore sur ce poste.
+    <value>Ce projet est un projet RDCore, et il a besoin de la plateforme de RDCore.
 
 Télécharger RDCore {0} maintenant? Le téléchargement fait environ {1}, provient de {2}, et sera placé dans {3}. Sa commande rdc est ajoutée à votre PATH.</value>
   </data>
@@ -39,7 +39,7 @@ Télécharger RDCore {0} maintenant? Le téléchargement fait environ {1}, provi
     <value>Finalisation…</value>
   </data>
   <data name="NoRelease" xml:space="preserve">
-    <value>Aucune version de RDCore n'est encore publiée pour ce poste : RDCore ne peut donc pas s'exécuter pour ce projet.</value>
+    <value>Aucune version de RDCore qui fonctionne avec cette version de l'add-in n'est encore publiée pour ce poste : RDCore ne peut donc pas s'exécuter pour ce projet.</value>
   </data>
   <data name="ReleasesUnreachable" xml:space="preserve">
     <value>RDCore ne peut pas encore s'exécuter pour ce projet, car ses publications sont injoignables : {0}</value>
@@ -152,7 +152,7 @@ Télécharger RDCore {0} maintenant? Le téléchargement fait environ {1}, provi
   <data name="FoundQuestion" xml:space="preserve">
     <value>RDCore {0} est déjà sur ce poste, dans {1}.
 
-L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonctionner avec l'add-in. Ou installer RDCore dans {2}, où l'add-in le tient à jour et ajoute sa commande rdc à votre PATH.</value>
+L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonctionner avec l'add-in. Ou installer la publication de RDCore la plus récente qui fonctionne avec l'add-in, dans {2}, et ajouter sa commande rdc à votre PATH.</value>
   </data>
   <data name="UseFound" xml:space="preserve">
     <value>L'utiliser</value>
@@ -182,5 +182,10 @@ L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonction
     <value>La plateforme RDCore {0}, dans {1}, est inutilisable avec cette version de l'add-in : {2}
 
 L'add-in cherche un autre RDCore, ou propose d'en installer un.</value>
+  </data>
+  <data name="InstalledPlatformUnsuitable" xml:space="preserve">
+    <value>La plateforme RDCore {0} est installée sur ce poste, mais elle est inutilisable avec cette version de l'add-in : {1}
+
+L'add-in cherche un autre RDCore, ou propose d'en installer un. RDCore {0} reste sur ce poste. Tant que l'add-in n'a pas un RDCore qu'il peut utiliser, les projets RDCore s'ouvrent dans HexIDE sans le serveur de langage de RDCore, et ne peuvent pas s'exécuter.</value>
   </data>
 </root>

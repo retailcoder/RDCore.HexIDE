@@ -11,7 +11,7 @@
 Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [RDCore](https://github.com/rubberduck-vba/RDCore) dans l'IDE [HexIDE](https://github.com/hexide-io/HexIDE) :
 
 - **RDCore.HexIDE** : l'add-in. Il inscrit le serveur de langage de RDCore auprès de HexIDE tant qu'un projet RDCore (`.rdproj`) est ouvert, ouvre les projets `.rdproj`, offre le débogueur de RDCore à F5, et exécute côté client trois commandes des actions de code et des lentilles de code de RDCore : une action Renommer lance le renommage de HexIDE, une lentille qui mène à un seul emplacement ouvre son document à cet emplacement, et une lentille de références montre dans Find References les références qu'elle compte. Le serveur dessert les modules des projets RD-VBA et VB6 (`.bas`, `.cls`, `.frm`, `.doccls`, `.rdform`, `.ctl`, `.pag` et `.dob`) et les scripts VBScript (`.vbs`). HexIDE donne aussi ceux de VB6 à son propre serveur de langage VB6, et retient la réponse de RDCore là où il n'en retient qu'une. L'add-in parle à la plateforme par le paquet [RDCore.SDK.Protocols](https://www.nuget.org/packages/RDCore.SDK.Protocols), le protocole de la plateforme, sur la connexion de serveur de langage de HexIDE elle-même.
-- **RDCore.PlatformInstaller** : installe la plateforme RDCore sur le poste. Avec votre consentement, il télécharge la plateforme depuis les publications GitHub de RDCore, la vérifie, la déploie et la tient à jour. Il ne dépend aucunement de HexIDE.
+- **RDCore.PlatformInstaller** : installe la plateforme RDCore sur le poste. Avec votre consentement, il télécharge la plateforme depuis les publications GitHub de RDCore, la vérifie et la déploie. L'add-in ne cherche pas de publication plus récente tant qu'il peut utiliser celle qui est installée. Il ne dépend aucunement de HexIDE.
 
 La plateforme elle-même, incluant le _runtime_ RD-VBA, se trouve dans le dépôt [RDCore](https://github.com/rubberduck-vba/RDCore) et s'exécute dans des processus distincts.
 
@@ -29,13 +29,27 @@ Téléchargez `rdcore-hexide-win-x64.zip` et son fichier `.sha256` dans un dossi
 Quand un projet RDCore s'ouvre, ou qu'une exécution démarre, l'add-in cherche la plateforme de RDCore dans cet ordre :
 
 1. Le réglage `platformRoot`, s'il est défini : un RDCore que vous avez choisi, ou un build de développement (voir [Réglages de développement](#réglages-de-développement)).
-2. La plateforme en usage dans le dossier de RDCore de vos données d'application locales (`%LOCALAPPDATA%\RDCore\Platform` sous Windows), que partagent l'installateur de l'add-in et la commande `rdc install` de RDCore.
+2. La plateforme en usage dans le dossier de RDCore de vos données d'application locales (`%LOCALAPPDATA%\RDCore\Platform` sous Windows), que partagent l'installateur de l'add-in et la commande `rdc install` de RDCore, quand l'add-in peut l'utiliser.
 3. Une commande `rdc` dans votre PATH, hors de ce dossier, comme en laisse une archive de publication décompressée. L'add-in demande s'il faut l'utiliser, installer RDCore à la place, ou en localiser un autre.
-4. Sinon, la publication la plus récente, téléchargée depuis les publications GitHub de RDCore une fois que vous l'acceptez, ou un RDCore que vous localisez à la place.
+4. Sinon, la publication la plus récente qui fonctionne avec l'add-in, téléchargée depuis les publications GitHub de RDCore une fois que vous l'acceptez, ou un RDCore que vous localisez à la place. L'add-in n'offre d'en localiser un qu'avec une question au sujet d'une publication ou d'un `rdc` trouvé : quand il n'y a ni l'un ni l'autre, parce qu'aucune publication ne convient à votre poste ou que les publications sont injoignables, réglez `platformRoot` pour utiliser un RDCore que vous avez.
 
 Un RDCore trouvé dans votre PATH, ou que vous localisez, n'est utilisé que s'il a été bâti pour votre poste, avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme le dit le `protocols` de son `release.json` : les mêmes versions majeure et mineure avant 1.0, et la même version majeure à partir de 1.0. Un RDCore que vous avez choisi est vérifié de nouveau à chaque démarrage : s'il ne convient plus à l'add-in, l'add-in le dit et en cherche un autre.
 
-L'add-in installe RDCore dans ce dossier, et ajoute sa commande `rdc` à votre PATH. Il ne met pas à jour un RDCore que vous avez choisi : l'utiliser enregistre son dossier comme votre réglage `platformRoot`. Rien n'est installé tant qu'un RDCore déjà sur le poste est en usage : il n'y en a donc jamais une deuxième copie.
+Un RDCore installé doit aussi avoir été bâti avec un RDCore.SDK.Protocols compatible. Sinon, et si aucune version compatible n'est installée à côté, l'add-in dit quelle version est installée et de quel RDCore.SDK.Protocols il a besoin, puis passe aux étapes 3 et 4. Il ne supprime pas le RDCore que vous avez. Si vous répondez **Pas maintenant**, ou si aucune publication ne peut être téléchargée, le projet s'ouvre sans le serveur de langage de RDCore. Après **Pas maintenant**, ouvrir un autre projet ne repose pas la question avant le redémarrage de HexIDE, mais démarrer une exécution la repose.
+
+L'add-in installe RDCore dans le dossier de l'étape 2, et ajoute sa commande `rdc` à votre PATH. Il ne met pas à jour un RDCore que vous avez choisi : l'utiliser enregistre son dossier comme votre réglage `platformRoot`. Rien n'est installé sans votre accord, ni tant que l'add-in utilise un RDCore déjà sur le poste.
+
+### Ce que le paquet déclare
+
+Le manifeste signé du paquet nomme ce que l'add-in fait par l'entremise de HexIDE :
+
+| Déclaration | Pourquoi l'add-in en a besoin |
+|---|---|
+| `languageServer.contribute` | Il donne à HexIDE le serveur de langage de RDCore, qui reçoit le code source des modules et des scripts qu'il dessert. |
+| `project.read` | Il ouvre les projets `.rdproj` et liste leurs fichiers, et il est informé des projets ouverts, pour que le serveur de langage et une exécution démarrent dans le bon dossier. |
+| `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, RDCore exécute le code de votre projet sur votre ordinateur. |
+
+HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de lui : il télécharge la plateforme RDCore une fois que vous l'acceptez, et il ajoute la commande `rdc` à votre PATH.
 
 ### La signature de l'éditeur
 
@@ -77,7 +91,7 @@ Deux réglages servent au travail sur RDCore et sur l'add-in. L'add-in les lit d
 ```
 
 - `platformRoot` exécute la plateforme de ce dossier, comme le `artifacts/rdcore-dev` d'un build, au lieu d'une plateforme installée. Rien n'est téléchargé tant qu'il est réglé, et il l'emporte sur `developmentFeed`. Un build de développement n'a pas de `release.json` et s'exécute tel quel; un dossier qui en a un, comme la plateforme d'une publication, s'exécute tant qu'il convient à l'add-in.
-- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.3.2-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
+- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.6.1-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
 
 ## Voir aussi
 
