@@ -37,6 +37,18 @@ An RDCore found on your PATH, or one you locate, is used only when it was built 
 
 The add-in installs RDCore in that folder, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed while an RDCore already on the machine is in use, so there is never a second copy of it.
 
+### What the package declares
+
+The package's signed manifest names what the add-in does through HexIDE:
+
+| Declaration | Why the add-in needs it |
+|---|---|
+| `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
+| `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
+| `program.run` | It offers RDCore's debugger to F5. When you start a run, RDCore runs your project's code on your computer. |
+
+HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.
+
 ### The publisher's signature
 
 The published add-in is signed with RDCore's publisher key. HexIDE shows the fingerprint of the key that signed an add-in on the **Publisher** row of its add-in trust view (**Tools → Options → Add-Ins**). The fingerprint of RDCore's publisher key is:
@@ -77,7 +89,7 @@ Two settings are for working on RDCore and on the add-in. The add-in reads them 
 ```
 
 - `platformRoot` runs the platform at that folder, such as a build's `artifacts/rdcore-dev`, instead of an installed one. Nothing is downloaded while it is set, and it wins over `developmentFeed`. A development build has no `release.json` and runs as it is; a folder with one, as a release's platform has, runs while it suits the add-in.
-- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -ProtocolsVersion 0.3.2-alpha` writes one: `-ProtocolsVersion` names the RDCore.SDK.Protocols version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK.Protocols compatible with the add-in's, as it does for a published release.
+- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -ProtocolsVersion 0.6.0-alpha` writes one: `-ProtocolsVersion` names the RDCore.SDK.Protocols version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK.Protocols compatible with the add-in's, as it does for a published release.
 
 ## See also
 

@@ -37,6 +37,18 @@ Un RDCore trouvé dans votre PATH, ou que vous localisez, n'est utilisé que s'i
 
 L'add-in installe RDCore dans ce dossier, et ajoute sa commande `rdc` à votre PATH. Il ne met pas à jour un RDCore que vous avez choisi : l'utiliser enregistre son dossier comme votre réglage `platformRoot`. Rien n'est installé tant qu'un RDCore déjà sur le poste est en usage : il n'y en a donc jamais une deuxième copie.
 
+### Ce que le paquet déclare
+
+Le manifeste signé du paquet nomme ce que l'add-in fait par l'entremise de HexIDE :
+
+| Déclaration | Pourquoi l'add-in en a besoin |
+|---|---|
+| `languageServer.contribute` | Il donne à HexIDE le serveur de langage de RDCore, qui reçoit le code source des modules et des scripts qu'il dessert. |
+| `project.read` | Il ouvre les projets `.rdproj` et liste leurs fichiers, et il est informé des projets ouverts, pour que le serveur de langage et une exécution démarrent dans le bon dossier. |
+| `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, RDCore exécute le code de votre projet sur votre ordinateur. |
+
+HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de lui : il télécharge la plateforme RDCore une fois que vous l'acceptez, et il ajoute la commande `rdc` à votre PATH.
+
 ### La signature de l'éditeur
 
 L'add-in publié est signé avec la clé d'éditeur de RDCore. HexIDE affiche l'empreinte de la clé qui a signé un add-in à la ligne **Éditeur** de sa vue de confiance des add-ins (**Outils → Options → Modules complémentaires**). L'empreinte de la clé d'éditeur de RDCore est :
@@ -77,7 +89,7 @@ Deux réglages servent au travail sur RDCore et sur l'add-in. L'add-in les lit d
 ```
 
 - `platformRoot` exécute la plateforme de ce dossier, comme le `artifacts/rdcore-dev` d'un build, au lieu d'une plateforme installée. Rien n'est téléchargé tant qu'il est réglé, et il l'emporte sur `developmentFeed`. Un build de développement n'a pas de `release.json` et s'exécute tel quel; un dossier qui en a un, comme la plateforme d'une publication, s'exécute tant qu'il convient à l'add-in.
-- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.3.2-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
+- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.6.0-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
 
 ## Voir aussi
 
