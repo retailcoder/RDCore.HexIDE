@@ -152,7 +152,7 @@ Télécharger RDCore {0} maintenant? Le téléchargement fait environ {1}, provi
   <data name="FoundQuestion" xml:space="preserve">
     <value>RDCore {0} est déjà sur ce poste, dans {1}.
 
-L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonctionner avec l'add-in. Ou installer RDCore dans {2}, où l'add-in le tient à jour et ajoute sa commande rdc à votre PATH.</value>
+L'utiliser? L'add-in ne le met pas à jour, et vous avise s'il cesse de fonctionner avec l'add-in. Ou installer la publication de RDCore la plus récente qui fonctionne avec l'add-in, dans {2}, et ajouter sa commande rdc à votre PATH.</value>
   </data>
   <data name="UseFound" xml:space="preserve">
     <value>L'utiliser</value>

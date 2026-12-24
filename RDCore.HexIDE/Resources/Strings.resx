@@ -152,7 +152,7 @@ Download RDCore {0} now? It is about {1}, from {2}, and goes in {3}. Its rdc com
   <data name="FoundQuestion" xml:space="preserve">
     <value>RDCore {0} is already on this machine, in {1}.
 
-Use it? The add-in doesn't update it, and tells you if it stops working with the add-in. Or install RDCore in {2}, where the add-in keeps it up to date and adds its rdc command to your PATH.</value>
+Use it? The add-in doesn't update it, and tells you if it stops working with the add-in. Or install the newest RDCore release that works with the add-in, in {2}, and add its rdc command to your PATH.</value>
   </data>
   <data name="UseFound" xml:space="preserve">
     <value>Use it</value>

@@ -18,5 +18,6 @@ HexIDE issues a new record for the new key. These change together, in one pull r
 2. **`hexide-root.pub`:** the root the new record was issued under. Its fingerprint is the one HexIDE's [TRUST.md](https://github.com/hexide-io/HexIDE/blob/main/TRUST.md) publishes.
 3. **`HEXIDE_PACKER_COMMIT`** in `.github/workflows/release.yml`: when the root changes, a commit of HexIDE that trusts the new root.
 4. **`README.md` and `README.fr.md`:** only the new key's fingerprint, under "The publisher's signature", and the lowest version of HexIDE the add-in runs on, when the root changes.
+5. **`tools/dependencies.json`:** when the root changes, a commit of HexIDE that trusts the new root. The lowest version of HexIDE in the package's manifest is the version of HexIDE.Core at that commit.
 
 The new private key goes into the `release` environment's `HEXIDE_FIRSTPARTY_KEY` secret before the release is tagged. The packer refuses a key that `publisher.json` does not name, so a release whose key and record don't match stops before anything is published.

@@ -11,7 +11,7 @@
 This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore](https://github.com/rubberduck-vba/RDCore) platform into the [HexIDE](https://github.com/hexide-io/HexIDE) IDE:
 
 - **RDCore.HexIDE**: the add-in. It registers RDCore's language server with HexIDE while an RDCore project (`.rdproj`) is open, opens `.rdproj` projects, offers RDCore's debugger to F5, and runs three client-side commands of RDCore's code actions and code lenses: a Rename action starts HexIDE's rename, a lens with one location opens its document at that location, and a references lens shows the references it counts in Find References. The server serves the modules of RD-VBA and VB6 projects (`.bas`, `.cls`, `.frm`, `.doccls`, `.rdform`, `.ctl`, `.pag` and `.dob`) and VBScript scripts (`.vbs`). HexIDE also gives the VB6 ones to its own VB6 language server, and takes RDCore's answer where it takes one server's. The add-in talks to the platform through the [RDCore.SDK.Protocols](https://www.nuget.org/packages/RDCore.SDK.Protocols) package, the platform's protocol, over HexIDE's own language-server connection.
-- **RDCore.PlatformInstaller**: gets the RDCore platform onto the machine. With your consent it downloads the platform from RDCore's GitHub releases, checks it and deploys it, and keeps it up to date. It has no dependency on HexIDE.
+- **RDCore.PlatformInstaller**: gets the RDCore platform onto the machine. With your consent it downloads the platform from RDCore's GitHub releases, checks it and deploys it. The add-in doesn't look for a newer release while it can use the one installed. It has no dependency on HexIDE.
 
 The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://github.com/rubberduck-vba/RDCore) repository and runs as separate processes.
 
@@ -37,7 +37,7 @@ An RDCore found on your PATH, or one you locate, is used only when it was built 
 
 An installed RDCore must have been built with a compatible RDCore.SDK.Protocols too. When it wasn't, and no compatible version is installed beside it, the add-in says which version is installed and which RDCore.SDK.Protocols it needs, then goes on to steps 3 and 4. It doesn't remove the RDCore you have. If you answer **Not now**, or if no release can be downloaded, the project opens without RDCore's language server. After **Not now**, opening another project doesn't ask again until HexIDE restarts, but starting a run does.
 
-The add-in installs RDCore in the folder of step 2, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed while the add-in can use an RDCore already on the machine.
+The add-in installs RDCore in the folder of step 2, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed without your consent, nor while the add-in uses an RDCore already on the machine.
 
 ### What the package declares
 
