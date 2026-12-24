@@ -101,6 +101,25 @@ public class ReleaseFeedTests
             (await Feed(github, protocols: "0.1.1-alpha").FindAsync(PlatformVersion.Parse("0.2.0"), TestContext.CancellationToken))?.Version.Text);
     }
 
+    [TestMethod]
+    [DataRow("win-x64", false, false, "rdcore-win-x64.zip")]
+    [DataRow("win-x64", false, true, "rdcore-0.2.0-win-x64.zip")]
+    [DataRow("linux-x64", true, false, "rdcore-linux-x64.tar.gz")]
+    [DataRow("linux-x64", true, true, "rdcore-0.2.0-linux-x64.tar.gz")]
+    public async Task The_newest_release_is_offered_with_or_without_its_version_in_its_file_names(string rid, bool tarGz, bool versionedNames,
+        string archiveName)
+    {
+        // Each is named the other way from the older one, and its release.json is checked against SHA256SUMS by name.
+        var github = new FakeGitHub()
+            .Release("v0.1.0", rid: rid, tarGz: tarGz, versionedNames: !versionedNames)
+            .Release("v0.2.0", rid: rid, tarGz: tarGz, versionedNames: versionedNames);
+
+        var latest = await Feed(github, rid: rid, protocols: FakeGitHub.Sdk).FindLatestAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual("0.2.0", latest?.Version.Text);
+        Assert.AreEqual(archiveName, latest?.ArchiveName);
+    }
+
     private static FakeGitHub Releases() => new FakeGitHub()
         .Release("v0.1.0")
         .Release("v0.2.0-alpha.1", prerelease: true)
@@ -113,7 +132,7 @@ public class ReleaseFeedTests
         var latest = await Feed(Releases()).FindLatestAsync(TestContext.CancellationToken);
 
         Assert.AreEqual("0.1.1", latest?.Version.Text);
-        Assert.AreEqual("rdcore-0.1.1-win-x64.zip", latest?.ArchiveName);
+        Assert.AreEqual("rdcore-win-x64.zip", latest?.ArchiveName);
     }
 
     [TestMethod]
@@ -145,7 +164,7 @@ public class ReleaseFeedTests
         var latest = await Feed(github, rid: rid).FindLatestAsync(TestContext.CancellationToken);
 
         Assert.AreEqual("0.1.0", latest?.Version.Text);
-        Assert.AreEqual($"rdcore-0.1.0-{rid}.tar.gz", latest?.ArchiveName);
+        Assert.AreEqual($"rdcore-{rid}.tar.gz", latest?.ArchiveName);
     }
 
     [TestMethod]

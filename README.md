@@ -22,7 +22,7 @@ The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://
 
 The add-in is published as **alpha** [prereleases](https://github.com/rubberduck-vba/RDCore.HexIDE/releases), for evaluation. It runs on [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.9.0 or later, which has the add-in seams it builds on.
 
-Download `rdcore-hexide-<version>-win-x64.zip`, check it against its `.sha256` file, and extract it into the `addins` folder beside HexIDE's executable: the archive's top folder is the package. The add-in then finds or installs the RDCore platform, as described below.
+Download `rdcore-hexide-win-x64.zip` and its `.sha256` file into an empty folder, as every release uses the same file names. Check the zip against the `.sha256` file, and extract it into the `addins` folder beside HexIDE's executable: the archive's top folder is the package, and its name has the version. The add-in then finds or installs the RDCore platform, as described below.
 
 ### How the add-in finds RDCore
 
