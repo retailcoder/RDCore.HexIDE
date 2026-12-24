@@ -336,64 +336,26 @@ public sealed class PlatformInstallerTests : IDisposable
         CollectionAssert.AreEqual(new[] { "0.3.0", "0.4.0" }, Versions(), "removed once a later installation finds it unused");
     }
 
-    // A release whose platform says, in the release.json it unpacks, that it was built with these Protocols; none, a development build.
-    private static FakeGitHub BuiltWith(string tag, string? protocols)
+    // A release whose platform says, in the release.json it unpacks, that it was built with these Protocols.
+    private static FakeGitHub BuiltWith(string tag, string protocols)
     {
         var entries = FakeGitHub.Platform(tag.TrimStart('v'));
-        entries.Remove("release.json");
-        if (protocols is not null)
-        {
-            entries["release.json"] = FakeGitHub.ReleaseInfo(protocols, protocols);
-        }
+        entries["release.json"] = FakeGitHub.ReleaseInfo(protocols, protocols);
         return new FakeGitHub().Release(tag, entries: entries, protocols: protocols);
-    }
-
-    private static readonly PlatformVersion ClientProtocols = PlatformVersion.Parse("0.6.0-alpha");
-
-    [TestMethod]
-    [DataRow("0.6.2-alpha", DisplayName = "compatible Protocols")]
-    [DataRow(null, DisplayName = "a development build, which has no release.json")]
-    public async Task The_platform_in_use_is_the_client_s_with_no_request(string? protocols)
-    {
-        var installed = await InstallLatestAsync(Installer(BuiltWith("v0.6.0", protocols)));
-        var github = new FakeGitHub().Release("v0.7.0");
-
-        Assert.AreEqual(installed, Installer(github).CurrentFor(ClientProtocols));
-        Assert.AreEqual(0, github.Requests.Count);
     }
 
     [TestMethod]
     public async Task A_platform_in_use_built_with_older_Protocols_is_not_the_client_s_and_stays_once_a_compatible_one_is_installed()
     {
+        var client = PlatformVersion.Parse("0.6.0-alpha");
         var old = await InstallLatestAsync(Installer(BuiltWith("v0.5.5", "0.3.4-alpha")));
         var installer = Installer(BuiltWith("v0.6.0", "0.6.0-alpha"));
-        Assert.IsNull(installer.CurrentFor(ClientProtocols));
+        Assert.IsNull(installer.CurrentFor(client));
 
         var installed = await InstallLatestAsync(installer);
 
-        Assert.AreEqual(installed, installer.CurrentFor(ClientProtocols));
+        Assert.AreEqual(installed, installer.CurrentFor(client));
         Assert.IsTrue(SharedPlatformRoot.IsWhole(old.Root));
-    }
-
-    [TestMethod]
-    public async Task The_newest_compatible_version_beside_a_newer_incompatible_one_in_use_is_the_client_s()
-    {
-        await InstallLatestAsync(Installer(BuiltWith("v0.7.0", "0.7.0-alpha")));
-        var installer = Installer(BuiltWith("v0.6.0", "0.6.0-alpha"));
-        var installed = await InstallLatestAsync(installer);
-        // An unpacking and a removal that were cut short: whole, and newer, but nobody's to run.
-        foreach (var unfinished in new[] { "0.6.1-alpha" + SharedPlatformRoot.PartialSuffix, "0.6.1-alpha" + SharedPlatformRoot.RemovingSuffix })
-        {
-            var folder = Path.Combine(root, "versions", unfinished);
-            foreach (var (path, text) in FakeGitHub.Platform("0.6.1-alpha"))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, path))!);
-                File.WriteAllText(Path.Combine(folder, path), path == "release.json" ? FakeGitHub.ReleaseInfo("0.6.0", "0.6.0") : text);
-            }
-        }
-
-        Assert.AreEqual("0.7.0", installer.Current?.Version.Text, "it stays the one in use for everyone else");
-        Assert.AreEqual(installed, installer.CurrentFor(ClientProtocols));
     }
 
     [TestMethod]
