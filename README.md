@@ -29,13 +29,15 @@ Download `rdcore-hexide-<version>-win-x64.zip`, check it against its `.sha256` f
 When an RDCore project opens, or a run starts, the add-in looks for RDCore's platform in this order:
 
 1. The `platformRoot` setting, when it is set: an RDCore you chose, or a development build (see [Development settings](#development-settings)).
-2. The platform in use in RDCore's folder of your local application data (`%LOCALAPPDATA%\RDCore\Platform` on Windows), which the add-in's installer and RDCore's `rdc install` share.
+2. The platform in use in RDCore's folder of your local application data (`%LOCALAPPDATA%\RDCore\Platform` on Windows), which the add-in's installer and RDCore's `rdc install` share, when the add-in can use it.
 3. An `rdc` on your PATH outside that folder, as an unpacked release archive leaves one. The add-in asks whether to use it, to install RDCore instead, or to locate another one.
 4. Otherwise, the newest release, downloaded from RDCore's GitHub releases once you agree, or an RDCore you locate instead.
 
 An RDCore found on your PATH, or one you locate, is used only when it was built for your machine, with an RDCore.SDK.Protocols compatible with the add-in's, as the `protocols` of its `release.json` says: the same major and minor versions before 1.0, and the same major version from 1.0. An RDCore you chose is checked again at each start: when it no longer suits the add-in, the add-in says so and looks for another.
 
-The add-in installs RDCore in that folder, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed while an RDCore already on the machine is in use, so there is never a second copy of it.
+An installed RDCore must have been built with a compatible RDCore.SDK.Protocols too. When it wasn't, and no compatible version is installed beside it, the add-in says which version is installed and which RDCore.SDK.Protocols it needs, then goes on to steps 3 and 4. It doesn't remove the RDCore you have. If you answer **Not now**, or if no release can be downloaded, the project opens without RDCore's language server. After **Not now**, opening another project doesn't ask again until HexIDE restarts, but starting a run does.
+
+The add-in installs RDCore in the folder of step 2, and puts its `rdc` command on your PATH. It does not update an RDCore you chose: using one saves its folder as your `platformRoot` setting. Nothing is installed while the add-in can use an RDCore already on the machine.
 
 ### What the package declares
 
