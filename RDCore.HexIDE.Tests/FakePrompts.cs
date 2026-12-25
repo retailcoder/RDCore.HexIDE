@@ -31,15 +31,21 @@ internal sealed class Prompts : IUserPrompts
     /// <summary>The threads the installation reported its progress on.</summary>
     public List<int> ReportedOn { get; } = [];
 
-    /// <summary>The answer to a question about porting a form.</summary>
+    /// <summary>
+    /// The answer to a question about porting a form.
+    /// </summary>
     public bool PortAnswer { get; set; }
 
-    /// <summary>What happens while that question is asked.</summary>
+    /// <summary>
+    /// What happens while that question is asked.
+    /// </summary>
     public Action? PortAsking { get; set; }
 
     public List<string> PortAsked { get; } = [];
 
-    /// <summary>The windows that show a port going on, now.</summary>
+    /// <summary>
+    /// The windows that show a port going on, now.
+    /// </summary>
     public int PortsShown { get; private set; }
 
     public List<(string Message, string Output)> PortResults { get; } = [];
@@ -124,10 +130,14 @@ internal sealed class FakeMachine : IMachine
     /// <summary>The exit code each run gives.</summary>
     public int ExitCode { get; set; }
 
-    /// <summary>What each run writes.</summary>
+    /// <summary>
+    /// What each run writes.
+    /// </summary>
     public string Output { get; set; } = "";
 
-    /// <summary>What happens while a process runs.</summary>
+    /// <summary>
+    /// What happens while a process runs.
+    /// </summary>
     public Action? Running { get; set; }
 
     /// <summary>When set, what each run throws instead.</summary>

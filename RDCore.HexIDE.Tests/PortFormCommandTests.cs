@@ -12,7 +12,9 @@ using RDCore.SDK.Platform;
 
 namespace RDCore.HexIDE.Tests;
 
-/// <summary>Port to RDForms, over files and code windows a test holds in memory.</summary>
+/// <summary>
+/// Port to RDForms, over files and code windows a test holds in memory.
+/// </summary>
 [TestClass]
 public sealed class PortFormCommandTests
 {

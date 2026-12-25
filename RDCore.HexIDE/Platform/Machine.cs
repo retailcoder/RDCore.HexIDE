@@ -4,7 +4,9 @@ using System.Text;
 
 namespace RDCore.HexIDE.Platform;
 
-/// <summary>How a process ended.</summary>
+/// <summary>
+/// How a process ended.
+/// </summary>
 /// <param name="ExitCode">Its exit code.</param>
 /// <param name="Output">What it wrote to its standard output, then what it wrote to its standard error.</param>
 internal sealed record MachineRun(int ExitCode, string Output);

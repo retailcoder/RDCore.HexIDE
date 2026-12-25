@@ -36,7 +36,9 @@ internal sealed class PortFormCommand : IDisposable
     /// </summary>
     internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.6.2");
 
-    /// <summary>The longest <c>rdc port</c> may run.</summary>
+    /// <summary>
+    /// The longest <c>rdc port</c> may run.
+    /// </summary>
     internal static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     private readonly IHexIdeHost host;
@@ -67,7 +69,9 @@ internal sealed class PortFormCommand : IDisposable
 
     private void OnRunStopped() => programRuns = false;
 
-    /// <summary>Ports the form in front, or tells the user why it doesn't. Chosen again while it runs, it does nothing.</summary>
+    /// <summary>
+    /// Ports the form in front, or tells the user why it doesn't. Chosen again while it runs, it does nothing.
+    /// </summary>
     public async Task RunAsync()
     {
         if (active)

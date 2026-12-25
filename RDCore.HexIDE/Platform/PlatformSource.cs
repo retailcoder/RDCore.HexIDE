@@ -9,7 +9,9 @@ namespace RDCore.HexIDE.Platform;
 /// <summary>The platform a server runs from: its root, and the installed version when it is one, not a development root.</summary>
 internal sealed record PlatformChoice(string Root, DeployedPlatform? Installed);
 
-/// <summary>The <c>rdc</c> of a platform.</summary>
+/// <summary>
+/// The <c>rdc</c> of a platform.
+/// </summary>
 /// <param name="Executable">Its full path.</param>
 /// <param name="Root">The platform's root, which it is told in its environment.</param>
 /// <param name="Version">The platform's version, or null when its <c>rdcore.json</c> names none that can be read.</param>
@@ -19,7 +21,9 @@ internal sealed record PlatformRdc(string Executable, string Root, PlatformVersi
 internal sealed class PlatformUnavailableException(string message, Exception? innerException = null)
     : InvalidOperationException(message, innerException)
 {
-    /// <summary>Whether that is the user's own answer: they chose not to have one now.</summary>
+    /// <summary>
+    /// Whether that is the user's own answer: they chose not to have one now.
+    /// </summary>
     public bool Declined { get; init; }
 }
 
@@ -112,7 +116,9 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     public async Task<PlatformChoice> GetToRunAsync(CancellationToken cancellationToken) =>
         await FindAsync(askAgain: true, cancellationToken) ?? throw new PlatformUnavailableException(Strings.DownloadDeclined) { Declined = true };
 
-    /// <summary>The <c>rdc</c> of the platform <see cref="GetToRunAsync"/> gives, for a command the user chose.</summary>
+    /// <summary>
+    /// The <c>rdc</c> of the platform <see cref="GetToRunAsync"/> gives, for a command the user chose.
+    /// </summary>
     /// <param name="cancellationToken">Ends the search.</param>
     /// <exception cref="PlatformUnavailableException">There is no platform to run; the message says why.</exception>
     public async Task<PlatformRdc> GetRdcAsync(CancellationToken cancellationToken)

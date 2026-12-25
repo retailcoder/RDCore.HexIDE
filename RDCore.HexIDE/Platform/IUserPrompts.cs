@@ -56,11 +56,15 @@ internal interface IUserPrompts
     /// <param name="form">The form's file name.</param>
     Task<bool> ConfirmPortAsync(string form);
 
-    /// <summary>Shows that <paramref name="form"/> is being ported, over HexIDE's main window, which can't be used until it is disposed.</summary>
+    /// <summary>
+    /// Shows that <paramref name="form"/> is being ported, over HexIDE's main window, which can't be used until it is disposed.
+    /// </summary>
     /// <param name="form">The form's file name.</param>
     IDisposable ShowPorting(string form);
 
-    /// <summary>Shows how a port ended, in a window that leaves HexIDE usable.</summary>
+    /// <summary>
+    /// Shows how a port ended, in a window that leaves HexIDE usable.
+    /// </summary>
     /// <param name="message">How it ended.</param>
     /// <param name="output">What <c>rdc</c> wrote, which the user can copy from; empty when there is none.</param>
     void ShowPortResult(string message, string output);
