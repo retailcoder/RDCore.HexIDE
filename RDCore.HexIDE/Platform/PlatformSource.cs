@@ -9,9 +9,19 @@ namespace RDCore.HexIDE.Platform;
 /// <summary>The platform a server runs from: its root, and the installed version when it is one, not a development root.</summary>
 internal sealed record PlatformChoice(string Root, DeployedPlatform? Installed);
 
+/// <summary>The <c>rdc</c> of a platform.</summary>
+/// <param name="Executable">Its full path.</param>
+/// <param name="Root">The platform's root, which it is told in its environment.</param>
+/// <param name="Version">The platform's version, or null when its <c>rdcore.json</c> names none that can be read.</param>
+internal sealed record PlatformRdc(string Executable, string Root, PlatformVersion? Version);
+
 /// <summary>There is no platform to run; the message says why, in the user's language.</summary>
 internal sealed class PlatformUnavailableException(string message, Exception? innerException = null)
-    : InvalidOperationException(message, innerException);
+    : InvalidOperationException(message, innerException)
+{
+    /// <summary>Whether that is the user's own answer: they chose not to have one now.</summary>
+    public bool Declined { get; init; }
+}
 
 /// <summary>
 /// The platform RDCore runs from, found in this order:
@@ -100,7 +110,16 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     /// <exception cref="PlatformUnavailableException">There is none to run; the message says why, for HexIDE to show.</exception>
     /// <exception cref="OperationCanceledException">The run was ended before it had one.</exception>
     public async Task<PlatformChoice> GetToRunAsync(CancellationToken cancellationToken) =>
-        await FindAsync(askAgain: true, cancellationToken) ?? throw new PlatformUnavailableException(Strings.DownloadDeclined);
+        await FindAsync(askAgain: true, cancellationToken) ?? throw new PlatformUnavailableException(Strings.DownloadDeclined) { Declined = true };
+
+    /// <summary>The <c>rdc</c> of the platform <see cref="GetToRunAsync"/> gives, for a command the user chose.</summary>
+    /// <param name="cancellationToken">Ends the search.</param>
+    /// <exception cref="PlatformUnavailableException">There is no platform to run; the message says why.</exception>
+    public async Task<PlatformRdc> GetRdcAsync(CancellationToken cancellationToken)
+    {
+        var root = (await GetToRunAsync(cancellationToken)).Root;
+        return new PlatformRdc(RdcOf(root), root, PlatformVersion.TryParse(PlatformFolder.Read(root)?.Version, out var version) ? version : null);
+    }
 
     // Null for a declined download, said nowhere: the caller says it, or doesn't.
     private async Task<PlatformChoice?> FindAsync(bool askAgain, CancellationToken cancellationToken)
@@ -442,7 +461,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             }
         }
 
-        var rdc = PlatformFolder.Read(deployed.Root)?.HostService ?? RdcOf(deployed.Root);
+        var rdc = RdcOf(deployed.Root);
         if (!File.Exists(rdc))
         {
             Trace.TraceWarning($"RDCore for HexIDE: RDCore {deployed.Version.Text} has no rdc at {rdc}, so it isn't put on the PATH.");
@@ -453,12 +472,12 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         {
             // Told its root, as every process of the platform the add-in starts is: an rdc at the root roots itself in its own folder, and
             // one in the root's RDCore.CLI folder reads the variable, which would otherwise be the one HexIDE runs with, if any.
-            var exitCode = await machine.RunAsync(rdc, ["install", "--path-only"],
+            var run = await machine.RunAsync(rdc, ["install", "--path-only"],
                 new Dictionary<string, string> { [RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable] = deployed.Root },
                 PathTimeout, CancellationToken.None);
-            if (exitCode != 0)
+            if (run.ExitCode != 0)
             {
-                Trace.TraceWarning($"RDCore for HexIDE: {rdc} install --path-only exited with {exitCode}; RDCore runs without it.");
+                Trace.TraceWarning($"RDCore for HexIDE: {rdc} install --path-only exited with {run.ExitCode}; RDCore runs without it.");
             }
         }
         catch (Exception ex)
@@ -468,10 +487,15 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         }
     }
 
-    // The rdc of a platform whose rdcore.json names none: at the platform root, or in the root's RDCore.CLI folder, by the platform's
-    // layout. The one at the root when neither is there.
+    // The rdc a platform's rdcore.json names. When it names none, the one at the platform root, or in the root's RDCore.CLI folder, by
+    // the platform's layout; the one at the root when neither is there.
     private static string RdcOf(string root)
     {
+        if (PlatformFolder.Read(root)?.HostService is { } named)
+        {
+            return named;
+        }
+
         var name = OperatingSystem.IsWindows() ? "rdc.exe" : "rdc";
         var atRoot = Path.Combine(root, name);
         var inCli = Path.Combine(root, "RDCore.CLI", name);

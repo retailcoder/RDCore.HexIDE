@@ -102,6 +102,13 @@ internal sealed record RDProject(string Name, IReadOnlyList<RDProjectMember> Mem
         _ => AddinMemberKind.StandardModule,
     };
 
+    /// <summary>
+    /// Whether a module's source is a Visual Basic 6.0 designer's: a form, an MDI form, a UserControl or a PropertyPage. A VBA UserForm
+    /// isn't one.
+    /// </summary>
+    /// <param name="source">The file's text, as <see cref="ProjectModuleKinds.ReadText"/> reads it.</param>
+    internal static bool IsVisualBasic6Designer(string? source) => DesignerKindOf(source) is not null;
+
     // A Visual Basic 6.0 designer's module, by the class its designer line names, read as the platform reads a module's header. A VBA
     // UserForm, another designer, a designer line that cannot be read and a designer block that is never closed, from which the platform
     // reads no designer either, are code modules: HexIDE has no MSForms designer, and a designer file kept as a code module is one it does

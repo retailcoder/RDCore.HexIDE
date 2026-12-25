@@ -3,6 +3,7 @@ using HexIDE.Addins;
 using NSubstitute;
 using RDCore.HexIDE.Debugging;
 using RDCore.HexIDE.Projects;
+using RDCore.HexIDE.Resources;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -62,6 +63,22 @@ public class RDCoreAddinTests
         Assert.IsNotNull(launch);
         Assert.AreEqual(RDCoreDebugLaunch.Title, launch.Title);
         Assert.IsTrue(launch.Claims(new AddinProjectInfo("Ledger", Path.Combine(Path.GetTempPath(), "Ledger", ".rdproj"), [])));
+        addin.Dispose();
+        registration.Received(1).Dispose();
+    }
+
+    [TestMethod]
+    public void The_add_in_contributes_Port_to_RDForms_to_the_Add_Ins_menu_and_takes_it_out_when_it_goes()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        var registration = Substitute.For<IDisposable>();
+        host.Menus.Add("AddIns", Strings.PortMenu, Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(registration);
+        var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+
+        registration.DidNotReceive().Dispose();
         addin.Dispose();
         registration.Received(1).Dispose();
     }

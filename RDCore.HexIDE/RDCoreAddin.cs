@@ -2,15 +2,17 @@ using System.Diagnostics;
 using HexIDE.Addins;
 using RDCore.HexIDE.Debugging;
 using RDCore.HexIDE.Platform;
+using RDCore.HexIDE.Porting;
 using RDCore.HexIDE.Projects;
+using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
 using RDCore.PlatformInstaller;
 
 namespace RDCore.HexIDE;
 
 /// <summary>
-/// RDCore for HexIDE: RDCore's language server while an RDCore project is open, and its debugger as a way to run one, with the
-/// platform they run from installed on the user's say-so.
+/// RDCore for HexIDE: RDCore's language server while an RDCore project is open, its debugger as a way to run one, and a command
+/// that ports a UserForm to RDForms, with the platform they run from installed on the user's say-so.
 /// </summary>
 public sealed class RDCoreAddin : IAddin
 {
@@ -20,6 +22,8 @@ public sealed class RDCoreAddin : IAddin
     private RDCoreProjectType? projectType;
     private IDisposable? projectTypeRegistration;
     private IDisposable? debugLaunchRegistration;
+    private PortFormCommand? portForm;
+    private IDisposable? portFormRegistration;
 
     /// <inheritdoc/>
     public void Initialize(IHexIdeHost host)
@@ -40,9 +44,12 @@ public sealed class RDCoreAddin : IAddin
                 ProtocolsVersion = AddinSettings.ProtocolsVersion,
             }, http);
         // One source, so the server and a run share the one question and its answer.
-        var platform = new PlatformSource(settings, AddinSettings.DefaultPath, installer, prompts, new Machine());
+        var machine = new Machine();
+        var platform = new PlatformSource(settings, AddinSettings.DefaultPath, installer, prompts, machine);
         server = new RDCoreServer(host, platform, prompts);
         debugLaunchRegistration = host.RegisterDebugLaunch(new RDCoreDebugLaunch(platform).Launch);
+        portForm = new PortFormCommand(host, prompts, machine, () => platform.GetRdcAsync(CancellationToken.None), File.ReadAllBytes);
+        portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         host.Events.ProjectLoaded += OnProjectLoaded;
         host.Events.ProjectUnloaded += OnProjectUnloaded;
@@ -71,6 +78,8 @@ public sealed class RDCoreAddin : IAddin
             host.Events.ProjectUnloaded -= OnProjectUnloaded;
         }
         server?.Dispose();
+        portFormRegistration?.Dispose();
+        portForm?.Dispose();
         debugLaunchRegistration?.Dispose();
         projectTypeRegistration?.Dispose();
         projectType?.Dispose();

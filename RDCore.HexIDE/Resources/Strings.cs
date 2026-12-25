@@ -152,4 +152,41 @@ internal static class Strings
     /// <summary>{0}: the version; {1}: why, after a colon.</summary>
     public static string InstalledPlatformUnsuitable(string version, string reason) =>
         Format(nameof(InstalledPlatformUnsuitable), version, reason);
+
+    public static string PortMenu => Get(nameof(PortMenu));
+
+    public static string PortTitle => Get(nameof(PortTitle));
+
+    public static string PortNoForm => Get(nameof(PortNoForm));
+
+    /// <summary>{0}: the form's file name.</summary>
+    public static string PortVisualBasic6Form(string form) => Format(nameof(PortVisualBasic6Form), form);
+
+    /// <summary>{0}: the lowest version that ports; {1}: the version in use; {2}: its folder.</summary>
+    public static string PortNeedsNewerRDCore(string lowest, string version, string root) => Format(nameof(PortNeedsNewerRDCore), lowest, version, root);
+
+    public static string PortWhileRunning => Get(nameof(PortWhileRunning));
+
+    /// <summary>{0}: the files' names.</summary>
+    public static string PortUnsaved(string files) => Format(nameof(PortUnsaved), files);
+
+    /// <summary>{0}: the form's file name; {1}, {2} and {3}: the same name as a .rdform, a .xaml and a .frx.</summary>
+    public static string PortQuestion(string form) => Format(nameof(PortQuestion), form, Path.ChangeExtension(form, ".rdform"),
+        Path.ChangeExtension(form, ".xaml"), Path.ChangeExtension(form, ".frx"));
+
+    public static string PortYes => Get(nameof(PortYes));
+
+    public static string Cancel => Get(nameof(Cancel));
+
+    /// <summary>{0}: the form's file name.</summary>
+    public static string Porting(string form) => Format(nameof(Porting), form);
+
+    /// <summary>{0}: the form's file name.</summary>
+    public static string PortDone(string form) => Format(nameof(PortDone), form);
+
+    /// <summary>{0}: the form's file name. What <c>rdc</c> wrote follows it.</summary>
+    public static string PortRefused(string form) => Format(nameof(PortRefused), form);
+
+    /// <summary>{0}: the form's file name.</summary>
+    public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
 }

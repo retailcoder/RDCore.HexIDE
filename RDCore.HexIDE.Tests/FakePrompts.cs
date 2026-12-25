@@ -31,6 +31,39 @@ internal sealed class Prompts : IUserPrompts
     /// <summary>The threads the installation reported its progress on.</summary>
     public List<int> ReportedOn { get; } = [];
 
+    /// <summary>The answer to a question about porting a form.</summary>
+    public bool PortAnswer { get; set; }
+
+    /// <summary>What happens while that question is asked.</summary>
+    public Action? PortAsking { get; set; }
+
+    public List<string> PortAsked { get; } = [];
+
+    /// <summary>The windows that show a port going on, now.</summary>
+    public int PortsShown { get; private set; }
+
+    public List<(string Message, string Output)> PortResults { get; } = [];
+
+    public Task<bool> ConfirmPortAsync(string form)
+    {
+        PortAsked.Add(form);
+        PortAsking?.Invoke();
+        return Task.FromResult(PortAnswer);
+    }
+
+    public IDisposable ShowPorting(string form)
+    {
+        PortsShown++;
+        return new PortView(this);
+    }
+
+    public void ShowPortResult(string message, string output) => PortResults.Add((message, output));
+
+    private sealed class PortView(Prompts prompts) : IDisposable
+    {
+        public void Dispose() => prompts.PortsShown--;
+    }
+
     public async Task<PlatformAnswer> ConfirmDownloadAsync(PlatformRelease release, string target, bool canLocate)
     {
         Asked.Add(release);
@@ -91,6 +124,12 @@ internal sealed class FakeMachine : IMachine
     /// <summary>The exit code each run gives.</summary>
     public int ExitCode { get; set; }
 
+    /// <summary>What each run writes.</summary>
+    public string Output { get; set; } = "";
+
+    /// <summary>What happens while a process runs.</summary>
+    public Action? Running { get; set; }
+
     /// <summary>When set, what each run throws instead.</summary>
     public Exception? Failure { get; set; }
 
@@ -98,7 +137,7 @@ internal sealed class FakeMachine : IMachine
 
     public IReadOnlyList<string> PathFolders => Path;
 
-    public Task<int> RunAsync(string executable, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
+    public Task<MachineRun> RunAsync(string executable, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment,
         TimeSpan timeout, CancellationToken cancellationToken)
     {
         lock (Runs)
@@ -106,6 +145,7 @@ internal sealed class FakeMachine : IMachine
             Runs.Add((executable, arguments.ToArray(), new Dictionary<string, string>(environment)));
         }
 
-        return Failure is { } failure ? Task.FromException<int>(failure) : Task.FromResult(ExitCode);
+        Running?.Invoke();
+        return Failure is { } failure ? Task.FromException<MachineRun>(failure) : Task.FromResult(new MachineRun(ExitCode, Output));
     }
 }

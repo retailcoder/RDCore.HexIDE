@@ -1,3 +1,4 @@
+using System.Text;
 using RDCore.HexIDE.Platform;
 
 namespace RDCore.HexIDE.Tests;
@@ -21,14 +22,24 @@ public sealed class MachineTests
                 ? (Path.Combine(Environment.SystemDirectory, "cmd.exe"), new[] { "/c", $"exit %{name}%" })
                 : ("/bin/sh", new[] { "-c", $"exit ${name}" });
 
-            var exitCode = await new Machine().RunAsync(shell, script, new Dictionary<string, string> { [name] = "7" },
+            var run = await new Machine().RunAsync(shell, script, new Dictionary<string, string> { [name] = "7" },
                 TimeSpan.FromMinutes(1), TestContext.CancellationToken);
 
-            Assert.AreEqual(7, exitCode);
+            Assert.AreEqual(7, run.ExitCode);
         }
         finally
         {
             Environment.SetEnvironmentVariable(name, null);
         }
+    }
+
+    [TestMethod]
+    public void What_a_process_writes_is_read_as_UTF_8_or_else_in_the_console_s_code_page()
+    {
+        const string text = "Entry.frm : porté";
+        var console = CodePagesEncodingProvider.Instance.GetEncoding(850)!;
+
+        Assert.AreEqual(text, Machine.Decode(Encoding.UTF8.GetBytes(text), console));
+        Assert.AreEqual(text, Machine.Decode(console.GetBytes(text), console));
     }
 }

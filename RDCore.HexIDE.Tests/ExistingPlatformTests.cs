@@ -4,6 +4,7 @@ using RDCore.HexIDE.Resources;
 using RDCore.PlatformInstaller;
 using RDCore.PlatformInstaller.Tests;
 using RDCore.SDK.Client;
+using RDCore.SDK.Platform;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -441,6 +442,16 @@ public sealed class ExistingPlatformTests : IDisposable
         Assert.AreEqual(Path.Combine(choice!.Root, rdcFolder, Rdc), executable);
         CollectionAssert.AreEqual(new[] { "install", "--path-only" }, arguments);
         Assert.AreEqual(choice.Root, environment[RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable]);
+    }
+
+    [TestMethod]
+    public async Task The_rdc_of_the_platform_a_run_would_use_is_given_with_its_root_and_version()
+    {
+        var root = Unpacked("build", rdcFolder: InCliFolder);
+
+        var rdc = await Source(settings: new AddinSettings { PlatformRoot = root }).GetRdcAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(new PlatformRdc(Path.Combine(root, InCliFolder, Rdc), root, PlatformVersion.Parse("0.1.0")), rdc);
     }
 
     [TestMethod]
