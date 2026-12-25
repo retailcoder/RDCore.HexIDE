@@ -143,7 +143,7 @@ internal sealed class PortFormCommand : IDisposable
         }
 
         string? late;
-        (string Message, string Output) result = default;
+        var result = (Message: "", Output: "");
         using (prompts.ShowPorting(form))
         {
             // Finding the platform may have taken a download, during which HexIDE is usable.
