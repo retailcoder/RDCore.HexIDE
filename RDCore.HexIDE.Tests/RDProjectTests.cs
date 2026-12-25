@@ -221,7 +221,7 @@ public sealed class RDProjectTests : IDisposable
     public async Task HexIDE_rereads_each_module_a_port_changed_and_no_other()
     {
         Write("Entry.frm", "VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} Entry\r\nEnd\r\nAttribute VB_Name = \"Entry\"\r\n");
-        WriteProject("""["Entry.frm", "src/Main.bas", "src/Classes/Account.cls", "Sheet1.doccls"]""", otherFiles: "[]");
+        WriteProject("""["Entry.frm", "src/Main.bas", "src/Classes/Account.cls", { "RelativeUri": "Sheet1.doccls", "Super": "ExcelWorksheet" }]""", otherFiles: "[]");
         using var type = new RDCoreProjectType(new Prompts(), new ManualTime());
         var changes = new Changes();
         var content = await type.Type.OpenAsync!(ProjectFile, changes, TestContext.CancellationToken);
