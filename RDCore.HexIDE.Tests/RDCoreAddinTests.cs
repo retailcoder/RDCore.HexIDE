@@ -68,17 +68,24 @@ public class RDCoreAddinTests
     }
 
     [TestMethod]
-    public void The_add_in_contributes_Port_to_RDForms_to_the_Add_Ins_menu_and_takes_it_out_when_it_goes()
+    public void Port_to_RDForms_is_in_the_Add_Ins_menu_starts_the_port_and_is_taken_out_when_the_add_in_goes()
     {
         var host = Substitute.For<IHexIdeHost>();
         host.Project.GetProjects().Returns([]);
         var registration = Substitute.For<IDisposable>();
-        host.Menus.Add("AddIns", Strings.PortMenu, Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(registration);
+        Action? invoke = null;
+        host.Menus.Add("AddIns", Strings.PortMenu, Arg.Any<object?>(), Arg.Do<Action>(action => invoke = action), Arg.Any<Func<bool>?>())
+            .Returns(registration);
+        // As far as the command goes here: past it, it shows the user a window.
+        host.Editor.GetActiveDocument().Returns(_ => throw new InvalidOperationException("no editor"));
         var addin = new RDCoreAddin();
 
         addin.Initialize(host);
 
         registration.DidNotReceive().Dispose();
+        host.Editor.ClearReceivedCalls();
+        invoke!();
+        host.Editor.Received(1).GetActiveDocument();
         addin.Dispose();
         registration.Received(1).Dispose();
     }

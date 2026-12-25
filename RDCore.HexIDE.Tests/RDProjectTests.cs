@@ -1,4 +1,8 @@
 using HexIDE.Addins;
+using HexIDE.IDE;
+using NSubstitute;
+using RDCore.HexIDE.Platform;
+using RDCore.HexIDE.Porting;
 using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
 using RDCore.PlatformInstaller.Tests;
@@ -210,6 +214,48 @@ public sealed class RDProjectTests : IDisposable
         WriteProject("""["src/Main.bas", "src/Helpers.bas", "src/Tools.bas"]""", otherFiles: "[]");
         watcher.Reread();
         CollectionAssert.AreEqual(new[] { $"added {Full("src/Tools.bas")} StandardModule" }, changes.Calls);
+    }
+
+    // HexIDE's next save writes every module it holds. It follows no .doccls itself, and a .bas only by a setting.
+    [TestMethod]
+    public async Task HexIDE_rereads_each_module_a_port_changed_and_no_other()
+    {
+        Write("Entry.frm", "VERSION 5.00\r\nBegin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} Entry\r\nEnd\r\nAttribute VB_Name = \"Entry\"\r\n");
+        WriteProject("""["Entry.frm", "src/Main.bas", "src/Classes/Account.cls", "Sheet1.doccls"]""", otherFiles: "[]");
+        using var type = new RDCoreProjectType(new Prompts(), new ManualTime());
+        var changes = new Changes();
+        var content = await type.Type.OpenAsync!(ProjectFile, changes, TestContext.CancellationToken);
+        var host = Substitute.For<IHexIdeHost>();
+        AddinDocument Held(string path) => new(Path.GetFileName(path), path, Vb6TextFile.ReadDocument(File.ReadAllBytes(path)).Text,
+            AddinDocumentKind.Module, "Ledger");
+        host.Project.GetProjects().Returns([new AddinProjectInfo("Ledger", ProjectFile, [.. content.Members.Select(member =>
+            new AddinFileInfo(member.Path, member.Path, AddinDocumentKind.Module, "Ledger"))])]);
+        host.Editor.GetActiveDocument().Returns(Held(Full("Entry.frm")));
+        host.Editor.TryGetDocument(Arg.Any<string>(), Arg.Any<string?>()).Returns(call => new AddinDocumentResult(Held(call.ArgAt<string>(0))));
+        var machine = new FakeMachine
+        {
+            Running = () =>
+            {
+                Write("Sheet1.doccls", "VERSION 1.0 CLASS\r\nAttribute VB_Name = \"Sheet1\"\r\n' ported\r\n");
+                Write("src/Main.bas", "Attribute VB_Name = \"Startup\"\r\n' ported\r\n");
+                File.Delete(Full("Entry.frm"));
+            },
+        };
+        using var command = new PortFormCommand(host, new Prompts { PortAnswer = true }, machine,
+            () => Task.FromResult(new PlatformRdc("rdc", root, null)), File.ReadAllBytes, type);
+
+        await command.RunAsync();
+
+        Assert.AreEqual(1, machine.Runs.Count);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                $"removed {Full("src/Main.bas")}",
+                $"added {Full("src/Main.bas")} StandardModule",
+                $"removed {Full("Sheet1.doccls")}",
+                $"added {Full("Sheet1.doccls")} DocumentModule",
+            },
+            changes.Calls);
     }
 
     [TestMethod]

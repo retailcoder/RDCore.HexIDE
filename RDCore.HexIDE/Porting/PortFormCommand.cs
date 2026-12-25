@@ -25,7 +25,9 @@ namespace RDCore.HexIDE.Porting;
 /// the question, after its answer, and again once there is a platform, with HexIDE's main window held, right before the port starts.
 /// </para>
 /// <para>
-/// <b>HexIDE follows by itself.</b> The port changes the <c>.rdproj</c>, which <see cref="RDProjectWatcher"/> rereads.
+/// <b>HexIDE rereads what the port changed.</b> The files that joined or left the project are in the <c>.rdproj</c>, which
+/// <see cref="RDProjectWatcher"/> rereads. The other modules whose files changed are read again too: HexIDE follows only some kinds
+/// of files itself, and its next save would write the text it holds over the port's.
 /// </para>
 /// </remarks>
 internal sealed class PortFormCommand : IDisposable
@@ -46,6 +48,7 @@ internal sealed class PortFormCommand : IDisposable
     private readonly IMachine machine;
     private readonly Func<Task<PlatformRdc>> findRdc;
     private readonly Func<string, byte[]> read;
+    private readonly RDCoreProjectType projectType;
     private bool programRuns;
     private bool active;
 
@@ -54,13 +57,16 @@ internal sealed class PortFormCommand : IDisposable
     /// <param name="machine">What runs <c>rdc</c>.</param>
     /// <param name="findRdc">The platform's <c>rdc</c>, as <see cref="PlatformSource.GetRdcAsync"/> finds it.</param>
     /// <param name="read">Reads a file whole.</param>
-    public PortFormCommand(IHexIdeHost host, IUserPrompts prompts, IMachine machine, Func<Task<PlatformRdc>> findRdc, Func<string, byte[]> read)
+    /// <param name="projectType">What has HexIDE read the modules the port changed again.</param>
+    public PortFormCommand(IHexIdeHost host, IUserPrompts prompts, IMachine machine, Func<Task<PlatformRdc>> findRdc, Func<string, byte[]> read,
+        RDCoreProjectType projectType)
     {
         this.host = host;
         this.prompts = prompts;
         this.machine = machine;
         this.findRdc = findRdc;
         this.read = read;
+        this.projectType = projectType;
         host.Events.RunStarted += OnRunStarted;
         host.Events.RunStopped += OnRunStopped;
     }
@@ -154,7 +160,12 @@ internal sealed class PortFormCommand : IDisposable
             late = await RefusalAsync(path);
             if (late is null)
             {
+                var before = ProjectOf(path)!.Files.Select(file => file.FilePath).Distinct(WorkspacePaths.Comparer)
+                    .ToDictionary(file => file, ReadOrNull, WorkspacePaths.Comparer);
                 result = await RunPortAsync(rdc, path, form);
+                // However it ended. None of them had unsaved changes, so HexIDE has nothing to lose by reading them again.
+                projectType.Reload(before.Where(file => ReadOrNull(file.Key) is { } now && !now.AsSpan().SequenceEqual(file.Value))
+                    .Select(file => file.Key).ToHashSet(WorkspacePaths.Comparer));
             }
         }
 
@@ -237,8 +248,7 @@ internal sealed class PortFormCommand : IDisposable
     {
         var held = (await host.Editor.TryGetDocument(file.FileName, file.Project)).Document;
         // Read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
-        return held is not null && WorkspacePaths.Comparer.Equals(held.FilePath, file.FilePath)
-            && ReadOrNull(file.FilePath) is { } bytes
+        return held is not null && ReadOrNull(file.FilePath) is { } bytes
             && string.Equals(held.Content.ReplaceLineEndings("\n"), Vb6TextFile.ReadDocument(bytes).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 

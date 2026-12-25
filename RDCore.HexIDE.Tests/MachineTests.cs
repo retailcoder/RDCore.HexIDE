@@ -34,6 +34,19 @@ public sealed class MachineTests
     }
 
     [TestMethod]
+    public async Task A_run_gives_what_the_process_wrote_to_its_output_and_then_to_its_error()
+    {
+        var (shell, script) = OperatingSystem.IsWindows()
+            ? (Path.Combine(Environment.SystemDirectory, "cmd.exe"), new[] { "/c", "echo failed>&2& echo said" })
+            : ("/bin/sh", new[] { "-c", "echo failed >&2; echo said" });
+
+        var run = await new Machine().RunAsync(shell, script, new Dictionary<string, string>(), TimeSpan.FromMinutes(1),
+            TestContext.CancellationToken);
+
+        CollectionAssert.AreEqual(new[] { "said", "failed" }, run.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [TestMethod]
     public void What_a_process_writes_is_read_as_UTF_8_or_else_in_the_console_s_code_page()
     {
         const string text = "Entry.frm : porté";

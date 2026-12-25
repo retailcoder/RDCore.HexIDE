@@ -6,6 +6,7 @@ using HexIDE.IDE;
 using NSubstitute;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Porting;
+using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
@@ -38,12 +39,17 @@ public sealed class PortFormCommandTests
     private readonly Dictionary<(string? Project, string Name), AddinDocument> held = [];
     private Func<Task<PlatformRdc>> findRdc = () => Task.FromResult(Rdc);
     private int searches;
+    // The porting windows there were when HexIDE last gave a module's text.
+    private int shownAsLastCompared;
 
     public PortFormCommandTests()
     {
         host.Project.GetProjects().Returns(_ => projects.ToArray());
         host.Editor.TryGetDocument(Arg.Any<string>(), Arg.Any<string?>()).Returns(call =>
-            new AddinDocumentResult(held.GetValueOrDefault((call.ArgAt<string?>(1), call.ArgAt<string>(0)))));
+        {
+            shownAsLastCompared = prompts.PortsShown;
+            return new AddinDocumentResult(held.GetValueOrDefault((call.ArgAt<string?>(1), call.ArgAt<string>(0))));
+        });
         Open("Ledger", Path.Combine(Root, ".rdproj"), (FormPath, UserForm), (ModulePath, Module));
         InFront(FormPath);
     }
@@ -73,7 +79,7 @@ public sealed class PortFormCommandTests
     {
         searches++;
         return findRdc();
-    }, path => files.TryGetValue(path, out var bytes) ? bytes : throw new FileNotFoundException(null, path));
+    }, path => files.TryGetValue(path, out var bytes) ? bytes : throw new FileNotFoundException(null, path), new RDCoreProjectType(prompts));
 
     private void AssertRefusedUnasked(string message)
     {
@@ -105,6 +111,15 @@ public sealed class PortFormCommandTests
         Assert.AreEqual((Strings.PortDone("Entry.frm"), machine.Output), prompts.PortResults.Single());
         Assert.AreEqual(0, prompts.PortsShown, "the window closes with the port");
         Assert.AreEqual(0, prompts.Told.Count);
+    }
+
+    [TestMethod]
+    public async Task The_last_comparison_is_made_once_the_porting_window_holds_HexIDE()
+    {
+        await Command().RunAsync();
+
+        Assert.AreEqual(1, machine.Runs.Count);
+        Assert.AreEqual(1, shownAsLastCompared, "what is typed between the comparison and the window would be lost");
     }
 
     [TestMethod]

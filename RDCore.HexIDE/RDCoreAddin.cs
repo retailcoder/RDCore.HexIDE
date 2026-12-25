@@ -48,7 +48,8 @@ public sealed class RDCoreAddin : IAddin
         var platform = new PlatformSource(settings, AddinSettings.DefaultPath, installer, prompts, machine);
         server = new RDCoreServer(host, platform, prompts);
         debugLaunchRegistration = host.RegisterDebugLaunch(new RDCoreDebugLaunch(platform).Launch);
-        portForm = new PortFormCommand(host, prompts, machine, () => platform.GetRdcAsync(CancellationToken.None), File.ReadAllBytes);
+        portForm = new PortFormCommand(host, prompts, machine, () => platform.GetRdcAsync(CancellationToken.None), File.ReadAllBytes,
+            projectType);
         portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         host.Events.ProjectLoaded += OnProjectLoaded;
