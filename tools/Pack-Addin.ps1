@@ -58,7 +58,7 @@ $description = "RDCore's language server and runtime for RDCore projects (.rdpro
 $author = '9562-7303 Québec inc.'
 $entry = 'RDCore.HexIDE.dll'
 # What the add-in does through HexIDE, in the names HexIDE defines; README.md says why it declares each.
-$capabilities = @('languageServer.contribute', 'program.run', 'project.read')
+$capabilities = @('languageServer.contribute', 'program.run', 'project.read', 'project.write', 'ui.contribute')
 
 $signs = [bool]$Packer
 if ($signs -ne [bool]$Key) { throw 'A signed pack takes both -Packer and -Key; an unsigned one takes neither.' }

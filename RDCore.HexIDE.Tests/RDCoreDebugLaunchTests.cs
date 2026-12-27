@@ -151,6 +151,7 @@ public sealed class RDCoreDebugLaunchTests : IDisposable
 
         Assert.AreEqual(Strings.DownloadDeclined, refused.Message);
         Assert.AreEqual(0, prompts.Told.Count, "HexIDE shows the run's message");
+        Assert.IsTrue(refused.Declined);
         Assert.IsFalse(github.Requests.Any(request => request.AbsolutePath.EndsWith(".zip")));
     }
 

@@ -188,4 +188,50 @@ The add-in looks for another RDCore, or offers to install one.</value>
 
 The add-in looks for another RDCore, or offers to install one. RDCore {0} stays on this machine. Until the add-in has an RDCore it can use, RDCore projects open in HexIDE without RDCore's language server, and can't run.</value>
   </data>
+  <data name="PortMenu" xml:space="preserve">
+    <value>Port to RDForms...</value>
+  </data>
+  <data name="PortTitle" xml:space="preserve">
+    <value>Port to RDForms</value>
+  </data>
+  <data name="PortNoForm" xml:space="preserve">
+    <value>Open the code of a UserForm (.frm) of an RDCore project, then choose this command again.</value>
+  </data>
+  <data name="PortVisualBasic6Form" xml:space="preserve">
+    <value>{0} is a VB6 form. HexIDE's designer can't open a form ported to RDForms yet, so only UserForms can be ported here. Nothing was changed.</value>
+  </data>
+  <data name="PortNeedsNewerRDCore" xml:space="preserve">
+    <value>Porting a form needs RDCore {0} or later, and the add-in uses RDCore {1}, in {2}. Install a newer RDCore, then choose this command again. Nothing was changed.</value>
+  </data>
+  <data name="PortWhileRunning" xml:space="preserve">
+    <value>End the program, then port the form.</value>
+  </data>
+  <data name="PortUnsaved" xml:space="preserve">
+    <value>These files have changes that aren't saved: {0}. Save the project, then port the form.</value>
+  </data>
+  <data name="PortQuestion" xml:space="preserve">
+    <value>Port {0} to RDForms?
+
+{0} becomes {1}, which keeps the code. {2} is created, with the form and its controls. {3} is deleted once everything in it has been carried over; otherwise it is kept, with a warning. The project file, and the code of other modules that use the form, are changed.
+
+HexIDE can't undo this. Commit the project or copy its folder first.</value>
+  </data>
+  <data name="PortYes" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Porting" xml:space="preserve">
+    <value>Porting {0}...</value>
+  </data>
+  <data name="PortDone" xml:space="preserve">
+    <value>{0} is ported to RDForms.</value>
+  </data>
+  <data name="PortRefused" xml:space="preserve">
+    <value>{0} isn't ported. RDCore says why:</value>
+  </data>
+  <data name="PortUnfinished" xml:space="preserve">
+    <value>The port of {0} didn't finish. Compare the project with your copy before you go on.</value>
+  </data>
 </root>

@@ -266,6 +266,28 @@ internal sealed class RDProjectWatcher : IDisposable
         }
     }
 
+    /// <summary>
+    /// Has HexIDE read the members at <paramref name="paths"/> again, as members that left and joined, which closes their windows.
+    /// </summary>
+    /// <param name="paths">The files that changed. HexIDE holds no unsaved changes to them.</param>
+    public void Reload(IReadOnlySet<string> paths)
+    {
+        lock (reporting)
+        {
+            List<RDProjectMember> changed;
+            lock (gate)
+            {
+                changed = last?.Members.Where(member => paths.Contains(member.Path)).ToList() ?? [];
+            }
+
+            foreach (var member in changed)
+            {
+                whileOpen.MemberRemoved(member.Path);
+                whileOpen.MemberAdded(new AddinProjectMember(member.Path, member.Kind));
+            }
+        }
+    }
+
     private void Tell(string message)
     {
         try
@@ -510,6 +532,18 @@ internal sealed class RDCoreProjectType(IUserPrompts prompts, TimeProvider? time
             }
         }, cancellationToken),
     };
+
+    /// <summary>
+    /// Has HexIDE read the files at <paramref name="paths"/> again in every project that lists them (<see cref="RDProjectWatcher.Reload"/>).
+    /// </summary>
+    /// <param name="paths">The files that changed. HexIDE holds no unsaved changes to them.</param>
+    public void Reload(IReadOnlySet<string> paths)
+    {
+        foreach (var watcher in watchers.Keys)
+        {
+            watcher.Reload(paths);
+        }
+    }
 
     /// <summary>The projects being followed.</summary>
     public int Watching => watchers.Count;

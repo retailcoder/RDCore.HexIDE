@@ -188,4 +188,50 @@ L'add-in cherche un autre RDCore, ou propose d'en installer un.</value>
 
 L'add-in cherche un autre RDCore, ou propose d'en installer un. RDCore {0} reste sur ce poste. Tant que l'add-in n'a pas un RDCore qu'il peut utiliser, les projets RDCore s'ouvrent dans HexIDE sans le serveur de langage de RDCore, et ne peuvent pas s'exécuter.</value>
   </data>
+  <data name="PortMenu" xml:space="preserve">
+    <value>Porter vers RDForms...</value>
+  </data>
+  <data name="PortTitle" xml:space="preserve">
+    <value>Porter vers RDForms</value>
+  </data>
+  <data name="PortNoForm" xml:space="preserve">
+    <value>Ouvrez le code d'un UserForm (.frm) d'un projet RDCore, puis choisissez à nouveau cette commande.</value>
+  </data>
+  <data name="PortVisualBasic6Form" xml:space="preserve">
+    <value>{0} est un formulaire VB6. Le concepteur de HexIDE ne peut pas encore ouvrir un formulaire porté vers RDForms : seuls les UserForms peuvent donc être portés ici. Rien n'a été modifié.</value>
+  </data>
+  <data name="PortNeedsNewerRDCore" xml:space="preserve">
+    <value>Porter un formulaire exige RDCore {0} ou une version ultérieure, et l'add-in utilise RDCore {1}, dans {2}. Installez un RDCore plus récent, puis choisissez à nouveau cette commande. Rien n'a été modifié.</value>
+  </data>
+  <data name="PortWhileRunning" xml:space="preserve">
+    <value>Terminez le programme, puis portez le formulaire.</value>
+  </data>
+  <data name="PortUnsaved" xml:space="preserve">
+    <value>Ces fichiers ont des modifications non enregistrées : {0}. Enregistrez le projet, puis portez le formulaire.</value>
+  </data>
+  <data name="PortQuestion" xml:space="preserve">
+    <value>Porter {0} vers RDForms?
+
+{0} devient {1}, qui garde le code. {2} est créé, avec le formulaire et ses contrôles. {3} est supprimé une fois que tout son contenu a été repris; sinon, il est conservé, avec un avertissement. Le fichier de projet et le code des autres modules qui utilisent le formulaire sont modifiés.
+
+HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet ou une copie de son dossier.</value>
+  </data>
+  <data name="PortYes" xml:space="preserve">
+    <value>Porter</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Porting" xml:space="preserve">
+    <value>Portage de {0}...</value>
+  </data>
+  <data name="PortDone" xml:space="preserve">
+    <value>{0} est porté vers RDForms.</value>
+  </data>
+  <data name="PortRefused" xml:space="preserve">
+    <value>{0} n'est pas porté. RDCore dit pourquoi :</value>
+  </data>
+  <data name="PortUnfinished" xml:space="preserve">
+    <value>Le portage de {0} ne s'est pas terminé. Comparez le projet avec votre copie avant de continuer.</value>
+  </data>
 </root>

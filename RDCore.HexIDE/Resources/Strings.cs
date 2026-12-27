@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using HexIDE.Addins;
 
 namespace RDCore.HexIDE.Resources;
 
@@ -12,6 +13,9 @@ internal static class Strings
 
     private static string Format(string name, params object[] values) =>
         string.Format(CultureInfo.CurrentUICulture, Get(name), values);
+
+    private static AddinTitle Title(string name) => new(Resources.GetString(name, CultureInfo.InvariantCulture) ?? name,
+        new Dictionary<string, string> { ["fr"] = Resources.GetString(name, CultureInfo.GetCultureInfo("fr")) ?? name });
 
     public static string DownloadTitle => Get(nameof(DownloadTitle));
 
@@ -152,4 +156,45 @@ internal static class Strings
     /// <summary>{0}: the version; {1}: why, after a colon.</summary>
     public static string InstalledPlatformUnsuitable(string version, string reason) =>
         Format(nameof(InstalledPlatformUnsuitable), version, reason);
+
+    /// <summary>
+    /// The menu item's title, in both languages: HexIDE shows the one of its own language, which it doesn't tell an add-in, and
+    /// relabels the item when that language changes.
+    /// </summary>
+    public static AddinTitle PortMenu => Title(nameof(PortMenu));
+
+    public static string PortTitle => Get(nameof(PortTitle));
+
+    public static string PortNoForm => Get(nameof(PortNoForm));
+
+    // {0}: the form's file name.
+    public static string PortVisualBasic6Form(string form) => Format(nameof(PortVisualBasic6Form), form);
+
+    // {0}: the lowest version that ports; {1}: the version in use; {2}: its folder.
+    public static string PortNeedsNewerRDCore(string lowest, string version, string root) => Format(nameof(PortNeedsNewerRDCore), lowest, version, root);
+
+    public static string PortWhileRunning => Get(nameof(PortWhileRunning));
+
+    // {0}: the files' names.
+    public static string PortUnsaved(string files) => Format(nameof(PortUnsaved), files);
+
+    // {0}: the form's file name; {1}, {2} and {3}: the same name as a .rdform, a .xaml and a .frx.
+    public static string PortQuestion(string form) => Format(nameof(PortQuestion), form, Path.ChangeExtension(form, ".rdform"),
+        Path.ChangeExtension(form, ".xaml"), Path.ChangeExtension(form, ".frx"));
+
+    public static string PortYes => Get(nameof(PortYes));
+
+    public static string Cancel => Get(nameof(Cancel));
+
+    // {0}: the form's file name.
+    public static string Porting(string form) => Format(nameof(Porting), form);
+
+    // {0}: the form's file name.
+    public static string PortDone(string form) => Format(nameof(PortDone), form);
+
+    // {0}: the form's file name. What rdc wrote follows it.
+    public static string PortRefused(string form) => Format(nameof(PortRefused), form);
+
+    // {0}: the form's file name.
+    public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
 }
