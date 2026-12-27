@@ -247,6 +247,9 @@ internal sealed class PortFormCommand : IDisposable
     private async Task<bool> IsSavedAsync(AddinFileInfo file)
     {
         var held = (await host.Editor.TryGetDocument(file.FileName, file.Project)).Document;
+        // HexIDE gives the text while its UI thread holds the dispatcher's lock. A port that ran on from here would hold it too, and HexIDE
+        // would freeze at the first paint: the rest is a job of its own.
+        await Task.Yield();
         // Read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
         return held is not null && ReadOrNull(file.FilePath) is { } bytes
             && string.Equals(held.Content.ReplaceLineEndings("\n"), Vb6TextFile.ReadDocument(bytes).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);

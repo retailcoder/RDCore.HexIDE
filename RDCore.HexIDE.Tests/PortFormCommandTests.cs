@@ -391,21 +391,79 @@ public sealed class PortFormCommandTests
     }
 
     [TestMethod]
-    public async Task Chosen_again_while_a_port_goes_on_the_command_does_nothing()
+    public void Chosen_again_while_a_port_goes_on_the_command_does_nothing()
     {
+        var ui = new UiThread();
         var platform = new TaskCompletionSource<PlatformRdc>();
         findRdc = () => platform.Task;
         var command = Command();
 
-        var first = command.RunAsync();
-        await command.RunAsync();
+        var first = ui.Run(command.RunAsync);
+        ui.Run(command.RunAsync);
         Assert.AreEqual(1, prompts.PortAsked.Count);
 
         platform.SetResult(Rdc);
-        await first;
-        await command.RunAsync();
+        ui.Run(() => first);
+        ui.Run(command.RunAsync);
 
         Assert.AreEqual(2, machine.Runs.Count, "one port each time the command was chosen with none going on");
+    }
+
+    // HexIDE's UI thread holds a lock while it gives a module's text, and freezes when the port runs before it lets go.
+    [TestMethod]
+    public void No_part_of_the_port_runs_inside_HexIDE_s_call_that_gives_a_module_s_text()
+    {
+        var ui = new UiThread();
+        host.Editor.TryGetDocument(Arg.Any<string>(), Arg.Any<string?>()).Returns(call =>
+        {
+            var given = new TaskCompletionSource<AddinDocumentResult>();
+            var document = held[(call.ArgAt<string?>(1), call.ArgAt<string>(0))];
+            ui.Post(_ =>
+            {
+                var before = Done();
+                given.SetResult(new AddinDocumentResult(document));
+                Assert.AreEqual(before, Done(), "went on inside HexIDE's call");
+            }, null);
+            return given.Task;
+        });
+        SynchronizationContext? portedOn = null;
+        machine.Running = () => portedOn = SynchronizationContext.Current;
+
+        var port = ui.Run(Command().RunAsync);
+
+        Assert.IsTrue(port.IsCompletedSuccessfully, "the port ends");
+        Assert.AreSame(ui, portedOn, "the port left HexIDE's UI thread");
+        Assert.AreEqual(Strings.PortDone("Entry.frm"), prompts.PortResults.Single().Message);
+
+        (int Asked, int Searches, int Shown, int Runs) Done() => (prompts.PortAsked.Count, searches, prompts.PortsShown, machine.Runs.Count);
+    }
+
+    // A UI thread's jobs, run one after the other on the test's own thread.
+    private sealed class UiThread : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Job, object? State)> jobs = [];
+
+        public override void Post(SendOrPostCallback d, object? state) => jobs.Enqueue((d, state));
+
+        // Runs the work, then every job, until there are none left.
+        public Task Run(Func<Task> work)
+        {
+            var was = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                var running = work();
+                while (jobs.TryDequeue(out var next))
+                {
+                    next.Job(next.State);
+                }
+                return running;
+            }
+            finally
+            {
+                SetSynchronizationContext(was);
+            }
+        }
     }
 
     [TestMethod]
