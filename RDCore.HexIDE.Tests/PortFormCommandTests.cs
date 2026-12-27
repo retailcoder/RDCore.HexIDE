@@ -366,15 +366,15 @@ public sealed class PortFormCommandTests
         AssertNothingStarted();
     }
 
-    // RDCore 0.6.1 can delete a .frx that still holds data. A prerelease of the lowest version has the cure, as its release has.
+    // Before 0.6.5 the port leaves event procedures that RDForms does not call. A prerelease of 0.6.5 has the change, as its release has.
     [TestMethod]
-    [DataRow("0.6.1", false)]
-    [DataRow("0.6.1-alpha", false)]
-    [DataRow("0.6.2-alpha", true)]
-    [DataRow("0.6.2", true)]
+    [DataRow("0.6.4", false)]
+    [DataRow("0.6.4-alpha", false)]
+    [DataRow("0.6.5-alpha", true)]
+    [DataRow("0.6.5", true)]
     [DataRow("0.7.0-alpha", true)]
     [DataRow(null, true, DisplayName = "a development build that names no version")]
-    public async Task An_RDCore_that_can_delete_data_it_didn_t_carry_over_never_ports_a_form(string? version, bool ports)
+    public async Task An_RDCore_older_than_0_6_5_never_ports_a_form(string? version, bool ports)
     {
         var rdc = Rdc with { Version = version is null ? null : PlatformVersion.Parse(version) };
         findRdc = () => Task.FromResult(rdc);
