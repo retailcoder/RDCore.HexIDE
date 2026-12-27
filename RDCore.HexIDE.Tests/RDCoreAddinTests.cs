@@ -74,7 +74,7 @@ public class RDCoreAddinTests
         host.Project.GetProjects().Returns([]);
         var registration = Substitute.For<IDisposable>();
         Action? invoke = null;
-        host.Menus.Add("AddIns", Strings.PortMenu, Arg.Any<object?>(), Arg.Do<Action>(action => invoke = action), Arg.Any<Func<bool>?>())
+        host.Menus.Add("AddIns", Arg.Any<AddinTitle>(), Arg.Any<object?>(),Arg.Do<Action>(action => invoke = action), Arg.Any<Func<bool>?>())
             .Returns(registration);
         // As far as the command goes here: past it, it shows the user a window.
         host.Editor.GetActiveDocument().Returns(_ => throw new InvalidOperationException("no editor"));
@@ -88,6 +88,33 @@ public class RDCoreAddinTests
         host.Editor.Received(1).GetActiveDocument();
         addin.Dispose();
         registration.Received(1).Dispose();
+    }
+
+    // HexIDE picks the text of its own language from the title. An add-in isn't told that language, and the thread's culture isn't it.
+    [TestMethod]
+    public void The_Add_Ins_menu_item_is_given_to_HexIDE_in_English_and_French_whatever_the_thread_s_culture()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        AddinTitle? title = null;
+        host.Menus.Add("AddIns", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>())
+            .Returns(Substitute.For<IDisposable>());
+        var was = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("fr-CA");
+        try
+        {
+            using var addin = new RDCoreAddin();
+
+            addin.Initialize(host);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = was;
+        }
+
+        Assert.IsNotNull(title);
+        Assert.AreEqual("Port to RDForms...", title.Text);
+        Assert.AreEqual("Porter vers RDForms...", title.Translations?["fr"]);
     }
 
     [TestMethod]

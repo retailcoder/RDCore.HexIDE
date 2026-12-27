@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using HexIDE.Addins;
 
 namespace RDCore.HexIDE.Resources;
 
@@ -12,6 +13,9 @@ internal static class Strings
 
     private static string Format(string name, params object[] values) =>
         string.Format(CultureInfo.CurrentUICulture, Get(name), values);
+
+    private static AddinTitle Title(string name) => new(Resources.GetString(name, CultureInfo.InvariantCulture) ?? name,
+        new Dictionary<string, string> { ["fr"] = Resources.GetString(name, CultureInfo.GetCultureInfo("fr")) ?? name });
 
     public static string DownloadTitle => Get(nameof(DownloadTitle));
 
@@ -153,7 +157,11 @@ internal static class Strings
     public static string InstalledPlatformUnsuitable(string version, string reason) =>
         Format(nameof(InstalledPlatformUnsuitable), version, reason);
 
-    public static string PortMenu => Get(nameof(PortMenu));
+    /// <summary>
+    /// The menu item's title, in both languages: HexIDE shows the one of its own language, which it doesn't tell an add-in, and
+    /// relabels the item when that language changes.
+    /// </summary>
+    public static AddinTitle PortMenu => Title(nameof(PortMenu));
 
     public static string PortTitle => Get(nameof(PortTitle));
 
