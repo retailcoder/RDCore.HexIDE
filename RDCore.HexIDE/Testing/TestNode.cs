@@ -30,6 +30,7 @@ internal sealed class TestNode : INotifyPropertyChanged
 {
     private TestOutcome? outcome;
     private bool isRunning;
+    private bool isOld;
     private string? message;
     private long? durationMilliseconds;
     private TestLocation? location;
@@ -96,6 +97,13 @@ internal sealed class TestNode : INotifyPropertyChanged
         private set => Set(ref isRunning, value);
     }
 
+    /// <summary>Whether the code changed since its outcome, or since one of those it has its outcome from.</summary>
+    public bool IsOld
+    {
+        get => isOld;
+        private set => Set(ref isOld, value);
+    }
+
     /// <summary>Why its last run failed or was inconclusive; null otherwise.</summary>
     public string? Message
     {
@@ -103,7 +111,7 @@ internal sealed class TestNode : INotifyPropertyChanged
         private set => Set(ref message, value);
     }
 
-    /// <summary>How long its last run took; null when it did not run.</summary>
+    /// <summary>How long its last run took; null when it did not run, or the code changed since.</summary>
     public long? DurationMilliseconds
     {
         get => durationMilliseconds;
@@ -167,6 +175,18 @@ internal sealed class TestNode : INotifyPropertyChanged
         DurationMilliseconds = earlier.DurationMilliseconds;
         Location = earlier.Location;
         Output = earlier.Output;
+        IsOld = earlier.IsOld;
+    }
+
+    /// <summary>The code changed since the node's result, if it has one: its outcome stays, marked old, and its duration goes.</summary>
+    internal void MarkOld()
+    {
+        if (Outcome is not null)
+        {
+            IsOld = true;
+            DurationMilliseconds = null;
+            Parent?.Recount();
+        }
     }
 
     /// <summary>A node above runs has its outcome from them.</summary>
@@ -178,6 +198,7 @@ internal sealed class TestNode : INotifyPropertyChanged
             : outcomes.Contains(TestOutcome.Passed) ? TestOutcome.Passed
             : outcomes.Contains(TestOutcome.Ignored) ? TestOutcome.Ignored
             : null;
+        IsOld = Children.Any(child => child.IsOld);
         IsRunning = Children.Any(child => child.IsRunning);
         Parent?.Recount();
     }
@@ -185,6 +206,7 @@ internal sealed class TestNode : INotifyPropertyChanged
     private void Clear()
     {
         Outcome = null;
+        IsOld = false;
         Message = null;
         DurationMilliseconds = null;
         Location = null;

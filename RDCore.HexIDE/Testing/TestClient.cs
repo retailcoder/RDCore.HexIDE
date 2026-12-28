@@ -69,7 +69,7 @@ internal sealed class TestClient : IDisposable
 
     private static T Read<T>(JsonElement? answer, string method) where T : class =>
         (answer is { ValueKind: JsonValueKind.Object } json ? json.Deserialize<T>(Json) : null)
-            ?? throw new InvalidOperationException($"The language server answered {method} with no {typeof(T).Name}.");
+            ?? throw new InvalidDataException($"The language server answered {method} with no {typeof(T).Name}.");
 
     /// <inheritdoc/>
     public void Dispose() => results.Dispose();

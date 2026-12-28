@@ -235,7 +235,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>The port of {0} didn't finish. Compare the project with your copy before you go on.</value>
   </data>
   <data name="TestsNotConnected" xml:space="preserve">
-    <value>Open an RDCore project to see its tests.</value>
+    <value>Open the code of an RDCore project to see its tests.</value>
   </data>
   <data name="TestsFinding" xml:space="preserve">
     <value>Finding the tests...</value>
@@ -251,6 +251,24 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   </data>
   <data name="TestsRan" xml:space="preserve">
     <value>Passed: {0} | Failed: {1} | Inconclusive: {2} | Ignored: {3}</value>
+  </data>
+  <data name="TestsUnsaved" xml:space="preserve">
+    <value>These files have changes that aren't saved: {0}. Save the project, then run the tests.</value>
+  </data>
+  <data name="TestsOld" xml:space="preserve">
+    <value>The code changed since these results. Run the tests again.</value>
+  </data>
+  <data name="TestsNoExtension" xml:space="preserve">
+    <value>RDCore's unit testing extension isn't installed, so RDCore can't find or run tests.</value>
+  </data>
+  <data name="TestsOtherProject" xml:space="preserve">
+    <value>RDCore runs only the tests of the workspace's first project. The run stopped at a test of another project.</value>
+  </data>
+  <data name="TestsServerStopped" xml:space="preserve">
+    <value>RDCore's language server stopped before it answered. Any results it gave first are kept.</value>
+  </data>
+  <data name="TestsCannotGoTo" xml:space="preserve">
+    <value>HexIDE can't go to line {1} of {0}. The file may not be in an open project, or may have changed since the test ran.</value>
   </data>
   <data name="TestsCancelled" xml:space="preserve">
     <value>Cancelled. The results so far stand.</value>

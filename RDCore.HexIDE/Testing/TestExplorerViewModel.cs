@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.UnitTesting.Protocol;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Testing;
 
@@ -14,14 +16,29 @@ namespace RDCore.HexIDE.Testing;
 /// <remarks>
 /// The tree changes only through <c>post</c>, which the window gives as its UI thread's dispatcher: results come on the thread they
 /// arrive on.
+/// <para>
+/// A result is current while the code is what it was when its run started (<see cref="WorkspaceSources.DigestAsync"/>). The window has it
+/// compared while it is shown (<see cref="LookAsync"/>), and only while a result is current: nothing is compared for a hidden window.
+/// </para>
 /// </remarks>
-/// <param name="client">The test protocol's client of the language server's current connection; null while there is none.</param>
+/// <param name="client">The test protocol's client while the language server runs; null while it doesn't.</param>
+/// <param name="sources">The code the tests run.</param>
 /// <param name="post">Runs a change of the tree on the thread that shows it.</param>
-internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Action> post) : INotifyPropertyChanged
+internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceSources sources, Action<Action> post) : INotifyPropertyChanged
 {
+    // RDCore's answer for a project its environment host didn't load: the host loads the workspace's first one.
+    private const int ProjectNotLoaded = -31002;
+
     private CancellationTokenSource? running;
     private bool isBusy;
-    private string status = Strings.TestsNotFound;
+    private string status = Strings.TestsNotConnected;
+
+    // The client whose server last said which tests there are, or that it can't.
+    private TestClient? asked;
+
+    // The digest of the code the current results are of; null when none is current.
+    private string? current;
+    private bool comparing;
 
     /// <inheritdoc/>
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -48,6 +65,7 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
     {
         Status = Strings.TestsFinding;
         await RefreshAsync(tests, token);
+        await CompareAsync();
     });
 
     /// <summary>Finds the tests again, then runs each one.</summary>
@@ -65,8 +83,49 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
     public Task RunFailedAsync() => WhileBusyAsync((tests, token) =>
         RunAsync(tests, [.. Projects.SelectMany(project => project.All()).Where(node => node.IsRun && node.Outcome is TestOutcome.Failed)], token));
 
+    /// <summary>
+    /// The window is shown: finds the tests when the language server hasn't been asked for them yet, and otherwise marks the results old when
+    /// the code changed since.
+    /// </summary>
+    public async Task LookAsync()
+    {
+        if (!IsBusy && client() is { } tests && !ReferenceEquals(tests, asked))
+        {
+            await RefreshAsync();
+            return;
+        }
+
+        if (await CompareAsync() && !IsBusy)
+        {
+            Status = Strings.TestsOld;
+        }
+    }
+
+    /// <summary>Shows <paramref name="node"/>'s code (<see cref="LocationOf"/>), or says that HexIDE can't.</summary>
+    /// <param name="node">The node picked in the tree.</param>
+    public async Task GoToAsync(TestNode node)
+    {
+        if (LocationOf(node) is var (document, line, column) && !await sources.GoToAsync(document, line, column))
+        {
+            Status = Strings.TestsCannotGoTo(Path.GetFileName(document.LocalPath), line);
+        }
+    }
+
     /// <summary>Cancels the run under way, if any.</summary>
     public void Cancel() => running?.Cancel();
+
+    /// <summary>The workspace closed: a run under way ends, and its tests go.</summary>
+    public void Close()
+    {
+        Cancel();
+        asked = null;
+        current = null;
+        post(() =>
+        {
+            Projects.Clear();
+            Status = Strings.TestsNotConnected;
+        });
+    }
 
     /// <summary>
     /// Where the editor goes for <paramref name="node"/>: where its last run failed or was inconclusive, if that is a module of the
@@ -101,18 +160,22 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
         }
 
         using var cancel = running = new CancellationTokenSource();
+        asked = tests;
         IsBusy = true;
         try
         {
             await work(tests, cancel.Token);
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-        {
-            Status = Strings.TestsCancelled;
-        }
         catch (Exception ex)
         {
-            Status = Strings.TestsFailed(ex.Message);
+            Status = cancel.IsCancellationRequested
+                ? client() is null ? Strings.TestsNotConnected : Strings.TestsCancelled
+                : ReasonOf(ex);
+            if (ex is InvalidOperationException or ConnectionLostException)
+            {
+                // The server isn't there to ask: the window asks again once it is.
+                asked = null;
+            }
         }
         finally
         {
@@ -127,31 +190,50 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         post(() =>
         {
-            var earlier = Projects.SelectMany(project => project.All()).Where(node => node.IsRun).ToDictionary(node => KeyOf(node.Selection));
-            Projects.Clear();
-            foreach (var project in TreeOf(found))
+            try
             {
-                foreach (var run in project.All().Where(node => node.IsRun))
+                // Cancelled, or the workspace closed, before the window's thread came to it.
+                if (!token.IsCancellationRequested)
                 {
-                    if (earlier.TryGetValue(KeyOf(run.Selection), out var same))
-                    {
-                        run.Keep(same);
-                    }
+                    Show(found);
                 }
 
-                foreach (var node in project.All().Where(node => !node.IsRun).Reverse())
-                {
-                    node.Recount();
-                }
-
-                Projects.Add(project);
+                tcs.SetResult();
             }
-
-            var count = Projects.SelectMany(project => project.All()).Count(node => node.Kind is TestNodeKind.Test);
-            Status = count == 0 ? Strings.TestsNotFound : Strings.TestsFound(count);
-            tcs.SetResult();
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
         });
         await tcs.Task;
+        token.ThrowIfCancellationRequested();
+    }
+
+    // The tree of the tests found, each run of them with the result it had.
+    private void Show(TestDiscoveryResult found)
+    {
+        var earlier = ByKey(Projects.SelectMany(project => project.All()).Where(node => node.IsRun));
+        Projects.Clear();
+        foreach (var project in TreeOf(found))
+        {
+            foreach (var run in project.All().Where(node => node.IsRun))
+            {
+                if (earlier.TryGetValue(KeyOf(run.Selection), out var same))
+                {
+                    run.Keep(same);
+                }
+            }
+
+            foreach (var node in project.All().Where(node => !node.IsRun).Reverse())
+            {
+                node.Recount();
+            }
+
+            Projects.Add(project);
+        }
+
+        var count = Projects.SelectMany(project => project.All()).Count(node => node.Kind is TestNodeKind.Test);
+        Status = count == 0 ? Strings.TestsNotFound : Strings.TestsFound(count);
     }
 
     private async Task RunAsync(TestClient tests, IReadOnlyList<TestNode> nodes, CancellationToken token)
@@ -162,7 +244,22 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
             return;
         }
 
-        var byKey = runs.ToDictionary(node => KeyOf(node.Selection));
+        // The digest comes first: a change made after it, during the run too, makes the run's results old.
+        var digest = await sources.DigestAsync(ProjectFiles);
+        if (await sources.UnsavedAsync() is { Count: > 0 } unsaved)
+        {
+            Status = Strings.TestsUnsaved(string.Join(", ", unsaved));
+            return;
+        }
+
+        token.ThrowIfCancellationRequested();
+        if (digest != current)
+        {
+            post(MarkOld);
+        }
+
+        current = digest;
+        var byKey = ByKey(runs);
         post(() =>
         {
             Status = Strings.TestsRunning(runs.Count);
@@ -180,6 +277,10 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
                 if (byKey.TryGetValue(KeyOf(result), out var node))
                 {
                     node.Apply(result);
+                    if (current != digest)
+                    {
+                        node.MarkOld();
+                    }
                 }
             }), token);
             post(() => Status = Strings.TestsRan(summary.Passed, summary.Failed, summary.Inconclusive, summary.Ignored));
@@ -189,6 +290,67 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
             post(() => runs.ForEach(node => node.Stop()));
         }
     }
+
+    // The paths of the workspace's project files.
+    private List<string> ProjectFiles =>
+        [.. Projects.Select(project => Uri.TryCreate(project.Selection.ProjectFile, UriKind.Absolute, out var file) ? file.LocalPath : null).OfType<string>()];
+
+    // Marks the current results old when the code isn't what they are of any more, or can't be compared. Whether it did.
+    private async Task<bool> CompareAsync()
+    {
+        if (current is not { } ran || comparing)
+        {
+            return false;
+        }
+
+        comparing = true;
+        try
+        {
+            string? now = null;
+            try
+            {
+                now = await sources.DigestAsync(ProjectFiles);
+            }
+            catch (Exception ex)
+            {
+                Failures.Record(ex);
+            }
+
+            // A run that started meanwhile has its own digest.
+            if (now == ran || current != ran)
+            {
+                return false;
+            }
+
+            current = null;
+            post(MarkOld);
+            return true;
+        }
+        finally
+        {
+            comparing = false;
+        }
+    }
+
+    private void MarkOld()
+    {
+        foreach (var node in Projects.SelectMany(project => project.All()).Where(node => node.IsRun))
+        {
+            node.MarkOld();
+        }
+    }
+
+    // Why the tests couldn't be found or run, as the user is told it.
+    private static string ReasonOf(Exception failure) => failure switch
+    {
+        RemoteMethodNotFoundException => Strings.TestsNoExtension,
+        RemoteInvocationException { ErrorCode: ProjectNotLoaded } => Strings.TestsOtherProject,
+        // The server says why, in the user's language.
+        RemoteInvocationException refused => Strings.TestsFailed(refused.Message),
+        ConnectionLostException or ObjectDisposedException or OperationCanceledException => Strings.TestsServerStopped,
+        InvalidOperationException => Strings.TestsNotConnected,
+        _ => Strings.TestsFailed(Failures.Describe(failure)),
+    };
 
     // the tree of what the extension found: a test with rows has a node for each, a test without runs once.
     private static IEnumerable<TestNode> TreeOf(TestDiscoveryResult found)
@@ -238,6 +400,10 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, Action<Act
 
         return false;
     }
+
+    // The first run of each key: code under #If can declare a test twice.
+    private static Dictionary<string, TestNode> ByKey(IEnumerable<TestNode> runs) =>
+        runs.DistinctBy(node => KeyOf(node.Selection)).ToDictionary(node => KeyOf(node.Selection));
 
     // a run's identity: its project, module, test and row, names in any case as RD-VBA has them.
     private static string KeyOf(TestSelection selection) => KeyOf(selection.ProjectFile, selection.Module, selection.Test, selection.Row);

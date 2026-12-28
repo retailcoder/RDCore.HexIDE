@@ -39,8 +39,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     /// <summary>The connection while the server is registered; null otherwise.</summary>
     public IAddinServerConnection? Connection => connection;
 
-    /// <summary>The unit testing extension's test protocol on the connection while the server is registered; null otherwise.</summary>
-    public TestClient? Tests => connection is null ? null : tests;
+    /// <summary>The unit testing extension's test protocol on the connection while the server runs; null otherwise.</summary>
+    public TestClient? Tests => connection is { IsRunning: true } ? tests : null;
 
     /// <summary>Whether <paramref name="projectPath"/> is an RDCore project's file.</summary>
     public static bool IsRDCoreProject(string projectPath) =>

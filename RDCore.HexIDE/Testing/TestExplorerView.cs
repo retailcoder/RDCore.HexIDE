@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RDCore.HexIDE.Resources;
 using RDCore.UnitTesting.Protocol;
 
@@ -14,10 +15,13 @@ namespace RDCore.HexIDE.Testing;
 /// The Test Explorer's tool window: its buttons, the tree of the workspace's tests with each one's outcome, and the message and output
 /// of the test picked. A double-click goes to where the test is, or to where its last run failed.
 /// </summary>
-internal sealed class TestExplorerView : DockPanel
+internal sealed class TestExplorerView : DockPanel, IDisposable
 {
+    // HexIDE raises no event when code changes, so it is compared while the window shows.
+    private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
+
     private readonly TestExplorerViewModel explorer;
-    private readonly Action<Uri, int, int> navigate;
+    private readonly DispatcherTimer look;
     private readonly TreeView tree;
     private readonly TextBlock status = new() { Margin = new(6, 2), TextWrapping = TextWrapping.Wrap };
     private readonly TextBox details = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60, MaxHeight = 160 };
@@ -26,11 +30,9 @@ internal sealed class TestExplorerView : DockPanel
 
     /// <summary>The window of <paramref name="explorer"/>.</summary>
     /// <param name="explorer">The explorer it shows.</param>
-    /// <param name="navigate">Opens a document at a 1-based line and column.</param>
-    public TestExplorerView(TestExplorerViewModel explorer, Action<Uri, int, int> navigate)
+    public TestExplorerView(TestExplorerViewModel explorer)
     {
         this.explorer = explorer;
-        this.navigate = navigate;
         tree = new TreeView
         {
             ItemsSource = explorer.Projects,
@@ -63,8 +65,32 @@ internal sealed class TestExplorerView : DockPanel
         SetDock(details, Dock.Bottom);
         Children.AddRange([buttons, status, details, tree]);
 
-        explorer.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(ShowState);
+        look = new DispatcherTimer(LookEvery, DispatcherPriority.Background, (_, _) => Look()) { IsEnabled = false };
+        AttachedToVisualTree += (_, _) =>
+        {
+            look.Start();
+            _ = explorer.LookAsync();
+        };
+        DetachedFromVisualTree += (_, _) => look.Stop();
+        explorer.PropertyChanged += OnExplorerChanged;
         ShowState();
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        look.Stop();
+        explorer.PropertyChanged -= OnExplorerChanged;
+    }
+
+    private void OnExplorerChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.UIThread.Post(ShowState);
+
+    private void Look()
+    {
+        if (IsEffectivelyVisible)
+        {
+            _ = explorer.LookAsync();
+        }
     }
 
     private IEnumerable<TestNode> Picked => tree.SelectedItems?.OfType<TestNode>() ?? [];
@@ -96,9 +122,9 @@ internal sealed class TestExplorerView : DockPanel
 
     private void GoTo()
     {
-        if (Picked.FirstOrDefault() is { } node && TestExplorerViewModel.LocationOf(node) is var (document, line, column))
+        if (Picked.FirstOrDefault() is { } node)
         {
-            navigate(document, line, column);
+            _ = explorer.GoToAsync(node);
         }
     }
 
@@ -119,6 +145,12 @@ internal sealed class TestExplorerView : DockPanel
                 { Outcome: TestOutcome.Ignored } => ("–", Brushes.Gray),
                 _ => ("", Brushes.Gray),
             };
+            if (node.IsOld)
+            {
+                mark.Foreground = Brushes.Gray;
+            }
+
+            name.Opacity = node.IsOld ? 0.6 : 1;
             duration.Text = node.IsRun && node.DurationMilliseconds is { } milliseconds ? Strings.TestsDuration(milliseconds) : string.Empty;
             if (ReferenceEquals(Picked.FirstOrDefault(), node))
             {
@@ -128,7 +160,17 @@ internal sealed class TestExplorerView : DockPanel
 
         PropertyChangedEventHandler changed = (_, _) => Dispatcher.UIThread.Post(Show);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name, duration } };
-        row.AttachedToVisualTree += (_, _) => node.PropertyChanged += changed;
+        var expanded = false;
+        row.AttachedToVisualTree += (_, _) =>
+        {
+            node.PropertyChanged += changed;
+            // What changed while the window was hidden.
+            Show();
+            if (!expanded && node.Kind is (TestNodeKind.Project or TestNodeKind.Module) && row.FindAncestorOfType<TreeViewItem>() is { } item)
+            {
+                expanded = item.IsExpanded = true;
+            }
+        };
         row.DetachedFromVisualTree += (_, _) => node.PropertyChanged -= changed;
         Show();
         return row;

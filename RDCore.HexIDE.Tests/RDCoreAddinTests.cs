@@ -118,6 +118,31 @@ public class RDCoreAddinTests
     }
 
     [TestMethod]
+    public void The_Test_Explorer_is_a_window_a_menu_item_and_a_command_named_in_both_languages_and_taken_out_when_the_add_in_goes()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        List<AddinTitle> titles = [];
+        var window = Substitute.For<IToolWindowHandle>();
+        var menu = Substitute.For<IDisposable>();
+        var command = Substitute.For<IDisposable>();
+        host.ToolWindows.Register(RDCoreAddin.TestExplorerId, Arg.Do<AddinTitle>(titles.Add), Arg.Any<object?>(), Arg.Any<Func<object>>()).Returns(window);
+        host.Menus.Add("AddIns/RDCore", Arg.Do<AddinTitle>(titles.Add), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(menu);
+        host.RegisterCommand(RDCoreAddin.TestExplorerId, Arg.Do<AddinTitle>(titles.Add), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Any<Func<bool>?>())
+            .Returns(command);
+        var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+        addin.Dispose();
+
+        CollectionAssert.AreEqual(Enumerable.Repeat(("Test Explorer", "Explorateur de tests"), 3).ToArray(),
+            titles.Select(title => (title.Text, title.Translations!["fr"])).ToArray());
+        window.Received(1).Dispose();
+        menu.Received(1).Dispose();
+        command.Received(1).Dispose();
+    }
+
+    [TestMethod]
     [DataRow("en", "RDCore projects")]
     [DataRow("fr-CA", "Projets RDCore")]
     public void The_project_type_is_named_in_the_user_s_language(string culture, string title)

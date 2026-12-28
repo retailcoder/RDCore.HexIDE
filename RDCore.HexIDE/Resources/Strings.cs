@@ -214,6 +214,20 @@ internal static class Strings
     public static string TestsRan(int passed, int failed, int inconclusive, int ignored) =>
         Format(nameof(TestsRan), passed, failed, inconclusive, ignored);
 
+    // {0}: the files' names.
+    public static string TestsUnsaved(string files) => Format(nameof(TestsUnsaved), files);
+
+    public static string TestsOld => Get(nameof(TestsOld));
+
+    public static string TestsNoExtension => Get(nameof(TestsNoExtension));
+
+    public static string TestsOtherProject => Get(nameof(TestsOtherProject));
+
+    public static string TestsServerStopped => Get(nameof(TestsServerStopped));
+
+    // {0}: the module's file name; {1}: the line.
+    public static string TestsCannotGoTo(string file, int line) => Format(nameof(TestsCannotGoTo), file, line);
+
     public static string TestsCancelled => Get(nameof(TestsCancelled));
 
     /// <summary>{0}: why.</summary>
