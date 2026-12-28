@@ -48,10 +48,27 @@ internal static class DesignGesture
             .OrderByDescending(handle => handle.Sides).Select(handle => (DragSides?)handle.Sides).FirstOrDefault();
 
     /// <summary>
-    /// A box's eight handles.
+    /// A box's eight handles. A level or an upright line has no height or no width: one at each end, and one that slants it.
     /// </summary>
     /// <param name="box">The selected control's box.</param>
-    public static IEnumerable<(DragSides Sides, Point Middle)> Handles(Rect box) =>
+    public static IEnumerable<(DragSides Sides, Point Middle)> Handles(Rect box) => box switch
+    {
+        { Height: 0, Width: > 0 } =>
+        [
+            (DragSides.Left, box.TopLeft),
+            (DragSides.Right, box.TopRight),
+            (DragSides.Bottom, new Point(box.Center.X, box.Bottom)),
+        ],
+        { Width: 0, Height: > 0 } =>
+        [
+            (DragSides.Top, box.TopLeft),
+            (DragSides.Bottom, box.BottomLeft),
+            (DragSides.Right, new Point(box.Right, box.Center.Y)),
+        ],
+        _ => Around(box),
+    };
+
+    private static IEnumerable<(DragSides Sides, Point Middle)> Around(Rect box) =>
     [
         (DragSides.Left | DragSides.Top, box.TopLeft),
         (DragSides.Top, new Point(box.Center.X, box.Top)),

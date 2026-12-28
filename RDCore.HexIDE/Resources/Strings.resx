@@ -253,7 +253,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>RDCore's language server isn't running. It starts when you open the code of a module of the project.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
-    <value>This version of RDCore can't show forms. Install a newer one.</value>
+    <value>The RDForms Designer needs RDCore 0.7.2 or later.</value>
   </data>
   <data name="DesignerNoDocument" xml:space="preserve">
     <value>The form's .xaml file isn't beside its module.</value>

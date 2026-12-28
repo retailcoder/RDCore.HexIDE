@@ -497,6 +497,23 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_level_line_is_clicked_beside_it_and_stays_level_when_an_end_is_dragged()
+    {
+        files.Put(Document, "<Line Name=\"line\" Left=\"16\" Top=\"50\" Width=\"80\" Height=\"0\" />\n");
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(40, 52), adds: false);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual("line", designer.Selected.Single().Control?.Name);
+
+        pointer.Press(new Point(96, 50), adds: false);
+        pointer.Move(new Point(112, 53), snaps: true);
+        Assert.AreEqual(new Rect(16, 50, 96, 0), pointer.Moving.Single().Box);
+        pointer.Cancel();
+    }
+
+    [TestMethod]
     [DataRow("EFBBBF3C613E", "3C613E", DisplayName = "UTF-8 with its mark")]
     [DataRow("3C613E", "3C613E", DisplayName = "UTF-8")]
     [DataRow("FFFE3C0061003E00", "3C613E", DisplayName = "UTF-16, low byte first")]

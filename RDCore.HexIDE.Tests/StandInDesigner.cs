@@ -78,6 +78,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                     Properties = [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
                 });
             case RDCorePlatformProtocol.DesignerToolbox when Edits:
+                Assert.IsNotNull(parameters, "the server refuses a request without parameters");
                 return Write(new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Button", Label = "Button", Width = 80, Height = 24 }] });
             case RDCorePlatformProtocol.DesignerEdit when Edits:
                 Edited.Add(Read<DesignerEditParams>(parameters));

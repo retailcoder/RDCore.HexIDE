@@ -244,7 +244,15 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     /// </summary>
     /// <param name="at">The point.</param>
     public DesignerControl? ControlAt(Point at) =>
-        Controls.LastOrDefault(control => control is { IsShown: true, Control: not null } && BoundsOf(control).Contains(at));
+        Controls.LastOrDefault(control => control is { IsShown: true, Control: not null } && ReachOf(control).Contains(at));
+
+    // Where a click takes a control: a level or an upright line has no height or no width of its own.
+    private static Rect ReachOf(DesignerControl control)
+    {
+        const double least = 6;
+        var box = BoundsOf(control);
+        return box.Inflate(new Thickness(Math.Max(0, (least - box.Width) / 2), Math.Max(0, (least - box.Height) / 2)));
+    }
 
     /// <summary>
     /// What a click at a point of the picture selects.

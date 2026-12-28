@@ -16,6 +16,9 @@ namespace RDCore.HexIDE.Designer;
 /// <param name="channel">The add-in's channel to the language server.</param>
 internal sealed class DesignerClient(IRDCorePlatformChannel channel)
 {
+    // The server refuses a request that has no parameters at all.
+    private static readonly JsonElement NoParameters = JsonElement.Parse("{}");
+
     /// <summary>The picture of a form and the places of its controls.</summary>
     /// <param name="document">The form's document.</param>
     /// <param name="scale">The scale to draw at.</param>
@@ -36,7 +39,7 @@ internal sealed class DesignerClient(IRDCorePlatformChannel channel)
     /// <summary>The controls that can be added.</summary>
     /// <param name="token">Cancels the request.</param>
     public async Task<IReadOnlyList<DesignerClass>> ToolboxAsync(CancellationToken token) =>
-        (await channel.SendRequestAsync(RDCorePlatformProtocol.DesignerToolbox, null, token))?
+        (await channel.SendRequestAsync(RDCorePlatformProtocol.DesignerToolbox, NoParameters, token))?
             .Deserialize<DesignerToolboxResult>(RDCorePlatformJson.Options)?.Classes ?? throw new JsonException("No toolbox.");
 
     /// <summary>The edits of the document that make a change of the form.</summary>
