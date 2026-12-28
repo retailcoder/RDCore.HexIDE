@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -13,7 +14,7 @@ namespace RDCore.HexIDE.Testing;
 
 /// <summary>
 /// The Test Explorer's tool window: its buttons, the tree of the workspace's tests with each one's outcome, and the message and output
-/// of the test picked. A double-click goes to where the test is, or to where its last run failed.
+/// of the test picked. A double-click or Enter goes to where the test is, or to where its last run failed.
 /// </summary>
 internal sealed class TestExplorerView : DockPanel, IDisposable
 {
@@ -41,13 +42,15 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
         };
         tree.SelectionChanged += (_, _) => ShowDetails();
         tree.DoubleTapped += (_, _) => GoTo();
-        tree.KeyDown += (_, e) =>
+        // before the tree's rows see the key: a row's Enter would fold the module the test is in.
+        tree.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key is Key.Enter)
+            if (e.Key is Key.Enter && Picked.FirstOrDefault() is { Kind: TestNodeKind.Test or TestNodeKind.Row })
             {
+                e.Handled = true;
                 GoTo();
             }
-        };
+        }, RoutingStrategies.Tunnel);
 
         runs =
         [
