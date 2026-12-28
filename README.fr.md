@@ -18,7 +18,7 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 - glisser un contrôle de la boîte à outils sur le formulaire, ou cliquer dessus puis le dessiner sur le formulaire;
 - déplacer et redimensionner les contrôles à la souris, sur une grille de 8 pixels (maintenez **Alt** pour ignorer la grille), ou avec les touches fléchées : **Maj** redimensionne, et **Ctrl** avance d'un pixel;
 - sélectionner plusieurs contrôles avec **Ctrl** ou **Maj** et un clic, ou en traçant un cadre autour d'eux;
-- modifier les propriétés, supprimer des contrôles, et double-cliquer sur un contrôle pour aller à sa procédure d'événement, qui est écrite s'il n'y en a pas.
+- modifier les propriétés et supprimer des contrôles.
 
 Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres commandes pour annuler et rétablir, qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
 
@@ -57,7 +57,7 @@ Le manifeste signé du paquet nomme ce que l'add-in fait par l'entremise de HexI
 | `languageServer.contribute` | Il donne à HexIDE le serveur de langage de RDCore, qui reçoit le code source des modules et des scripts qu'il dessert. |
 | `project.read` | Il ouvre les projets `.rdproj` et liste leurs fichiers, et il est informé des projets ouverts, pour que le serveur de langage et une exécution démarrent dans le bon dossier. |
 | `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, RDCore exécute le code de votre projet sur votre ordinateur. |
-| `project.write` | Le **Concepteur RDForms** enregistre vos modifications dans le fichier `.xaml` du formulaire, et ajoute à son code la procédure d'événement que vous demandez. **Porter vers RDForms** modifie les fichiers de votre projet une fois que vous l'acceptez : la commande remplace les fichiers du UserForm, et modifie le fichier de projet et le code des autres modules qui utilisent le formulaire. |
+| `project.write` | Le **Concepteur RDForms** enregistre vos modifications dans le fichier `.xaml` du formulaire. Il peut aussi ajouter une procédure d'événement au code du formulaire, ce qu'aucune version publiée de RDCore ne demande encore. **Porter vers RDForms** modifie les fichiers de votre projet une fois que vous l'acceptez : la commande remplace les fichiers du UserForm, et modifie le fichier de projet et le code des autres modules qui utilisent le formulaire. |
 | `ui.contribute` | Il ajoute **Porter vers RDForms** et le **Concepteur RDForms** au menu **Modules complémentaires**, ainsi que la fenêtre du concepteur. |
 
 HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de lui : il télécharge la plateforme RDCore une fois que vous l'acceptez, et il ajoute la commande `rdc` à votre PATH.

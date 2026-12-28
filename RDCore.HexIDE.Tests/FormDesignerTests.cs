@@ -367,6 +367,19 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_double_click_does_nothing_when_the_server_does_not_know_the_event_procedures()
+    {
+        await designer.OpenAsync();
+        server.Failures[RDCorePlatformProtocol.DesignerHandler] = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerHandler);
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        Assert.AreEqual("", designer.Status);
+        Assert.IsTrue(designer.CanEdit);
+        await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+    }
+
+    [TestMethod]
     [DataRow(20, 20, 37, 30, true, "24,16,80,24", DisplayName = "a move goes to the nearest line of the grid")]
     [DataRow(20, 20, 37, 30, false, "25,18,80,24", DisplayName = "off the grid")]
     [DataRow(20, 20, 22, 21, true, "8,8,80,24", DisplayName = "a hand that shakes moves nothing")]
@@ -514,6 +527,23 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_move_made_while_the_window_reads_the_changed_file_is_dropped_and_said()
+    {
+        await designer.OpenAsync();
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+        files.GoOn.Reset();
+
+        var look = designer.LookAsync();
+        var move = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        files.GoOn.Set();
+        await Task.WhenAll(look, move);
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.AreEqual(Strings.DesignerFileChanged("Boats.xaml"), designer.Status);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
     public async Task The_form_is_resized_by_its_right_and_bottom_sides_only()
     {
         await designer.OpenAsync();
@@ -542,11 +572,13 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
-    public void A_size_that_a_drag_does_not_change_stays_the_very_same_number()
+    [DataRow((int)DragSides.Right)]
+    [DataRow((int)(DragSides.Right | DragSides.Bottom))]
+    public void A_size_that_a_drag_does_not_change_stays_the_very_same_number(int sides)
     {
         const double height = 86.66666666666667;
 
-        var box = DesignGesture.Apply(new Rect(8, 48, 80, height), DragSides.Right, new Vector(8, 0));
+        var box = DesignGesture.Apply(new Rect(8, 48, 80, height), (DragSides)sides, new Vector(8, 0));
 
         Assert.AreEqual(new Rect(8, 48, 88, height), box);
         Assert.AreEqual(height, box.Height);
@@ -585,6 +617,12 @@ public sealed class FormDesignerTests
             writes[path] = writes.GetValueOrDefault(path) + 1;
         }
 
-        public string StampOf(string path) => contents.ContainsKey(path) ? $"{writes[path]}" : string.Empty;
+        public ManualResetEventSlim GoOn { get; } = new(true);
+
+        public string StampOf(string path)
+        {
+            GoOn.Wait();
+            return contents.ContainsKey(path) ? $"{writes[path]}" : string.Empty;
+        }
     }
 }

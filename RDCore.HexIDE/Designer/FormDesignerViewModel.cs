@@ -416,8 +416,18 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
                 return;
             }
 
-            var handler = await server.DesignerHandlerAsync(
-                new DesignerHandlerParams { Uri = new Uri(document!.Path), Text = document.Text, Control = control?.Control }, token);
+            DesignerHandlerResult handler;
+            try
+            {
+                handler = await server.DesignerHandlerAsync(
+                    new DesignerHandlerParams { Uri = new Uri(document!.Path), Text = document.Text, Control = control?.Control }, token);
+            }
+            catch (RemoteMethodNotFoundException)
+            {
+                // A server may make changes and not know the event procedures: a double-click does nothing then.
+                return;
+            }
+
             if (handler.Problem is { } problem)
             {
                 Say(problem);
@@ -482,7 +492,14 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         {
             await WithGateAsync(async token =>
             {
-                if (seen != reading || await DropIfChangedAsync(shown, token))
+                if (seen != reading)
+                {
+                    // The window read the file's new text by itself since.
+                    await ShowChangedAsync(shown, token);
+                    return;
+                }
+
+                if (await DropIfChangedAsync(shown, token))
                 {
                     return;
                 }
@@ -563,9 +580,14 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             return false;
         }
 
+        await ShowChangedAsync(shown, token);
+        return true;
+    }
+
+    private async Task ShowChangedAsync(FormItem shown, CancellationToken token)
+    {
         await DrawAsync(token, another: true);
         Say(Strings.DesignerFileChanged(Path.GetFileName(shown.DocumentPath)));
-        return true;
     }
 
     // Whether the form's text isn't what it was, or hadn't been read.
