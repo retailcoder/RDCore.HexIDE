@@ -197,4 +197,93 @@ internal static class Strings
 
     // {0}: the form's file name.
     public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
+
+    public static AddinTitle DesignerTitle => Title(nameof(DesignerTitle));
+
+    public static string DesignerForms => Get(nameof(DesignerForms));
+
+    public static string DesignerControls => Get(nameof(DesignerControls));
+
+    public static string DesignerPages => Get(nameof(DesignerPages));
+
+    public static string DesignerNoForm => Get(nameof(DesignerNoForm));
+
+    public static string DesignerNotConnected => Get(nameof(DesignerNotConnected));
+
+    public static string DesignerNotSupported => Get(nameof(DesignerNotSupported));
+
+    public static string DesignerNoDocument => Get(nameof(DesignerNoDocument));
+
+    public static string DesignerNotText => Get(nameof(DesignerNotText));
+
+    // {0}: the document's file name.
+    public static string DesignerFileChanged(string file) => Format(nameof(DesignerFileChanged), file);
+
+    // {0}: the form's name.
+    public static string DesignerCannotOpenCode(string form) => Format(nameof(DesignerCannotOpenCode), form);
+
+    // {0}: why.
+    public static string DesignerFailed(string reason) => Format(nameof(DesignerFailed), reason);
+
+    // {0}: the line, from 1; {1}: what is wrong there.
+    public static string DesignerError(int line, string message) => Format(nameof(DesignerError), line, message);
+
+    public static string DesignerUndo => Get(nameof(DesignerUndo));
+
+    public static string DesignerRedo => Get(nameof(DesignerRedo));
+
+    public static string DesignerDelete => Get(nameof(DesignerDelete));
+
+    public static string DesignerReset => Get(nameof(DesignerReset));
+
+    public static string DesignerToolTip => Get(nameof(DesignerToolTip));
+
+    public static string TestsNotConnected => Get(nameof(TestsNotConnected));
+
+    public static string TestsFinding => Get(nameof(TestsFinding));
+
+    public static string TestsNotFound => Get(nameof(TestsNotFound));
+
+    // {0}: how many tests.
+    public static string TestsFound(int count) => Format(nameof(TestsFound), count);
+
+    // {0}: how many runs: a test that runs once, or a row of one.
+    public static string TestsRunning(int count) => Format(nameof(TestsRunning), count);
+
+    // {0}: passed; {1}: failed; {2}: inconclusive; {3}: ignored.
+    public static string TestsRan(int passed, int failed, int inconclusive, int ignored) =>
+        Format(nameof(TestsRan), passed, failed, inconclusive, ignored);
+
+    // {0}: the files' names.
+    public static string TestsUnsaved(string files) => Format(nameof(TestsUnsaved), files);
+
+    public static string TestsOld => Get(nameof(TestsOld));
+
+    public static string TestsNoExtension => Get(nameof(TestsNoExtension));
+
+    public static string TestsServerStopped => Get(nameof(TestsServerStopped));
+
+    // {0}: the module's file name; {1}: the line.
+    public static string TestsCannotGoTo(string file, int line) => Format(nameof(TestsCannotGoTo), file, line);
+
+    public static string TestsCancelled => Get(nameof(TestsCancelled));
+
+    // {0}: why.
+    public static string TestsFailed(string reason) => Format(nameof(TestsFailed), reason);
+
+    // {0}: how many milliseconds.
+    public static string TestsDuration(long milliseconds) => Format(nameof(TestsDuration), milliseconds);
+
+    public static string TestsRunAll => Get(nameof(TestsRunAll));
+
+    public static string TestsRunFailed => Get(nameof(TestsRunFailed));
+
+    public static string TestsRunSelected => Get(nameof(TestsRunSelected));
+
+    public static string TestsRefresh => Get(nameof(TestsRefresh));
+
+    public static string TestsCancel => Get(nameof(TestsCancel));
+
+    /// <summary>The Test Explorer's window, menu item and command, in each language of the add-in, as HexIDE shows them in its own.</summary>
+    public static AddinTitle TestExplorerTitle => Title(nameof(TestExplorerTitle));
 }

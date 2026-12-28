@@ -234,4 +234,118 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="PortUnfinished" xml:space="preserve">
     <value>Le portage de {0} ne s'est pas terminé. Comparez le projet avec votre copie avant de continuer.</value>
   </data>
+  <data name="DesignerTitle" xml:space="preserve">
+    <value>Concepteur RDForms</value>
+  </data>
+  <data name="DesignerForms" xml:space="preserve">
+    <value>Les formulaires RDForms des projets ouverts</value>
+  </data>
+  <data name="DesignerControls" xml:space="preserve">
+    <value>Les contrôles du formulaire</value>
+  </data>
+  <data name="DesignerPages" xml:space="preserve">
+    <value>La page affichée</value>
+  </data>
+  <data name="DesignerNoForm" xml:space="preserve">
+    <value>Aucun projet RDCore ouvert ne contient de formulaire RDForms.</value>
+  </data>
+  <data name="DesignerNotConnected" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n'est pas en cours d'exécution. Il démarre quand vous ouvrez le code d'un module du projet.</value>
+  </data>
+  <data name="DesignerNotSupported" xml:space="preserve">
+    <value>Le concepteur RDForms exige RDCore 0.7.2 ou une version ultérieure.</value>
+  </data>
+  <data name="DesignerNoDocument" xml:space="preserve">
+    <value>Le fichier .xaml du formulaire n'est pas à côté de son module.</value>
+  </data>
+  <data name="DesignerNotText" xml:space="preserve">
+    <value>Le fichier .xaml du formulaire n'est pas du texte valide, en UTF-8 ou en UTF-16.</value>
+  </data>
+  <data name="DesignerFileChanged" xml:space="preserve">
+    <value>{0} a changé sur le disque. Le formulaire est affiché tel qu'il est maintenant, et votre dernière action n'a pas été appliquée : refaites-la.</value>
+  </data>
+  <data name="DesignerCannotOpenCode" xml:space="preserve">
+    <value>HexIDE ne peut pas afficher le code de {0}.</value>
+  </data>
+  <data name="DesignerFailed" xml:space="preserve">
+    <value>RDCore ne peut pas le faire : {0}</value>
+  </data>
+  <data name="DesignerError" xml:space="preserve">
+    <value>Ligne {0} : {1}</value>
+  </data>
+  <data name="DesignerUndo" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="DesignerRedo" xml:space="preserve">
+    <value>Rétablir</value>
+  </data>
+  <data name="DesignerDelete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="DesignerReset" xml:space="preserve">
+    <value>Revenir à la valeur par défaut</value>
+  </data>
+  <data name="DesignerToolTip" xml:space="preserve">
+    <value>Glissez-le sur le formulaire, ou cliquez dessus puis dessinez-le sur le formulaire.</value>
+  </data>
+  <data name="TestsNotConnected" xml:space="preserve">
+    <value>Ouvrez le code d'un projet RDCore pour en voir les tests.</value>
+  </data>
+  <data name="TestsFinding" xml:space="preserve">
+    <value>Recherche des tests...</value>
+  </data>
+  <data name="TestsNotFound" xml:space="preserve">
+    <value>Aucun test dans l'espace de travail.</value>
+  </data>
+  <data name="TestsFound" xml:space="preserve">
+    <value>Tests : {0}</value>
+  </data>
+  <data name="TestsRunning" xml:space="preserve">
+    <value>Exécution de {0}...</value>
+  </data>
+  <data name="TestsRan" xml:space="preserve">
+    <value>Réussis : {0} | Échoués : {1} | Non concluants : {2} | Ignorés : {3}</value>
+  </data>
+  <data name="TestsUnsaved" xml:space="preserve">
+    <value>Ces fichiers ont des modifications non enregistrées : {0}. Enregistrez le projet, puis exécutez les tests.</value>
+  </data>
+  <data name="TestsOld" xml:space="preserve">
+    <value>Le code a changé depuis ces résultats. Exécutez les tests à nouveau.</value>
+  </data>
+  <data name="TestsNoExtension" xml:space="preserve">
+    <value>L'extension de tests unitaires de RDCore n'est pas installée : RDCore ne peut donc ni trouver ni exécuter de tests.</value>
+  </data>
+  <data name="TestsServerStopped" xml:space="preserve">
+    <value>Le serveur de langage de RDCore s'est arrêté avant de répondre. Les résultats déjà obtenus sont conservés.</value>
+  </data>
+  <data name="TestsCannotGoTo" xml:space="preserve">
+    <value>HexIDE ne peut pas aller à la ligne {1} de {0}. Le fichier n'est peut-être pas dans un projet ouvert, ou il a peut-être changé depuis l'exécution du test.</value>
+  </data>
+  <data name="TestsCancelled" xml:space="preserve">
+    <value>Annulé. Les résultats obtenus jusqu'ici restent.</value>
+  </data>
+  <data name="TestsFailed" xml:space="preserve">
+    <value>Impossible de trouver ou d'exécuter les tests : {0}</value>
+  </data>
+  <data name="TestsDuration" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="TestsRunAll" xml:space="preserve">
+    <value>Tout exécuter</value>
+  </data>
+  <data name="TestsRunFailed" xml:space="preserve">
+    <value>Exécuter les échecs</value>
+  </data>
+  <data name="TestsRunSelected" xml:space="preserve">
+    <value>Exécuter la sélection</value>
+  </data>
+  <data name="TestsRefresh" xml:space="preserve">
+    <value>Actualiser</value>
+  </data>
+  <data name="TestsCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="TestExplorerTitle" xml:space="preserve">
+    <value>Explorateur de tests</value>
+  </data>
 </root>

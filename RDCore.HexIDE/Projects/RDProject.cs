@@ -77,6 +77,11 @@ internal sealed record RDProject(string Name, IReadOnlyList<RDProjectMember> Mem
     }
 
     /// <summary>
+    /// The path of a form's RDForms document, the <c>.xaml</c> beside its module.
+    /// </summary>
+    internal static string DocumentOf(string module) => System.IO.Path.ChangeExtension(module, ".xaml");
+
+    /// <summary>
     /// The full path of a path the project file gives relative to its folder, or null when it leads outside that folder: a
     /// project file never makes HexIDE read, or write on save, a file that isn't in its project.
     /// </summary>

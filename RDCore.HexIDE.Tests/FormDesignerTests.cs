@@ -1,0 +1,628 @@
+using System.Text;
+using Avalonia;
+using HexIDE.Addins;
+using NSubstitute;
+using RDCore.HexIDE.Designer;
+using RDCore.HexIDE.Resources;
+using RDCore.HexIDE.Server;
+using RDCore.SDK.Client;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Platform.Protocol;
+
+namespace RDCore.HexIDE.Tests;
+
+/// <summary>
+/// The form designer over a language server that answers its requests from the text it is sent (<see cref="StandInDesigner"/>), with the
+/// forms' files in memory.
+/// </summary>
+[TestClass]
+public sealed class FormDesignerTests
+{
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "Work");
+    private static readonly string Module = Path.Combine(Root, "Boats.rdform");
+    private static readonly string Document = Path.Combine(Root, "Boats.xaml");
+    private static readonly string OtherModule = Path.Combine(Root, "Crew.rdform");
+    private static readonly string OtherDocument = Path.Combine(Root, "Crew.xaml");
+    private const string Boats = "<Button Name=\"ok\" Left=\"8\" Top=\"8\" Width=\"80\" Height=\"24\" />\n"
+        + "<Frame Name=\"fra\" Left=\"100\" Top=\"40\" Width=\"200\" Height=\"100\" />\n"
+        + "<Button Name=\"inner\" Left=\"110\" Top=\"60\" Width=\"80\" Height=\"24\" In=\"fra\" />\n";
+
+    private readonly StandInDesigner server = new();
+    private readonly IHexIdeHost host = Substitute.For<IHexIdeHost>();
+    private readonly MemoryFiles files = new();
+    private readonly FormDesignerViewModel designer;
+    private RDCorePlatformClient? client;
+
+    public FormDesignerTests()
+    {
+        var channel = new ConnectionChannel();
+        channel.Connect(server);
+        client = new RDCorePlatformClient(channel);
+        files.Put(Document, Boats);
+        files.Put(OtherDocument, "<Button Name=\"crew\" Left=\"0\" Top=\"0\" Width=\"80\" Height=\"24\" />\n");
+        host.Project.GetProjects().Returns([new AddinProjectInfo("Work", Path.Combine(Root, ".rdproj"),
+        [
+            new AddinFileInfo("Main", Path.Combine(Root, "Main.bas"), AddinDocumentKind.Module, "Work"),
+            new AddinFileInfo("Boats", Module, AddinDocumentKind.Module, "Work"),
+            new AddinFileInfo("Crew", OtherModule, AddinDocumentKind.Module, "Work"),
+        ])]);
+        Front(null);
+        designer = new FormDesignerViewModel(host, () => client, files);
+    }
+
+    private void Front(string? path) => host.Editor.GetActiveDocument()
+        .Returns(path is null ? null : new AddinDocument(Path.GetFileNameWithoutExtension(path), path, "", AddinDocumentKind.Module, "Work"));
+
+    private DesignerControl Control(string name) => designer.Controls.Single(control => control.Control?.Name == name);
+
+    [TestMethod]
+    public async Task The_form_whose_code_is_in_front_is_shown_with_its_controls_and_its_own_properties()
+    {
+        Front(OtherModule);
+
+        await designer.OpenAsync();
+
+        Assert.AreEqual("Crew", designer.Form?.Name);
+        CollectionAssert.AreEqual(new[] { "Boats", "Crew" }, designer.Forms.Select(form => form.Name).ToArray());
+        CollectionAssert.AreEqual(new string?[] { null, "crew" }, designer.Controls.Select(control => control.Control?.Name).ToArray());
+        Assert.IsNotNull(designer.Picture);
+        Assert.AreEqual(new Uri(OtherDocument), server.Shown.Single().Uri);
+        Assert.IsEmpty(server.Asked[^1].Controls);
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    public async Task Another_form_s_code_that_comes_to_the_front_is_followed_once_and_a_form_picked_after_that_stays()
+    {
+        Front(Module);
+        await designer.OpenAsync();
+
+        Front(OtherModule);
+        await designer.LookAsync();
+        Assert.AreEqual("Crew", designer.Form?.Name);
+
+        await designer.ShowAsync(designer.Forms[0]);
+        await designer.LookAsync();
+        Assert.AreEqual("Boats", designer.Form?.Name);
+    }
+
+    [TestMethod]
+    public async Task The_form_is_drawn_again_when_its_file_changes_and_only_then()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        await designer.LookAsync();
+        Assert.HasCount(1, server.Shown);
+
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"16\""));
+        await designer.LookAsync();
+
+        Assert.HasCount(2, server.Shown);
+        Assert.AreEqual(16, Control("ok").Bounds.Left);
+        Assert.AreEqual(16, designer.Selected.Single().Bounds.Left);
+    }
+
+    [TestMethod]
+    public async Task A_form_that_can_t_be_drawn_says_why_and_keeps_its_last_picture()
+    {
+        await designer.OpenAsync();
+        var picture = designer.Picture;
+        server.Problem = "an element isn't closed";
+
+        files.Put(Document, "<Button");
+        await designer.LookAsync();
+
+        Assert.AreEqual("an element isn't closed", designer.Status);
+        Assert.AreSame(picture, designer.Picture);
+    }
+
+    [TestMethod]
+    public async Task A_click_selects_the_control_on_top_and_one_that_adds_puts_it_in_the_selection_or_takes_it_out()
+    {
+        await designer.OpenAsync();
+        string[] After(Point at, bool adds) => [.. designer.SelectionAfterClick(at, adds).Select(control => control.Control!.Name)];
+
+        CollectionAssert.AreEqual(new[] { "inner" }, After(new Point(120, 70), adds: false));
+        CollectionAssert.AreEqual(new[] { "fra" }, After(new Point(290, 130), adds: false));
+        Assert.IsEmpty(After(new Point(5, 290), adds: false));
+
+        await designer.SelectAsync([Control("ok")]);
+        CollectionAssert.AreEqual(new[] { "ok", "inner" }, After(new Point(120, 70), adds: true));
+        Assert.IsEmpty(After(new Point(10, 10), adds: true));
+        CollectionAssert.AreEqual(new[] { "ok" }, After(new Point(5, 290), adds: true));
+    }
+
+    [TestMethod]
+    public async Task The_page_picked_is_asked_for_and_kept_when_the_form_is_drawn_again()
+    {
+        await designer.OpenAsync();
+        await designer.SelectPageAsync(Control("fra"), 2);
+        files.Put(Document, Boats + "\n");
+        await designer.LookAsync();
+
+        Assert.AreEqual(("fra", 2), (server.Shown[1].Pages.Single().Control?.Name, server.Shown[1].Pages.Single().Page));
+        Assert.HasCount(1, server.Shown[2].Pages);
+    }
+
+    [TestMethod]
+    public async Task A_server_without_the_designer_is_too_old_and_one_that_only_shows_forms_changes_nothing()
+    {
+        server.Edits = false;
+        await designer.OpenAsync();
+        Assert.IsNotNull(designer.Picture);
+        Assert.IsFalse(designer.CanEdit);
+        await designer.SelectAsync([Control("ok")]);
+        await designer.DeleteAsync();
+        Assert.AreEqual(Boats, files.Text(Document));
+
+        server.Failures[RDCorePlatformProtocol.DesignerShow] = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerShow);
+        await designer.ShowAsync(designer.Forms[1]);
+        Assert.AreEqual(Strings.DesignerNotSupported, designer.Status);
+    }
+
+    [TestMethod]
+    public async Task Without_a_server_the_form_s_code_is_opened_which_starts_it_and_the_form_shows_once_it_runs()
+    {
+        var running = client;
+        client = null;
+        await designer.OpenAsync();
+        Assert.AreEqual(Strings.DesignerNotConnected, designer.Status);
+        await host.Editor.Received(1).TryNavigateTo("Boats", 1, 1, "Work");
+
+        client = running;
+        await designer.LookAsync();
+        Assert.IsNotNull(designer.Picture);
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_form_without_its_document_or_a_project_without_forms_says_so()
+    {
+        files.Remove(Document);
+        await designer.OpenAsync();
+        Assert.AreEqual(Strings.DesignerNoDocument, designer.Status);
+
+        host.Project.GetProjects().Returns([]);
+        await designer.LookAsync();
+        Assert.IsNull(designer.Form);
+        Assert.AreEqual(Strings.DesignerNoForm, designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_control_shows_where_it_was_put_before_the_server_answers_with_what_is_inside_it_and_is_saved()
+    {
+        await designer.OpenAsync();
+        var goOn = new TaskCompletionSource();
+        server.EditsGoOn = goOn.Task;
+
+        var placed = designer.PlaceAsync([(Control("fra"), new Rect(116, 48, 200, 100))]);
+
+        Assert.AreEqual(116, Control("fra").Bounds.Left);
+        Assert.AreEqual((126, 68), (Control("inner").Bounds.Left, Control("inner").Bounds.Top));
+        Assert.AreEqual(Boats, files.Text(Document));
+        goOn.SetResult();
+        await placed;
+        StringAssert.Contains(files.Text(Document), "Name=\"fra\" Left=\"116\" Top=\"48\"");
+        Assert.AreEqual("fra", designer.Selected.Single().Control?.Name);
+    }
+
+    [TestMethod]
+    public async Task A_file_that_changed_since_it_was_read_is_shown_again_and_never_written_over()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var theirs = Boats + "<!-- theirs -->\n";
+        files.Put(Document, theirs);
+
+        await designer.DeleteAsync();
+
+        Assert.AreEqual(theirs, files.Text(Document));
+        Assert.AreEqual(Strings.DesignerFileChanged("Boats.xaml"), designer.Status);
+        Assert.AreEqual(theirs, server.Shown[^1].Text);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_file_that_changes_while_the_server_works_out_the_edit_is_never_written_over()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var goOn = new TaskCompletionSource();
+        server.EditsGoOn = goOn.Task;
+        var deleted = designer.DeleteAsync();
+        while (server.Edited.Count == 0)
+        {
+            await Task.Yield();
+        }
+
+        var theirs = Boats + "<!-- theirs -->\n";
+        files.Put(Document, theirs);
+        goOn.SetResult();
+        await deleted;
+
+        Assert.AreEqual(theirs, files.Text(Document));
+        Assert.AreEqual(theirs, server.Shown[^1].Text);
+        Assert.IsFalse(designer.CanUndo);
+    }
+
+    [TestMethod]
+    public async Task Undo_and_redo_save_the_text_of_each_action_and_a_change_by_another_program_ends_them()
+    {
+        await designer.OpenAsync();
+        await designer.AddAsync("Button", new Point(120, 70), null);
+        var added = files.Text(Document);
+        Assert.AreEqual("added", designer.Selected.Single().Control?.Name);
+        Assert.AreEqual("fra", server.Edited[^1].Action.Container?.Name, "the container under the mouse");
+        await designer.SetAsync(designer.PropertiesOf, new DesignerProperty { Name = "Caption", Value = "Add" }, "Join");
+
+        await designer.UndoAsync();
+        Assert.AreEqual(added, files.Text(Document));
+        await designer.UndoAsync();
+        Assert.AreEqual(Boats, files.Text(Document));
+        Assert.IsFalse(designer.CanUndo);
+        await designer.RedoAsync();
+        Assert.AreEqual(added, files.Text(Document));
+        Assert.IsTrue(designer.CanRedo);
+
+        files.Put(Document, Boats);
+        await designer.LookAsync();
+        Assert.IsFalse(designer.CanUndo || designer.CanRedo);
+    }
+
+    [TestMethod]
+    public async Task An_action_the_server_refuses_says_why_and_the_control_goes_back()
+    {
+        await designer.OpenAsync();
+        await designer.PlaceAsync([(Control("ok"), new Rect(40, 8, 80, 24))]);
+        server.Refusal = "it's in the way";
+        await designer.PlaceAsync([(Control("ok"), new Rect(80, 8, 80, 24))]);
+        Assert.AreEqual(40, Control("ok").Bounds.Left);
+        Assert.AreEqual("it's in the way", designer.Status);
+
+        server.Failures[RDCorePlatformProtocol.DesignerEdit] = new StreamJsonRpc.RemoteInvocationException("no room", 0, (object?)null);
+        await designer.PlaceAsync([(Control("ok"), new Rect(80, 8, 80, 24))]);
+
+        Assert.AreEqual(40, Control("ok").Bounds.Left);
+        Assert.AreEqual(Strings.DesignerFailed("no room"), designer.Status);
+        StringAssert.Contains(files.Text(Document), "Name=\"ok\" Left=\"40\"");
+    }
+
+    [TestMethod]
+    public async Task Moves_made_before_the_first_is_saved_are_all_saved_in_order()
+    {
+        await designer.OpenAsync();
+        var goOn = new TaskCompletionSource();
+        server.EditsGoOn = goOn.Task;
+        var first = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        var second = designer.PlaceAsync([(Control("ok"), new Rect(24, 8, 80, 24))]);
+        Assert.AreEqual(24, Control("ok").Bounds.Left);
+
+        goOn.SetResult();
+        await Task.WhenAll(first, second);
+
+        StringAssert.Contains(files.Text(Document), "Name=\"ok\" Left=\"24\"");
+        Assert.AreEqual(24, Control("ok").Bounds.Left);
+        await designer.UndoAsync();
+        StringAssert.Contains(files.Text(Document), "Name=\"ok\" Left=\"16\"");
+    }
+
+    [TestMethod]
+    public async Task A_move_made_while_the_one_before_is_drawn_stays_where_the_user_put_it()
+    {
+        await designer.OpenAsync();
+        var goOn = new TaskCompletionSource();
+        server.ShowsGoOn = goOn.Task;
+        var first = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        while (server.Shown.Count == 1)
+        {
+            await Task.Yield();
+        }
+
+        var edits = new TaskCompletionSource();
+        server.EditsGoOn = edits.Task;
+        var second = designer.PlaceAsync([(Control("ok"), new Rect(24, 8, 80, 24))]);
+        goOn.SetResult();
+        await first;
+        Assert.AreEqual(24, Control("ok").Bounds.Left);
+
+        edits.SetResult();
+        await second;
+        StringAssert.Contains(files.Text(Document), "Name=\"ok\" Left=\"24\"");
+    }
+
+    [TestMethod]
+    public async Task A_control_inside_another_selected_one_isn_t_moved_twice()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("inner"), Control("fra"), Control("ok")]);
+
+        CollectionAssert.AreEqual(new[] { "fra", "ok" }, designer.Movable.Select(control => control.Control?.Name).ToArray());
+    }
+
+    [TestMethod]
+    public async Task A_handler_is_written_in_the_form_s_module_and_shown_counted_from_1()
+    {
+        await designer.OpenAsync();
+        IReadOnlyList<AddinTextEdit>? written = null;
+        host.Editor.TryApplyEdits("Boats", Arg.Do<IReadOnlyList<AddinTextEdit>>(edits => written = edits), "Work").Returns(new AddinEditResult(true));
+        host.Editor.TryNavigateTo("Boats", 6, 5, "Work").Returns(new AddinEditResult(true));
+        server.Handler = new DesignerHandlerResult
+        {
+            Uri = new Uri(Module),
+            Position = new SourcePosition(5, 4),
+            Edit = new DesignerWorkspaceEdit
+            {
+                Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>
+                {
+                    [new Uri(Module).AbsoluteUri] = [new RefactorTextEdit { Range = new SourceRange(4, 0, 4, 0), NewText = "Private Sub ok_Click()" }],
+                },
+            },
+        };
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        Assert.AreEqual(new AddinTextEdit(5, 1, 5, 1, "Private Sub ok_Click()"), written?.Single());
+        await host.Editor.Received(1).TryNavigateTo("Boats", 6, 5, "Work");
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_double_click_does_nothing_when_the_server_does_not_know_the_event_procedures()
+    {
+        await designer.OpenAsync();
+        server.Failures[RDCorePlatformProtocol.DesignerHandler] = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerHandler);
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        Assert.AreEqual("", designer.Status);
+        Assert.IsTrue(designer.CanEdit);
+        await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+    }
+
+    [TestMethod]
+    [DataRow(20, 20, 37, 30, true, "24,16,80,24", DisplayName = "a move goes to the nearest line of the grid")]
+    [DataRow(20, 20, 37, 30, false, "25,18,80,24", DisplayName = "off the grid")]
+    [DataRow(20, 20, 22, 21, true, "8,8,80,24", DisplayName = "a hand that shakes moves nothing")]
+    [DataRow(88, 32, 101, 50, true, "8,8,96,40", DisplayName = "the bottom right corner")]
+    [DataRow(8, 20, 200, 20, true, "87,8,1,24", DisplayName = "a side past the other one stops")]
+    public async Task A_drag_shows_outlines_only_and_is_saved_as_one_action_when_the_button_is_released(int fromX, int fromY, int toX, int toY, bool snaps, string box)
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(fromX, fromY), adds: false);
+        pointer.Move(new Point((fromX + toX) / 2, (fromY + toY) / 2), snaps);
+        pointer.Move(new Point(toX, toY), snaps);
+        Assert.IsEmpty(server.Edited);
+        await pointer.ReleaseAsync();
+
+        var bounds = Control("ok").Bounds;
+        Assert.AreEqual(box, FormattableString.Invariant($"{bounds.Left},{bounds.Top},{bounds.Width},{bounds.Height}"));
+        Assert.HasCount(files.Text(Document) == Boats ? 0 : 1, server.Edited);
+        Assert.IsEmpty(pointer.Moving);
+    }
+
+    [TestMethod]
+    public async Task Several_selected_controls_are_dragged_together_and_a_click_on_one_selects_it_alone()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok"), Control("fra")]);
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(28, 20), snaps: true);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual((16, 108), (Control("ok").Bounds.Left, Control("fra").Bounds.Left));
+
+        pointer.Press(new Point(20, 20), adds: false);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual("ok", designer.Selected.Single().Control?.Name);
+    }
+
+    [TestMethod]
+    public async Task A_drag_that_starts_on_the_form_selects_what_it_touches()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(4, 200), adds: false);
+        pointer.Move(new Point(104, 4), snaps: true);
+        await pointer.ReleaseAsync();
+
+        CollectionAssert.AreEqual(new[] { "ok", "fra" }, designer.Selected.Select(control => control.Control?.Name).ToArray());
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task The_tool_picked_draws_one_control_and_a_click_or_a_drop_adds_one_of_its_own_size()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer) { Tool = "Button" };
+
+        pointer.Press(new Point(18, 201), adds: false);
+        pointer.Move(new Point(63, 238), snaps: true);
+        await pointer.ReleaseAsync();
+        var drawn = server.Edited[^1].Action;
+        Assert.AreEqual((16, 200, 48, 40), (drawn.Left, drawn.Top, drawn.Width, drawn.Height));
+        Assert.IsNull(pointer.Tool);
+
+        pointer.Tool = "Button";
+        pointer.Press(new Point(18, 201), adds: false);
+        await pointer.ReleaseAsync();
+        var clicked = server.Edited[^1].Action;
+        Assert.AreEqual((16, 200, null, null), (clicked.Left, clicked.Top, clicked.Width, clicked.Height));
+
+        await pointer.DropAsync("Button", new Point(130, 71), snaps: true);
+        var dropped = server.Edited[^1].Action;
+        Assert.AreEqual(("fra", 132, 72), (dropped.Container?.Name, dropped.Left, dropped.Top), "on the grid of its container, which starts at 100, 40");
+        Assert.HasCount(3, server.Edited);
+
+        await pointer.DropAsync("Button", new Point(500, 71), snaps: true);
+        Assert.HasCount(3, server.Edited, "outside the form");
+    }
+
+    [TestMethod]
+    public async Task Arrow_keys_are_saved_together_once_they_rest()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var pointer = new DesignPointer(designer);
+
+        Assert.IsTrue(pointer.Nudge(new Vector(8, 0), resizes: false));
+        Assert.IsTrue(pointer.Nudge(new Vector(0, 1), resizes: false));
+        Assert.IsEmpty(server.Edited);
+        // Another gesture saves the one before it.
+        Assert.IsTrue(pointer.Nudge(new Vector(8, 0), resizes: true));
+        await pointer.RestAsync();
+        await pointer.RestAsync();
+
+        var bounds = Control("ok").Bounds;
+        Assert.AreEqual((16, 9, 88, 24), (bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+        Assert.HasCount(2, server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_drag_that_ends_on_another_form_changes_neither()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(60, 20), snaps: true);
+
+        Front(OtherModule);
+        await designer.LookAsync();
+        await pointer.ReleaseAsync();
+
+        Assert.AreEqual("Crew", designer.Form?.Name);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_drag_that_ends_after_the_file_changed_moves_nothing()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(60, 20), snaps: true);
+
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+        await designer.LookAsync();
+        await pointer.ReleaseAsync();
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task Two_moves_made_after_the_file_changed_are_both_dropped_and_its_places_shown()
+    {
+        await designer.OpenAsync();
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+
+        await Task.WhenAll(designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]), designer.PlaceAsync([(Control("ok"), new Rect(24, 8, 80, 24))]));
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_move_made_while_the_window_reads_the_changed_file_is_dropped_and_said()
+    {
+        await designer.OpenAsync();
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+        files.GoOn.Reset();
+
+        var look = designer.LookAsync();
+        var move = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        files.GoOn.Set();
+        await Task.WhenAll(look, move);
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.AreEqual(Strings.DesignerFileChanged("Boats.xaml"), designer.Status);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task The_form_is_resized_by_its_right_and_bottom_sides_only()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        Assert.AreEqual(DragSides.Right | DragSides.Bottom, pointer.HandleAt(new Point(400, 300)));
+        Assert.IsNull(pointer.HandleAt(new Point(0, 0)));
+        Assert.IsNull(pointer.HandleAt(new Point(0, 150)));
+    }
+
+    [TestMethod]
+    public async Task A_level_line_is_clicked_beside_it_and_stays_level_when_an_end_is_dragged()
+    {
+        files.Put(Document, "<Line Name=\"line\" Left=\"16\" Top=\"50\" Width=\"80\" Height=\"0\" />\n");
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(40, 52), adds: false);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual("line", designer.Selected.Single().Control?.Name);
+
+        pointer.Press(new Point(96, 50), adds: false);
+        pointer.Move(new Point(112, 53), snaps: true);
+        Assert.AreEqual(new Rect(16, 50, 96, 0), pointer.Moving.Single().Box);
+        pointer.Cancel();
+    }
+
+    [TestMethod]
+    [DataRow((int)DragSides.Right)]
+    [DataRow((int)(DragSides.Right | DragSides.Bottom))]
+    public void A_size_that_a_drag_does_not_change_stays_the_very_same_number(int sides)
+    {
+        const double height = 86.66666666666667;
+
+        var box = DesignGesture.Apply(new Rect(8, 48, 80, height), (DragSides)sides, new Vector(8, 0));
+
+        Assert.AreEqual(new Rect(8, 48, 88, height), box);
+        Assert.AreEqual(height, box.Height);
+    }
+
+    [TestMethod]
+    [DataRow("EFBBBF3C613E", "3C613E", DisplayName = "UTF-8 with its mark")]
+    [DataRow("3C613E", "3C613E", DisplayName = "UTF-8")]
+    [DataRow("FFFE3C0061003E00", "3C613E", DisplayName = "UTF-16, low byte first")]
+    [DataRow("FEFF003C0061003E", "3C613E", DisplayName = "UTF-16, high byte first")]
+    public void A_document_is_written_back_in_its_own_encoding(string bytes, string text)
+    {
+        var document = FormDocument.From(Document, Convert.FromHexString(bytes));
+
+        Assert.AreEqual(Encoding.UTF8.GetString(Convert.FromHexString(text)), document.Text);
+        Assert.AreEqual(bytes, Convert.ToHexString(document.With(document.Text).Bytes));
+    }
+
+    // The forms' files, whose stamps count their writes.
+    private sealed class MemoryFiles : IFormFiles
+    {
+        private readonly Dictionary<string, byte[]> contents = [];
+        private readonly Dictionary<string, int> writes = [];
+
+        public void Put(string path, string text) => Write(path, Encoding.UTF8.GetBytes(text));
+
+        public string Text(string path) => Encoding.UTF8.GetString(contents[path]);
+
+        public void Remove(string path) => contents.Remove(path);
+
+        public byte[] Read(string path) => contents.TryGetValue(path, out var bytes) ? bytes : throw new FileNotFoundException("no file", path);
+
+        public void Write(string path, byte[] bytes)
+        {
+            contents[path] = bytes;
+            writes[path] = writes.GetValueOrDefault(path) + 1;
+        }
+
+        public ManualResetEventSlim GoOn { get; } = new(true);
+
+        public string StampOf(string path)
+        {
+            GoOn.Wait();
+            return contents.ContainsKey(path) ? $"{writes[path]}" : string.Empty;
+        }
+    }
+}

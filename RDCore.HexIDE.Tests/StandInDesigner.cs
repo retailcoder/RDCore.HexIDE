@@ -1,0 +1,211 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using HexIDE.Addins;
+using RDCore.HexIDE.Server;
+using RDCore.SDK.Client;
+using RDCore.SDK.Model.Source;
+using RDCore.SDK.Platform.Protocol;
+using StreamJsonRpc;
+
+namespace RDCore.HexIDE.Tests;
+
+/// <summary>
+/// A language server that answers the form designer's requests as the add-in's connection reaches it, for documents of one element to a line:
+/// <c>&lt;Button Name="a" Left="8" Top="8" Width="80" Height="24" In="fra" /&gt;</c>, <c>In</c> naming the control it is in.
+/// </summary>
+internal sealed partial class StandInDesigner : IAddinServerConnection
+{
+    /// <summary>
+    /// Whether it answers the toolbox and the edits, or only shows forms.
+    /// </summary>
+    public bool Edits { get; set; } = true;
+
+    /// <summary>
+    /// What it answers a method with instead, thrown.
+    /// </summary>
+    public Dictionary<string, Exception> Failures { get; } = [];
+
+    /// <summary>
+    /// Why it can't draw the form.
+    /// </summary>
+    public string? Problem { get; set; }
+
+    /// <summary>
+    /// Why it refuses an action.
+    /// </summary>
+    public string? Refusal { get; set; }
+
+    /// <summary>
+    /// What it waits for before it answers an edit.
+    /// </summary>
+    public Task EditsGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What it waits for before it answers a picture.
+    /// </summary>
+    public Task ShowsGoOn { get; set; } = Task.CompletedTask;
+
+    public DesignerHandlerResult Handler { get; set; } = new();
+
+    public List<DesignerShowParams> Shown { get; } = [];
+
+    public List<DesignerPropertiesParams> Asked { get; } = [];
+
+    public List<DesignerEditParams> Edited { get; } = [];
+
+    /// <summary>
+    /// What a request ends with when the server lacks its method: only a connection makes one.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    public static async Task<Exception> UnknownAsync(string method)
+    {
+        var (near, far) = Nerdbank.Streams.FullDuplexStream.CreatePair();
+        using var client = JsonRpc.Attach(near);
+        using var empty = JsonRpc.Attach(far, new object());
+        return await Assert.ThrowsExactlyAsync<RemoteMethodNotFoundException>(() => client.InvokeAsync(method));
+    }
+
+    public string Id => RDCoreServer.Id;
+
+    public bool IsRunning => true;
+
+    public async Task<JsonElement?> RequestAsync(string method, JsonElement? parameters = null, TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (Failures.TryGetValue(method, out var failure))
+        {
+            throw failure;
+        }
+
+        switch (method)
+        {
+            case RDCorePlatformProtocol.DesignerShow:
+                Shown.Add(Read<DesignerShowParams>(parameters));
+                var shown = Show(Shown[^1]);
+                await ShowsGoOn.WaitAsync(cancellationToken);
+                return Write(shown);
+            case RDCorePlatformProtocol.DesignerProperties:
+                Asked.Add(Read<DesignerPropertiesParams>(parameters));
+                return Write(new DesignerPropertiesResult
+                {
+                    Properties = [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
+                });
+            case RDCorePlatformProtocol.DesignerToolbox when Edits:
+                Assert.IsNotNull(parameters, "the server refuses a request without parameters");
+                return Write(new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Button", Label = "Button", Width = 80, Height = 24 }] });
+            case RDCorePlatformProtocol.DesignerEdit when Edits:
+                Edited.Add(Read<DesignerEditParams>(parameters));
+                var edit = Edited[^1];
+                await EditsGoOn.WaitAsync(cancellationToken);
+                return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : Edit(edit));
+            case RDCorePlatformProtocol.DesignerHandler when Edits:
+                return Write(Handler);
+            default:
+                throw await UnknownAsync(method);
+        }
+    }
+
+    private DesignerShowResult Show(DesignerShowParams request) => Problem is { } problem
+        ? new DesignerShowResult { Problem = problem }
+        : new DesignerShowResult
+        {
+            Picture = new DesignerPicture { Width = 400, Height = 300, Scale = request.Scale, Png = [(byte)Shown.Count] },
+            Controls =
+            [
+                new DesignerControl
+                {
+                    ClassName = "Form",
+                    Bounds = new DesignerBounds { Width = 400, Height = 300 },
+                    Inside = new DesignerPoint(),
+                    IsShown = true,
+                    IsContainer = true,
+                    CanResize = true,
+                },
+                .. Element().Matches(request.Text).Select(ControlOf),
+            ],
+        };
+
+    private static DesignerControl ControlOf(Match element) => new()
+    {
+        Control = new DesignerControlName { Name = element.Groups["name"].Value },
+        ClassName = element.Groups["class"].Value,
+        Parent = element.Groups["in"].Success ? new DesignerControlName { Name = element.Groups["in"].Value } : null,
+        Bounds = new DesignerBounds { Left = Number(element, "left"), Top = Number(element, "top"), Width = Number(element, "width"), Height = Number(element, "height") },
+        IsShown = true,
+        IsContainer = element.Groups["class"].Value is "Frame",
+        CanMove = true,
+        CanResize = true,
+    };
+
+    private static double Number(Match element, string name) => double.Parse(element.Groups[name].Value, CultureInfo.InvariantCulture);
+
+    private static DesignerEditResult Edit(DesignerEditParams request)
+    {
+        var lines = request.Text.Split('\n');
+        SourceRange LineOf(DesignerControlName control)
+        {
+            var line = Array.FindIndex(lines, line => line.Contains($"Name=\"{control.Name}\"", StringComparison.Ordinal));
+            return new SourceRange(line, 0, line + 1, 0);
+        }
+
+        static string Element(string name, double left, double top, double width, double height) =>
+            FormattableString.Invariant($"<Button Name=\"{name}\" Left=\"{left}\" Top=\"{top}\" Width=\"{width}\" Height=\"{height}\" />\n");
+        var action = request.Action;
+        return action.Kind switch
+        {
+            DesignerActionKind.Place => new DesignerEditResult
+            {
+                Edits = [.. action.Moves.Select(move => new RefactorTextEdit
+                {
+                    Range = LineOf(move.Control!),
+                    NewText = Element(move.Control!.Name, move.Left, move.Top, move.Width, move.Height),
+                })],
+                Select = [.. action.Moves.Select(move => move.Control!)],
+            },
+            DesignerActionKind.Add => new DesignerEditResult
+            {
+                Edits = [new RefactorTextEdit { NewText = Element("added", action.Left, action.Top, action.Width ?? 80, action.Height ?? 24) }],
+                Select = [new DesignerControlName { Name = "added" }],
+            },
+            DesignerActionKind.Delete => new DesignerEditResult
+            {
+                Edits = [.. action.Controls.Select(control => new RefactorTextEdit { Range = LineOf(control) })],
+            },
+            _ => new DesignerEditResult
+            {
+                Edits = [new RefactorTextEdit { NewText = $"<!-- {action.Property}={action.Value} -->\n" }],
+                Select = action.Controls,
+            },
+        };
+    }
+
+    [GeneratedRegex("""<(?<class>\w+) Name="(?<name>\w+)" Left="(?<left>[^"]+)" Top="(?<top>[^"]+)" Width="(?<width>[^"]+)" Height="(?<height>[^"]+)"( In="(?<in>\w+)")? />""")]
+    private static partial Regex Element();
+
+    private static T Read<T>(JsonElement? parameters) => parameters!.Value.Deserialize<T>(RDCorePlatformJson.Options)!;
+
+    private static JsonElement Write<T>(T value) => JsonSerializer.SerializeToElement(value, RDCorePlatformJson.Options);
+
+    public Task NotifyAsync(string method, JsonElement? parameters = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public JsonElement? GetSettings() => null;
+
+    public Task SetSettingsAsync(JsonElement settings, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task<global::HexIDE.Lsp.Messages.ApplyWorkspaceEditResult> ApplyEditAsync(global::HexIDE.Lsp.Messages.WorkspaceEdit edit,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<bool> StartRenameAsync(string uri, global::HexIDE.Lsp.Messages.Position position, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task<bool> GoToLocationAsync(string uri, global::HexIDE.Lsp.Messages.Range range, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task ShowReferencesAsync(IReadOnlyList<global::HexIDE.Lsp.Messages.Location> locations, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public void Dispose()
+    {
+    }
+}
