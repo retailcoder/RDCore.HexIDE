@@ -84,7 +84,7 @@ public sealed class RDCoreAddin : IAddin
         designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
 
-        // The Test Explorer, under Add-ins > RDCore and as a command, over the test protocol of whichever server is registered.
+        // The Test Explorer, under Add-Ins > RDCore and as a command, over the test protocol of whichever server is registered.
         tests = new TestExplorerViewModel(() => server?.Tests, new WorkspaceSources(host, File.ReadAllBytes, WorkspaceSources.StampOf),
             change => Dispatcher.UIThread.Post(change));
         testExplorer = host.ToolWindows.Register(TestExplorerId, Strings.TestExplorerTitle, null, () => testsView = new TestExplorerView(tests));
