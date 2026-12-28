@@ -103,7 +103,8 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
 
     private static bool IsRDCore(AddinProjectInfo project) => RDCoreServer.IsRDCoreProject(project.ProjectPath);
 
-    // The paths of a project's modules, as its file lists them; none when it can't be read, which its own stamp shows once it changes.
+    // The paths of a project's modules, as its file lists them, and of its RDForms forms' documents, which hold the controls the code
+    // uses; none when it can't be read, which its own stamp shows once it changes.
     private IEnumerable<string> ModulesOf(string projectFile)
     {
         if (Path.GetDirectoryName(projectFile) is not { } root || modules.ReadOrNull(projectFile) is not { } bytes)
@@ -115,7 +116,9 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
         {
             using var content = new MemoryStream(bytes, writable: false);
             var project = ProjectFile.ReadAsync(content, new Uri(root).AbsoluteUri).GetAwaiter().GetResult();
-            return [.. project.ProjectInfo.Modules.Select(module => RDProject.Within(root, module.RelativeUri)).OfType<string>()];
+            return [.. project.ProjectInfo.Modules.Select(module => RDProject.Within(root, module.RelativeUri)).OfType<string>()
+                .SelectMany<string, string>(module => string.Equals(Path.GetExtension(module), ".rdform", StringComparison.OrdinalIgnoreCase)
+                    ? [module, RDProject.DocumentOf(module)] : [module])];
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {

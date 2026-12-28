@@ -171,6 +171,26 @@ public sealed class TestExplorerTests
         Assert.IsTrue(Node(explorer, "Adds").IsOld);
     }
 
+    // The RDForms Designer writes the .xaml beside the form's module, and nothing else.
+    [TestMethod]
+    public async Task A_change_to_a_form_s_document_makes_the_results_old()
+    {
+        var document = Path.Combine(Root, "Options.xaml");
+        files[ProjectPath] =
+            """{ "Version": "0.1", "Configuration": [], "ProjectInfo": { "Name": "Work", "References": [], "Modules": ["Options.rdform"], "OtherFiles": [], "Folders": [] } }""";
+        files[document] = "<Form />";
+        server.Results = _ => Everything;
+        var explorer = Explorer();
+        await explorer.RunAllAsync();
+        await explorer.LookAsync();
+        Assert.IsFalse(Node(explorer, "Adds").IsOld, "nothing changed yet");
+
+        files[document] = "<Form><Label Name=\"Label1\" /></Form>";
+        await explorer.LookAsync();
+
+        Assert.IsTrue(Node(explorer, "Adds").IsOld);
+    }
+
     [TestMethod]
     public async Task A_run_after_an_edit_is_current_and_the_results_it_does_not_give_are_old_even_once_found_again()
     {

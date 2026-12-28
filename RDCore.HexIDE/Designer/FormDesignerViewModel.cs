@@ -2,6 +2,7 @@ using System.Text;
 using Avalonia;
 using HexIDE.Addins;
 using RDCore.HexIDE.Platform;
+using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
 using RDCore.SDK.Client;
@@ -22,7 +23,7 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
     /// <summary>
     /// Its RDForms document, the <c>.xaml</c> beside its module.
     /// </summary>
-    public string DocumentPath => Path.ChangeExtension(ModulePath, ".xaml");
+    public string DocumentPath => RDProject.DocumentOf(ModulePath);
 
     /// <inheritdoc/>
     public override string ToString() => Project is null ? Name : $"{Project}.{Name}";
