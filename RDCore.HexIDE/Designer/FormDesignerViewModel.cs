@@ -112,6 +112,12 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
         ReadForms();
         var front = Front();
         lastFront = front?.ModulePath ?? lastFront;
+        if (Status.Length > 0)
+        {
+            // Asked again after something went wrong: the form is drawn again, though its file didn't change.
+            drawnBy = null;
+        }
+
         if ((front ?? Form ?? Forms.FirstOrDefault()) is { } shown)
         {
             return ShowAsync(shown);

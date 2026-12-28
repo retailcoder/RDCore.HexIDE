@@ -20,7 +20,7 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 - sélectionner plusieurs contrôles avec **Ctrl** ou **Maj** et un clic, ou en traçant un cadre autour d'eux;
 - modifier les propriétés, supprimer des contrôles, et double-cliquer sur un contrôle pour aller à sa procédure d'événement, qui est écrite s'il n'y en a pas.
 
-Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres commandes **Annuler** et **Rétablir**, qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
+Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres commandes pour annuler et rétablir, qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
 
 La plateforme elle-même, incluant le _runtime_ RD-VBA, se trouve dans le dépôt [RDCore](https://github.com/rubberduck-vba/RDCore) et s'exécute dans des processus distincts.
 

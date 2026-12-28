@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Platform.Protocol;
 
@@ -115,11 +116,21 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     private async void Look()
     {
-        if (IsEffectivelyVisible)
+        if (!IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        try
         {
             // The window may have been dragged to another screen.
             await designer.ScaleAsync(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
             await designer.LookAsync();
+        }
+        catch (Exception ex)
+        {
+            // Nothing awaits a timer: a failure here would end HexIDE.
+            Failures.Record(ex);
         }
     }
 
@@ -369,6 +380,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             {
                 typing = null;
                 _ = SetAsync(form, of, property, text.Text ?? string.Empty);
+                // The list may have waited for this text.
+                Dispatcher.UIThread.Post(ShowProperties);
             }
         }
 

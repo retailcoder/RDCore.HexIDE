@@ -31,6 +31,9 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     /// <summary>What it waits for before it answers an edit.</summary>
     public Task EditsGoOn { get; set; } = Task.CompletedTask;
 
+    /// <summary>What it waits for before it answers a picture.</summary>
+    public Task ShowsGoOn { get; set; } = Task.CompletedTask;
+
     public DesignerHandlerResult Handler { get; set; } = new();
 
     public List<DesignerShowParams> Shown { get; } = [];
@@ -65,7 +68,9 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
         {
             case RDCorePlatformProtocol.DesignerShow:
                 Shown.Add(Read<DesignerShowParams>(parameters));
-                return Write(Show(Shown[^1]));
+                var shown = Show(Shown[^1]);
+                await ShowsGoOn.WaitAsync(cancellationToken);
+                return Write(shown);
             case RDCorePlatformProtocol.DesignerProperties:
                 Asked.Add(Read<DesignerPropertiesParams>(parameters));
                 return Write(new DesignerPropertiesResult

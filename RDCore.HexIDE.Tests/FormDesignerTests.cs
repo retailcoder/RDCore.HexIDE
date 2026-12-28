@@ -307,6 +307,30 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_move_made_while_the_one_before_is_drawn_stays_where_the_user_put_it()
+    {
+        await designer.OpenAsync();
+        var goOn = new TaskCompletionSource();
+        server.ShowsGoOn = goOn.Task;
+        var first = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        while (server.Shown.Count == 1)
+        {
+            await Task.Yield();
+        }
+
+        var edits = new TaskCompletionSource();
+        server.EditsGoOn = edits.Task;
+        var second = designer.PlaceAsync([(Control("ok"), new Rect(24, 8, 80, 24))]);
+        goOn.SetResult();
+        await first;
+        Assert.AreEqual(24, Control("ok").Bounds.Left);
+
+        edits.SetResult();
+        await second;
+        StringAssert.Contains(files.Text(Document), "Name=\"ok\" Left=\"24\"");
+    }
+
+    [TestMethod]
     public async Task A_control_inside_another_selected_one_isn_t_moved_twice()
     {
         await designer.OpenAsync();
