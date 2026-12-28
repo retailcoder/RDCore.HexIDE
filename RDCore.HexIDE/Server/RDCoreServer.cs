@@ -2,6 +2,7 @@ using HexIDE.Addins;
 using HexIDE.Lsp;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
+using RDCore.HexIDE.Testing;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Workspace;
@@ -31,11 +32,15 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private readonly object leasing = new();
     private CancellationTokenSource? registering;
     private IAddinServerConnection? connection;
+    private TestClient? tests;
     private IDisposable? lease;
     private bool disposed;
 
     /// <summary>The connection while the server is registered; null otherwise.</summary>
     public IAddinServerConnection? Connection => connection;
+
+    /// <summary>The unit testing extension's test protocol on the connection while the server is registered; null otherwise.</summary>
+    public TestClient? Tests => connection is null ? null : tests;
 
     /// <summary>Whether <paramref name="projectPath"/> is an RDCore project's file.</summary>
     public static bool IsRDCoreProject(string projectPath) =>
@@ -98,6 +103,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             var client = new RDCorePlatformClient(channel);
             // Answered from the start, as the handshake says the add-in expects it.
             client.OnListSettingValue(new SettingsLists(() => connection).ApplyAsync);
+            tests = new TestClient(channel);
             var commands = new ClientCommands(() => connection);
             connection = host.RegisterLanguageServer(new AddinLanguageServer(Entry(launch))
             {
@@ -202,6 +208,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         registering = null;
         connection?.Dispose();
         connection = null;
+        tests?.Dispose();
+        tests = null;
         ReleaseLease();
     }
 

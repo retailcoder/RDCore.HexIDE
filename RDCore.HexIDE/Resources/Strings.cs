@@ -197,4 +197,41 @@ internal static class Strings
 
     // {0}: the form's file name.
     public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
+
+    public static string TestsNotConnected => Get(nameof(TestsNotConnected));
+
+    public static string TestsFinding => Get(nameof(TestsFinding));
+
+    public static string TestsNotFound => Get(nameof(TestsNotFound));
+
+    /// <summary>{0}: how many tests.</summary>
+    public static string TestsFound(int count) => Format(nameof(TestsFound), count);
+
+    /// <summary>{0}: how many runs: a test that runs once, or a row of one.</summary>
+    public static string TestsRunning(int count) => Format(nameof(TestsRunning), count);
+
+    /// <summary>{0}: passed; {1}: failed; {2}: inconclusive; {3}: ignored.</summary>
+    public static string TestsRan(int passed, int failed, int inconclusive, int ignored) =>
+        Format(nameof(TestsRan), passed, failed, inconclusive, ignored);
+
+    public static string TestsCancelled => Get(nameof(TestsCancelled));
+
+    /// <summary>{0}: why.</summary>
+    public static string TestsFailed(string reason) => Format(nameof(TestsFailed), reason);
+
+    /// <summary>{0}: how many milliseconds.</summary>
+    public static string TestsDuration(long milliseconds) => Format(nameof(TestsDuration), milliseconds);
+
+    public static string TestsRunAll => Get(nameof(TestsRunAll));
+
+    public static string TestsRunFailed => Get(nameof(TestsRunFailed));
+
+    public static string TestsRunSelected => Get(nameof(TestsRunSelected));
+
+    public static string TestsRefresh => Get(nameof(TestsRefresh));
+
+    public static string TestsCancel => Get(nameof(TestsCancel));
+
+    /// <summary>The Test Explorer's window, menu item and command, in each language of the add-in, as HexIDE shows them in its own.</summary>
+    public static AddinTitle TestExplorerTitle => Title(nameof(TestExplorerTitle));
 }
