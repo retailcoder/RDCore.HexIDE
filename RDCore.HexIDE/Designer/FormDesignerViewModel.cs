@@ -4,6 +4,7 @@ using HexIDE.Addins;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
+using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
 using StreamJsonRpc;
@@ -42,7 +43,7 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="host">HexIDE: its projects and its code windows.</param>
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The forms' files.</param>
-internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClient?> client, IFormFiles files) : IDisposable
+internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
@@ -54,15 +55,20 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     private string stamp = string.Empty;
 
     // The client that drew the picture: another one, or none, is a server that has to be asked again.
-    private DesignerClient? drawnBy;
+    private RDCorePlatformClient? drawnBy;
 
-    // The client whose server makes changes, and gave the toolbox; and the one whose server only shows forms.
-    private DesignerClient? toolboxOf;
-    private DesignerClient? showsOnly;
+    // The client whose server makes changes, and gave the toolbox; and the one whose server only shows forms. HexIDE does not give an add-in
+    // the answer to initialize, where the capability is: a server says what it can do by the methods it has.
+    private RDCorePlatformClient? toolboxOf;
+    private RDCorePlatformClient? showsOnly;
     private string? lastFront;
     private double scale = 1;
     private int actions;
     private int reading;
+
+    /// <summary>Goes up each time a form's text is read that isn't the one shown: a place taken before that is of another text.</summary>
+    public int Reading => reading;
+
     private int selection;
 
     /// <summary>Anything the window shows changed.</summary>
@@ -410,7 +416,8 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
                 return;
             }
 
-            var handler = await server.HandlerAsync(document!, control?.Control, token);
+            var handler = await server.DesignerHandlerAsync(
+                new DesignerHandlerParams { Uri = new Uri(document!.Path), Text = document.Text, Control = control?.Control }, token);
             if (handler.Problem is { } problem)
             {
                 Say(problem);
@@ -450,7 +457,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
 
     private Task ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
     {
-        var answer = await server.EditAsync(current, action, token);
+        var answer = await server.DesignerEditAsync(new DesignerEditParams { Uri = new Uri(current.Path), Text = current.Text, Action = action }, token);
         if (answer.Problem is { } problem)
         {
             throw new RefusedException(problem);
@@ -462,7 +469,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     });
 
     // A change of the form's text, saved at once. It is dropped when the file changed since the user saw it.
-    private async Task ChangeAsync(Func<DesignerClient, FormDocument, CancellationToken, Task<Change?>> change)
+    private async Task ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
     {
         if (Form is not { } shown || !CanEdit || client() is not { } server)
         {
@@ -556,7 +563,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
             return false;
         }
 
-        await DrawAsync(token);
+        await DrawAsync(token, another: true);
         Say(Strings.DesignerFileChanged(Path.GetFileName(shown.DocumentPath)));
         return true;
     }
@@ -585,24 +592,30 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
         return true;
     }
 
-    private Task RedrawAsync() => document is null ? Task.CompletedTask : WithGateAsync(DrawAsync);
+    private Task RedrawAsync() => document is null ? Task.CompletedTask : WithGateAsync(token => DrawAsync(token));
 
     // The picture of the text as it is. A form that can't be drawn keeps its last one.
-    private async Task DrawAsync(CancellationToken token)
+    private async Task DrawAsync(CancellationToken token, bool another = false)
     {
         if (document is not { } current || client() is not { } server)
         {
             return;
         }
 
-        var answer = await server.ShowAsync(current, scale, [.. pages.Select(page => new DesignerPage { Control = page.Key, Page = page.Value })], token);
+        var answer = await server.DesignerShowAsync(new DesignerShowParams
+        {
+            Uri = new Uri(current.Path),
+            Text = current.Text,
+            Scale = scale,
+            Pages = [.. pages.Select(page => new DesignerPage { Control = page.Key, Page = page.Value })],
+        }, token);
         token.ThrowIfCancellationRequested();
         drawnBy = server;
         if (answer.Picture is { } picture && answer.Problem is null)
         {
             Picture = picture;
-            // An action that waits has its controls where the user put them already.
-            if (actions <= 1)
+            // An action that waits has its controls where the user put them already, unless it is about another text than this one.
+            if (another || actions <= 1)
             {
                 Controls = answer.Controls;
             }
@@ -617,11 +630,11 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     }
 
     // A server that doesn't know the toolbox makes no changes: the window shows the form, and that is all.
-    private async Task ReadToolboxAsync(DesignerClient server, CancellationToken token)
+    private async Task ReadToolboxAsync(RDCorePlatformClient server, CancellationToken token)
     {
         try
         {
-            Toolbox = await server.ToolboxAsync(token);
+            Toolbox = (await server.DesignerToolboxAsync(token)).Classes;
             toolboxOf = server;
         }
         catch (RemoteMethodNotFoundException)
@@ -644,7 +657,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
         try
         {
             var of = NamesOf(Selected);
-            var answer = await server.PropertiesAsync(current, of, token);
+            var answer = await server.DesignerPropertiesAsync(new DesignerPropertiesParams { Uri = new Uri(current.Path), Text = current.Text, Controls = of }, token);
             // Another selection, or another text, was asked for meanwhile.
             if (asked == selection && !token.IsCancellationRequested)
             {
@@ -758,22 +771,8 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     private static IReadOnlyList<DesignerControlName> NamesOf(IReadOnlyList<DesignerControl> controls) =>
         [.. controls.Select(control => control.Control).OfType<DesignerControlName>()];
 
-    private bool IsInside(DesignerControl control, IReadOnlyList<DesignerControl> others)
-    {
-        // A parent that is its own ancestor would never end: no control is nested deeper than there are controls.
-        var parent = control.Parent;
-        for (var depth = 0; parent is not null && depth < Controls.Count; depth++)
-        {
-            if (others.Any(other => other.Control == parent))
-            {
-                return true;
-            }
-
-            parent = Find(parent)?.Parent;
-        }
-
-        return false;
-    }
+    private bool IsInside(DesignerControl control, IReadOnlyList<DesignerControl> others) =>
+        control.ContainersIn(Controls).Any(container => others.Any(other => other.Control == container));
 
     // A control in its new box, with what is inside it.
     private void Shift(DesignerControl control, Rect box)

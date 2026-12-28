@@ -122,7 +122,10 @@ internal static class DesignGesture
         top = sides.HasFlag(DragSides.Top) ? Math.Min(top + by.Y, bottom - Smallest) : top;
         right = sides.HasFlag(DragSides.Right) ? Math.Max(right + by.X, left + Smallest) : right;
         bottom = sides.HasFlag(DragSides.Bottom) ? Math.Max(bottom + by.Y, top + Smallest) : bottom;
-        return new Rect(left, top, right - left, bottom - top);
+        // A size the drag doesn't change stays the very number the server gave, so the document keeps its own.
+        return new Rect(left, top,
+            (sides & (DragSides.Left | DragSides.Right)) == 0 ? box.Width : right - left,
+            (sides & (DragSides.Top | DragSides.Bottom)) == 0 ? box.Height : bottom - top);
     }
 
     /// <summary>

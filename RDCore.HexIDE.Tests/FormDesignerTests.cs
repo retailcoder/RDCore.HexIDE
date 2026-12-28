@@ -31,13 +31,13 @@ public sealed class FormDesignerTests
     private readonly IHexIdeHost host = Substitute.For<IHexIdeHost>();
     private readonly MemoryFiles files = new();
     private readonly FormDesignerViewModel designer;
-    private DesignerClient? client;
+    private RDCorePlatformClient? client;
 
     public FormDesignerTests()
     {
         var channel = new ConnectionChannel();
         channel.Connect(server);
-        client = new DesignerClient(channel);
+        client = new RDCorePlatformClient(channel);
         files.Put(Document, Boats);
         files.Put(OtherDocument, "<Button Name=\"crew\" Left=\"0\" Top=\"0\" Width=\"80\" Height=\"24\" />\n");
         host.Project.GetProjects().Returns([new AddinProjectInfo("Work", Path.Combine(Root, ".rdproj"),
@@ -486,6 +486,34 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_drag_that_ends_after_the_file_changed_moves_nothing()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(60, 20), snaps: true);
+
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+        await designer.LookAsync();
+        await pointer.ReleaseAsync();
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task Two_moves_made_after_the_file_changed_are_both_dropped_and_its_places_shown()
+    {
+        await designer.OpenAsync();
+        files.Put(Document, Boats.Replace("Left=\"8\"", "Left=\"32\""));
+
+        await Task.WhenAll(designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]), designer.PlaceAsync([(Control("ok"), new Rect(24, 8, 80, 24))]));
+
+        Assert.AreEqual(32, Control("ok").Bounds.Left);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
     public async Task The_form_is_resized_by_its_right_and_bottom_sides_only()
     {
         await designer.OpenAsync();
@@ -511,6 +539,17 @@ public sealed class FormDesignerTests
         pointer.Move(new Point(112, 53), snaps: true);
         Assert.AreEqual(new Rect(16, 50, 96, 0), pointer.Moving.Single().Box);
         pointer.Cancel();
+    }
+
+    [TestMethod]
+    public void A_size_that_a_drag_does_not_change_stays_the_very_same_number()
+    {
+        const double height = 86.66666666666667;
+
+        var box = DesignGesture.Apply(new Rect(8, 48, 80, height), DragSides.Right, new Vector(8, 0));
+
+        Assert.AreEqual(new Rect(8, 48, 88, height), box);
+        Assert.AreEqual(height, box.Height);
     }
 
     [TestMethod]

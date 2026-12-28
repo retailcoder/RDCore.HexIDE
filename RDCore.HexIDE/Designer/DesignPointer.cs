@@ -16,6 +16,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
 
     private Gesture gesture;
     private FormItem? form;
+    private int reading;
     private Point from;
     private bool dragged;
     private DragSides sides;
@@ -74,7 +75,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     public void Press(Point at, bool adds)
     {
         Cancel();
-        (form, from, pressed) = (designer.Form, at, null);
+        (form, reading, from, pressed) = (designer.Form, designer.Reading, at, null);
         if (Tool is not null && designer.CanEdit)
         {
             gesture = Gesture.Draw;
@@ -151,7 +152,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     {
         var (ended, tool, band, moving, start, control) = (gesture, Tool, Band, Moving, from, pressed);
         var moved = dragged;
-        var same = form == designer.Form;
+        var same = IsSame;
         Cancel();
         if (!same)
         {
@@ -207,7 +208,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     public bool Nudge(Vector by, bool resizes)
     {
         var kind = resizes ? Gesture.NudgeSize : Gesture.Nudge;
-        if (gesture != kind || form != designer.Form)
+        if (gesture != kind || !IsSame)
         {
             if (gesture is not Gesture.None and not Gesture.Nudge and not Gesture.NudgeSize)
             {
@@ -223,7 +224,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
                 return false;
             }
 
-            (gesture, form, before) = (kind, designer.Form, BoxesOf(controls));
+            (gesture, form, reading, before) = (kind, designer.Form, designer.Reading, BoxesOf(controls));
         }
 
         nudged += by;
@@ -241,7 +242,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
             return Task.CompletedTask;
         }
 
-        var (moving, same) = (Moving, form == designer.Form);
+        var (moving, same) = (Moving, IsSame);
         Cancel();
         return same ? designer.PlaceAsync(moving) : Task.CompletedTask;
     }
@@ -258,6 +259,9 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
         Moving = [];
         Band = null;
     }
+
+    // Whether the form shown is still the one the gesture began on, with the text it had.
+    private bool IsSame => form == designer.Form && reading == designer.Reading;
 
     private void Select(IReadOnlyList<DesignerControl> controls) => _ = designer.SelectAsync(controls);
 
