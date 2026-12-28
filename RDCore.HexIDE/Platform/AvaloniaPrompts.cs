@@ -82,9 +82,54 @@ internal sealed class AvaloniaPrompts : IUserPrompts
     /// <inheritdoc/>
     public IInstallView ShowInstall(PlatformRelease release) => Dispatcher.UIThread.Invoke(() => new InstallWindow(release));
 
-    private static Window Dialog(string message) => new()
+    /// <inheritdoc/>
+    public Task<bool> ConfirmPortAsync(string form) => Dispatcher.UIThread.InvokeAsync(async () =>
     {
-        Title = Strings.DownloadTitle,
+        var agreed = false;
+        var window = Dialog(Strings.PortQuestion(form), Strings.PortTitle);
+        var port = new Button { Content = Strings.PortYes };
+        port.Click += (_, _) =>
+        {
+            agreed = true;
+            window.Close();
+        };
+        var cancel = new Button { Content = Strings.Cancel, IsDefault = true, IsCancel = true };
+        cancel.Click += (_, _) => window.Close();
+        // Space presses the button that has the focus.
+        window.Opened += (_, _) => cancel.Focus();
+        AddButtons(window, port, cancel);
+        await ShowAsync(window);
+        return agreed;
+    });
+
+    /// <inheritdoc/>
+    public IDisposable ShowPorting(string form) => Dispatcher.UIThread.Invoke(() => new PortingWindow(form));
+
+    /// <inheritdoc/>
+    public void ShowPortResult(string message, string output) => Dispatcher.UIThread.Invoke(() =>
+    {
+        var window = Dialog(message, Strings.PortTitle);
+        if (!string.IsNullOrWhiteSpace(output))
+        {
+            ((StackPanel)window.Content!).Children.Add(new TextBox
+            {
+                Text = output.Trim(),
+                IsReadOnly = true,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                Width = 640,
+                MaxHeight = 360,
+            });
+        }
+        var ok = new Button { Content = Strings.Ok, IsDefault = true, IsCancel = true };
+        ok.Click += (_, _) => window.Close();
+        AddButtons(window, ok);
+        Show(window);
+    });
+
+    private static Window Dialog(string message, string? title = null) => new()
+    {
+        Title = title ?? Strings.DownloadTitle,
         SizeToContent = SizeToContent.WidthAndHeight,
         CanResize = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -120,6 +165,40 @@ internal sealed class AvaloniaPrompts : IUserPrompts
         await closed.Task;
     }
 
+    // Not modal.
+    private static void Show(Window window)
+    {
+        if (MainWindow is { } owner)
+        {
+            window.Show(owner);
+        }
+        else
+        {
+            window.Show();
+        }
+    }
+
+    // Modal, so nothing is typed or saved in HexIDE's main window over the port, and there until the port ends: the user can't close it.
+    private sealed class PortingWindow : IDisposable
+    {
+        private readonly Window window;
+        private bool ended;
+
+        public PortingWindow(string form)
+        {
+            window = Dialog(Strings.Porting(form), Strings.PortTitle);
+            ((StackPanel)window.Content!).Children.Add(new ProgressBar { Width = 360, IsIndeterminate = true });
+            window.Closing += (_, e) => e.Cancel = !ended && e.CloseReason == WindowCloseReason.WindowClosing;
+            _ = ShowAsync(window);
+        }
+
+        public void Dispose() => Dispatcher.UIThread.Invoke(() =>
+        {
+            ended = true;
+            window.Close();
+        });
+    }
+
     // Not modal: HexIDE stays usable while the platform downloads, which on a slow link takes a while.
     private sealed class InstallWindow : IInstallView
     {
@@ -138,14 +217,7 @@ internal sealed class AvaloniaPrompts : IUserPrompts
             panel.Children.Clear();
             panel.Children.Add(stage);
             panel.Children.Add(bar);
-            if (MainWindow is { } owner)
-            {
-                window.Show(owner);
-            }
-            else
-            {
-                window.Show();
-            }
+            Show(window);
         }
 
         public void Report(InstallProgress value) => Dispatcher.UIThread.Post(() =>

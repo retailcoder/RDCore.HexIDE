@@ -30,8 +30,8 @@ public sealed class DevelopmentFeedTests : IDisposable
     // A feed of one release, laid out as tools/New-DevelopmentFeed.ps1 writes one.
     private void Publish(string version, string? digest = null, string? protocols = null)
     {
-        var zipName = $"rdcore-{version}-win-x64.zip";
-        var infoName = $"rdcore-{version}-win-x64.release.json";
+        const string zipName = "rdcore-win-x64.zip";
+        const string infoName = "rdcore-win-x64.release.json";
         var download = $"rubberduck-vba/RDCore/releases/download/v{version}";
         var zip = FakeGitHub.ZipOf(FakeGitHub.Platform(version));
         Write($"github.com/{download}/{zipName}", zip);

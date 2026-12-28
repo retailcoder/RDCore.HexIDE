@@ -48,14 +48,14 @@ public sealed record PlatformInstallerOptions
     public long MaxReleasesBytes { get; init; } = 16L << 20;
 
     /// <summary>
-    /// The most a release's <c>rdcore-&lt;version&gt;-&lt;rid&gt;.release.json</c> may be; the release of a bigger one is not
+    /// The most a release's <c>rdcore-&lt;rid&gt;.release.json</c> may be; the release of a bigger one is not
     /// offered. <see cref="PlatformReleaseManifest.MaxBytes"/>, 4 MiB, which is also the most a release manifest is read to.
     /// </summary>
     public long MaxReleaseInfoBytes { get; init; } = PlatformReleaseManifest.MaxBytes;
 
     /// <summary>
     /// The version of the <c>RDCore.SDK.Protocols</c> package the client was built with. A release is offered only when its
-    /// platform was built with a compatible one, as its <c>rdcore-&lt;version&gt;-&lt;rid&gt;.release.json</c> says: the same major
+    /// platform was built with a compatible one, as its <c>rdcore-&lt;rid&gt;.release.json</c> says: the same major
     /// and minor versions before 1.0, and the same major version from 1.0. A release whose <c>release.json</c> does not say, or
     /// does not match the release's <c>SHA256SUMS</c>, is not offered. Null offers every release, whatever it was built with.
     /// </summary>
@@ -70,7 +70,8 @@ public sealed record PlatformInstallerOptions
     /// <summary>
     /// The runtime identifier of a platform built for this machine: its system (<c>win</c>, <c>osx</c> or <c>linux</c>) and the
     /// process's architecture, as in <c>win-x64</c> or <c>osx-arm64</c>. Releases carry a platform for <c>win-x64</c>,
-    /// <c>linux-x64</c>, <c>osx-x64</c> and <c>osx-arm64</c>; on any other machine, no release is offered.
+    /// <c>linux-x64</c>, <c>osx-x64</c> and <c>osx-arm64</c>. There is none for <c>win-arm64</c>: there, as on any other machine
+    /// not listed, no release is offered.
     /// </summary>
     public static string MachineRuntimeIdentifier =>
         $"{(OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux")}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";

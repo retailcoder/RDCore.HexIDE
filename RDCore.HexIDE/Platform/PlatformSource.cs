@@ -9,26 +9,45 @@ namespace RDCore.HexIDE.Platform;
 /// <summary>The platform a server runs from: its root, and the installed version when it is one, not a development root.</summary>
 internal sealed record PlatformChoice(string Root, DeployedPlatform? Installed);
 
+/// <summary>
+/// The <c>rdc</c> of a platform.
+/// </summary>
+/// <param name="Executable">Its full path.</param>
+/// <param name="Root">The platform's root, which it is told in its environment.</param>
+/// <param name="Version">The platform's version, or null when its <c>rdcore.json</c> names none that can be read.</param>
+internal sealed record PlatformRdc(string Executable, string Root, PlatformVersion? Version);
+
 /// <summary>There is no platform to run; the message says why, in the user's language.</summary>
 internal sealed class PlatformUnavailableException(string message, Exception? innerException = null)
-    : InvalidOperationException(message, innerException);
+    : InvalidOperationException(message, innerException)
+{
+    /// <summary>
+    /// Whether that is the user's own answer: they chose not to have one now.
+    /// </summary>
+    public bool Declined { get; init; }
+}
 
 /// <summary>
 /// The platform RDCore runs from, found in this order:
 /// <list type="number">
 /// <item>the platform root the settings name: a development build, or an RDCore the user chose;</item>
-/// <item>the platform in use in the installer's root;</item>
+/// <item>the platform in use in the installer's root, or another version deployed there when that one doesn't suit the add-in;</item>
 /// <item>an RDCore on the user's PATH outside that root, as an unpacked release archive leaves one, once the user chooses to
 /// use it;</item>
-/// <item>the newest release, downloaded only once the user agrees, or an RDCore the user locates instead.</item>
+/// <item>the newest release that works with the add-in, downloaded only once the user agrees, or an RDCore the user locates instead,
+/// which that question offers.</item>
 /// </list>
-/// Nothing is installed when an RDCore on the machine can be used, so the add-in never makes a second copy of it.
+/// Nothing is installed without the user's consent, nor while the add-in uses an RDCore on the machine.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Only an RDCore that suits the add-in.</b> One found on the PATH, or located, is used only when it was built for this
 /// machine, with an RDCore.SDK.Protocols compatible with the add-in's own, as its <c>release.json</c> says. The add-in does not update
 /// one it uses: it checks it again at each start, and when it doesn't suit the add-in, it says so and looks for another.
+/// </para>
+/// <para>
+/// <b>An installed RDCore built with an incompatible RDCore.SDK.Protocols is never started.</b> The user is told once until HexIDE
+/// restarts, then asked what they are asked when none is installed. It stays installed, whatever they answer.
 /// </para>
 /// <para>
 /// <b>One question at a time.</b> RDCore projects opened, and runs started, while the user is asked share the one question and
@@ -66,6 +85,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     private Task<Decision>? asking;
     private bool declined;
     private bool toldUnsuitable;
+    private bool toldInstalledUnsuitable;
     private AddinSettings settings = settings;
 
     /// <summary>
@@ -94,7 +114,18 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     /// <exception cref="PlatformUnavailableException">There is none to run; the message says why, for HexIDE to show.</exception>
     /// <exception cref="OperationCanceledException">The run was ended before it had one.</exception>
     public async Task<PlatformChoice> GetToRunAsync(CancellationToken cancellationToken) =>
-        await FindAsync(askAgain: true, cancellationToken) ?? throw new PlatformUnavailableException(Strings.DownloadDeclined);
+        await FindAsync(askAgain: true, cancellationToken) ?? throw new PlatformUnavailableException(Strings.DownloadDeclined) { Declined = true };
+
+    /// <summary>
+    /// The <c>rdc</c> of the platform <see cref="GetToRunAsync"/> gives, for a command the user chose.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the search.</param>
+    /// <exception cref="PlatformUnavailableException">There is no platform to run; the message says why.</exception>
+    public async Task<PlatformRdc> GetRdcAsync(CancellationToken cancellationToken)
+    {
+        var root = (await GetToRunAsync(cancellationToken)).Root;
+        return new PlatformRdc(RdcOf(root), root, PlatformVersion.TryParse(PlatformFolder.Read(root)?.Version, out var version) ? version : null);
+    }
 
     // Null for a declined download, said nowhere: the caller says it, or doesn't.
     private async Task<PlatformChoice?> FindAsync(bool askAgain, CancellationToken cancellationToken)
@@ -104,7 +135,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             return configured;
         }
 
-        if (installer.Current is { } installed)
+        if (installer.CurrentFor(AddinSettings.ProtocolsVersion) is { } installed)
         {
             return new PlatformChoice(installed.Root, installed);
         }
@@ -174,10 +205,18 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         return null;
     }
 
-    // Where RDCore comes from, when the machine has no platform in use: one found on the PATH, the newest release, or one the
+    // Where RDCore comes from, when none the add-in can use is installed: one found on the PATH, the newest release, or one the
     // user locates. Nothing is downloaded here.
     private async Task<Decision> ChooseAsync()
     {
+        // Told as part of the shared question, so no project asks it while another's user still reads this.
+        if (!toldInstalledUnsuitable && installer.Current is { } installed
+            && PlatformFolder.Read(installed.Root) is { } unsuitable && Unsuitable(unsuitable) is { } why)
+        {
+            toldInstalledUnsuitable = true;
+            await prompts.TellAsync(Strings.InstalledPlatformUnsuitable(installed.Version.Text, why));
+        }
+
         var target = PlatformInstallerOptions.DefaultRoot;
         if (FindOnPath() is { } found)
         {
@@ -223,7 +262,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
     }
 
     // The first rdc on the PATH whose platform suits the add-in, followed through a link to where it is. One in the installer's
-    // root isn't offered: that root's platform in use was found already, when there is one.
+    // root isn't offered: one there that suits the add-in was found already.
     private PlatformFolder? FindOnPath()
     {
         var name = OperatingSystem.IsWindows() ? "rdc.exe" : "rdc";
@@ -428,7 +467,7 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
             }
         }
 
-        var rdc = PlatformFolder.Read(deployed.Root)?.HostService ?? RdcOf(deployed.Root);
+        var rdc = RdcOf(deployed.Root);
         if (!File.Exists(rdc))
         {
             Trace.TraceWarning($"RDCore for HexIDE: RDCore {deployed.Version.Text} has no rdc at {rdc}, so it isn't put on the PATH.");
@@ -439,12 +478,12 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         {
             // Told its root, as every process of the platform the add-in starts is: an rdc at the root roots itself in its own folder, and
             // one in the root's RDCore.CLI folder reads the variable, which would otherwise be the one HexIDE runs with, if any.
-            var exitCode = await machine.RunAsync(rdc, ["install", "--path-only"],
+            var run = await machine.RunAsync(rdc, ["install", "--path-only"],
                 new Dictionary<string, string> { [RDCoreLanguageServerLaunch.PlatformRootEnvironmentVariable] = deployed.Root },
                 PathTimeout, CancellationToken.None);
-            if (exitCode != 0)
+            if (run.ExitCode != 0)
             {
-                Trace.TraceWarning($"RDCore for HexIDE: {rdc} install --path-only exited with {exitCode}; RDCore runs without it.");
+                Trace.TraceWarning($"RDCore for HexIDE: {rdc} install --path-only exited with {run.ExitCode}; RDCore runs without it.");
             }
         }
         catch (Exception ex)
@@ -454,10 +493,15 @@ internal sealed class PlatformSource(AddinSettings settings, string settingsPath
         }
     }
 
-    // The rdc of a platform whose rdcore.json names none: at the platform root, or in the root's RDCore.CLI folder, by the platform's
-    // layout. The one at the root when neither is there.
+    // The rdc a platform's rdcore.json names. When it names none, the one at the platform root, or in the root's RDCore.CLI folder, by
+    // the platform's layout; the one at the root when neither is there.
     private static string RdcOf(string root)
     {
+        if (PlatformFolder.Read(root)?.HostService is { } named)
+        {
+            return named;
+        }
+
         var name = OperatingSystem.IsWindows() ? "rdc.exe" : "rdc";
         var atRoot = Path.Combine(root, name);
         var inCli = Path.Combine(root, "RDCore.CLI", name);

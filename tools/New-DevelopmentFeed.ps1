@@ -8,11 +8,11 @@
     feed's copy of GitHub's releases API, as a published release would be. A release already in the feed with the same tag is
     replaced; any other is kept, so a feed can hold several versions.
 
-    The archive is rdcore-<version>-<rid>.zip for a Windows runtime identifier, and rdcore-<version>-<rid>.tar.gz for any
+    The archive is rdcore-<rid>.zip for a Windows runtime identifier, and rdcore-<rid>.tar.gz for any
     other: a ustar archive whose executables (ELF or Mach-O files) are 0755 and every other file 0644, so the language server
     stays executable once the add-in unpacks it on Linux or macOS.
 
-    Beside it is rdcore-<version>-<rid>.release.json, which SHA256SUMS lists too: the platform's own release.json, with the
+    Beside it is rdcore-<rid>.release.json, which SHA256SUMS lists too: the platform's own release.json, with the
     RDCore.SDK.Protocols version it was built with as its "protocols". The add-in offers only a release built with an
     RDCore.SDK.Protocols compatible with its own; an incompatible -ProtocolsVersion writes a release that the add-in does not
     offer, to try that case.
@@ -21,7 +21,7 @@
     "platformRoot" out: that wins, and nothing is downloaded while it is set.
 
 .EXAMPLE
-    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -ProtocolsVersion 0.3.2-alpha
+    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -ProtocolsVersion 0.6.1-alpha
 #>
 [CmdletBinding()]
 param(
@@ -57,7 +57,7 @@ elseif (-not $info.protocols -and -not $info.sdk) {
 
 $tag = "v$Version"
 $isZip = $RuntimeIdentifier -like 'win*'
-$archiveName = "rdcore-$Version-$RuntimeIdentifier.$(if ($isZip) { 'zip' } else { 'tar.gz' })"
+$archiveName = "rdcore-$RuntimeIdentifier.$(if ($isZip) { 'zip' } else { 'tar.gz' })"
 $download = "$Repository/releases/download/$tag"
 $assets = Join-Path $Destination 'github.com' $download
 New-Item -ItemType Directory -Force $assets | Out-Null
@@ -118,7 +118,7 @@ else {
     finally { $writer.Dispose(); $gzip.Dispose(); $file.Dispose() }
 }
 
-$infoName = "rdcore-$Version-$RuntimeIdentifier.release.json"
+$infoName = "rdcore-$RuntimeIdentifier.release.json"
 $infoPath = Join-Path $assets $infoName
 [IO.File]::WriteAllText($infoPath, (ConvertTo-Json -InputObject $info -Depth 10), [Text.UTF8Encoding]::new($false))
 

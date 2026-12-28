@@ -336,6 +336,28 @@ public sealed class PlatformInstallerTests : IDisposable
         CollectionAssert.AreEqual(new[] { "0.3.0", "0.4.0" }, Versions(), "removed once a later installation finds it unused");
     }
 
+    // A release whose platform says, in the release.json it unpacks, that it was built with these Protocols.
+    private static FakeGitHub BuiltWith(string tag, string protocols)
+    {
+        var entries = FakeGitHub.Platform(tag.TrimStart('v'));
+        entries["release.json"] = FakeGitHub.ReleaseInfo(protocols, protocols);
+        return new FakeGitHub().Release(tag, entries: entries, protocols: protocols);
+    }
+
+    [TestMethod]
+    public async Task A_platform_in_use_built_with_older_Protocols_is_not_the_client_s_and_stays_once_a_compatible_one_is_installed()
+    {
+        var client = PlatformVersion.Parse("0.6.0-alpha");
+        var old = await InstallLatestAsync(Installer(BuiltWith("v0.5.5", "0.3.4-alpha")));
+        var installer = Installer(BuiltWith("v0.6.0", "0.6.0-alpha"));
+        Assert.IsNull(installer.CurrentFor(client));
+
+        var installed = await InstallLatestAsync(installer);
+
+        Assert.AreEqual(installed, installer.CurrentFor(client));
+        Assert.IsTrue(SharedPlatformRoot.IsWhole(old.Root));
+    }
+
     [TestMethod]
     public async Task A_version_a_server_still_runs_from_is_kept_whole_and_removed_once_it_is_released()
     {

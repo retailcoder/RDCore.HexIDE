@@ -15,8 +15,8 @@ public enum ReleaseChannel
 /// <summary>A published release of the platform, for one runtime identifier, with the assets an installation needs.</summary>
 /// <param name="Version">Its version, from its tag.</param>
 /// <param name="Archive">
-/// The platform's archive, whose root is the platform root: <c>rdcore-&lt;version&gt;-&lt;rid&gt;.zip</c> for Windows, and
-/// <c>rdcore-&lt;version&gt;-&lt;rid&gt;.tar.gz</c> for Linux and macOS, which keeps each file's mode.
+/// The platform's archive, whose root is the platform root: <c>rdcore-&lt;rid&gt;.zip</c> for Windows, and
+/// <c>rdcore-&lt;rid&gt;.tar.gz</c> for Linux and macOS, which keeps each file's mode.
 /// </param>
 /// <param name="ArchiveSize">The archive's size in bytes, as the release lists it.</param>
 /// <param name="Checksums">The release's <c>SHA256SUMS</c>, which names the archive's digest.</param>
@@ -29,7 +29,7 @@ public sealed record PlatformRelease(PlatformVersion Version, Uri Archive, long 
     internal bool IsTarGz => ArchiveName.EndsWith(".tar.gz", StringComparison.Ordinal);
 
     /// <summary>
-    /// The release's <c>rdcore-&lt;version&gt;-&lt;rid&gt;.release.json</c>, which says what its platform was built with, or null
+    /// The release's <c>rdcore-&lt;rid&gt;.release.json</c>, which says what its platform was built with, or null
     /// when the release has none.
     /// </summary>
     public Uri? ReleaseInfo { get; init; }
