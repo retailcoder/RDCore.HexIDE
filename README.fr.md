@@ -55,7 +55,13 @@ HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de l
 
 ### La signature de l'éditeur
 
-L'add-in publié est signé avec la clé d'éditeur de RDCore. HexIDE affiche l'empreinte de la clé qui a signé un add-in à la ligne **Éditeur** de sa vue de confiance des add-ins (**Outils → Options → Modules complémentaires**). L'empreinte de la clé d'éditeur de RDCore est :
+L'add-in publié est signé avec la clé d'éditeur de RDCore. HexIDE affiche l'empreinte de la clé qui a signé un add-in à la ligne **Éditeur** de sa vue de confiance des add-ins (**Outils → Options → Modules complémentaires**). L'empreinte de la clé d'éditeur de RDCore est, pour toute publication après 0.4.0-alpha :
+
+```
+57CA 7DD2 BBD8 0B15 8BCD 1393 B904 4828 48E2 4163 DDCD 0408 1666 5864 A44D F928
+```
+
+Les publications jusqu'à 0.4.0-alpha ont été signées avec une clé antérieure, dont l'empreinte est :
 
 ```
 85B8 053E D1A2 E466 F45A 7B03 B69E 13CA 4B98 46A2 9F55 A373 73D7 810B DC4F DFED

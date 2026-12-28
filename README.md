@@ -55,7 +55,13 @@ HexIDE has no declaration for two things the add-in does outside it: it download
 
 ### The publisher's signature
 
-The published add-in is signed with RDCore's publisher key. HexIDE shows the fingerprint of the key that signed an add-in on the **Publisher** row of its add-in trust view (**Tools → Options → Add-Ins**). The fingerprint of RDCore's publisher key is:
+The published add-in is signed with RDCore's publisher key. HexIDE shows the fingerprint of the key that signed an add-in on the **Publisher** row of its add-in trust view (**Tools → Options → Add-Ins**). The fingerprint of RDCore's publisher key is, for every release after 0.4.0-alpha:
+
+```
+57CA 7DD2 BBD8 0B15 8BCD 1393 B904 4828 48E2 4163 DDCD 0408 1666 5864 A44D F928
+```
+
+Releases up to 0.4.0-alpha were signed with an earlier key, whose fingerprint is:
 
 ```
 85B8 053E D1A2 E466 F45A 7B03 B69E 13CA 4B98 46A2 9F55 A373 73D7 810B DC4F DFED
