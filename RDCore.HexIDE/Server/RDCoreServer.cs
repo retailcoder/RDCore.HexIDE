@@ -2,6 +2,7 @@ using HexIDE.Addins;
 using HexIDE.Lsp;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
+using RDCore.HexIDE.Testing;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Workspace;
@@ -32,6 +33,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private CancellationTokenSource? registering;
     private IAddinServerConnection? connection;
     private RDCorePlatformClient? designer;
+    private TestClient? tests;
     private IDisposable? lease;
     private bool disposed;
 
@@ -42,6 +44,11 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     /// The form designer's requests on the connection while the server runs; null otherwise.
     /// </summary>
     public RDCorePlatformClient? Designer => connection is { IsRunning: true } ? designer : null;
+
+    /// <summary>
+    /// The unit testing extension's test protocol on the connection while the server runs; null otherwise.
+    /// </summary>
+    public TestClient? Tests => connection is { IsRunning: true } ? tests : null;
 
     /// <summary>Whether <paramref name="projectPath"/> is an RDCore project's file.</summary>
     public static bool IsRDCoreProject(string projectPath) =>
@@ -105,6 +112,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             // Answered from the start, as the handshake says the add-in expects it.
             client.OnListSettingValue(new SettingsLists(() => connection).ApplyAsync);
             designer = client;
+            tests = new TestClient(channel);
             var commands = new ClientCommands(() => connection);
             connection = host.RegisterLanguageServer(new AddinLanguageServer(Entry(launch))
             {
@@ -210,6 +218,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         connection?.Dispose();
         connection = null;
         designer = null;
+        tests?.Dispose();
+        tests = null;
         ReleaseLease();
     }
 

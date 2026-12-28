@@ -22,6 +22,8 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 
 Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres commandes pour annuler et rétablir, qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
 
+**Modules complémentaires → RDCore → Explorateur de tests** liste les tests unitaires de l'espace de travail RDCore ouvert, les exécute tous, ou seulement les échecs ou ceux que vous choisissez, et va à la ligne où un test a échoué. Un résultat devient gris dès que le code a changé depuis son exécution. Une exécution exige que tous les fichiers soient enregistrés, et nomme ceux qui ne le sont pas. L'explorateur de tests exige l'extension de tests unitaires de RDCore, que vous compilez à partir des sources : voir [RDCore.UnitTesting](https://github.com/rubberduck-vba/RDCore.UnitTesting).
+
 La plateforme elle-même, incluant le _runtime_ RD-VBA, se trouve dans le dépôt [RDCore](https://github.com/rubberduck-vba/RDCore) et s'exécute dans des processus distincts.
 
 [![Build and Test](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml/badge.svg)](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml)
@@ -29,7 +31,7 @@ La plateforme elle-même, incluant le _runtime_ RD-VBA, se trouve dans le dépô
 
 ## Installation
 
-L'add-in est publié en [préversions](https://github.com/rubberduck-vba/RDCore.HexIDE/releases) **alpha**, pour évaluation. Il fonctionne avec [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.12.0 ou une version ultérieure, qui fait confiance à la clé racine sous laquelle il est signé.
+L'add-in est publié en [préversions](https://github.com/rubberduck-vba/RDCore.HexIDE/releases) **alpha**, pour évaluation. Il fonctionne avec [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.12.0 ou une version ultérieure, qui fait confiance à la clé racine sous laquelle il est signé. Il fonctionne avec RDCore 0.7.2 ou une publication 0.7 plus récente, et offre d'en télécharger une.
 
 Téléchargez `rdcore-hexide-win-x64.zip` et son fichier `.sha256` dans un dossier vide, car les noms de fichiers sont les mêmes à chaque version. Vérifiez le zip à l'aide du fichier `.sha256`, et extrayez-le dans le dossier `addins` à côté de l'exécutable de HexIDE : le dossier racine de l'archive est le paquet, et son nom contient la version. L'add-in trouve ou installe ensuite la plateforme RDCore, comme décrit ci-dessous.
 
@@ -56,9 +58,9 @@ Le manifeste signé du paquet nomme ce que l'add-in fait par l'entremise de HexI
 |---|---|
 | `languageServer.contribute` | Il donne à HexIDE le serveur de langage de RDCore, qui reçoit le code source des modules et des scripts qu'il dessert. |
 | `project.read` | Il ouvre les projets `.rdproj` et liste leurs fichiers, et il est informé des projets ouverts, pour que le serveur de langage et une exécution démarrent dans le bon dossier. |
-| `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, RDCore exécute le code de votre projet sur votre ordinateur. |
+| `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, ou exécutez des tests dans l'explorateur de tests, RDCore exécute le code de votre projet sur votre ordinateur. |
 | `project.write` | Le **Concepteur RDForms** enregistre vos modifications dans le fichier `.xaml` du formulaire. Il peut aussi ajouter une procédure d'événement au code du formulaire quand RDCore en fournit une, ce que RDCore 0.7.2 ne fait pas. **Porter vers RDForms** modifie les fichiers de votre projet une fois que vous l'acceptez : la commande remplace les fichiers du UserForm, et modifie le fichier de projet et le code des autres modules qui utilisent le formulaire. |
-| `ui.contribute` | Il ajoute **Porter vers RDForms** et le **Concepteur RDForms** au menu **Modules complémentaires**, ainsi que la fenêtre du concepteur. |
+| `ui.contribute` | Il ajoute **Porter vers RDForms**, le **Concepteur RDForms** et l'**Explorateur de tests** au menu **Modules complémentaires**, ainsi que les fenêtres du concepteur et de l'explorateur de tests. |
 
 HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de lui : il télécharge la plateforme RDCore une fois que vous l'acceptez, et il ajoute la commande `rdc` à votre PATH.
 
@@ -108,7 +110,7 @@ Deux réglages servent au travail sur RDCore et sur l'add-in. L'add-in les lit d
 ```
 
 - `platformRoot` exécute la plateforme de ce dossier, comme le `artifacts/rdcore-dev` d'un build, au lieu d'une plateforme installée. Rien n'est téléchargé tant qu'il est réglé, et il l'emporte sur `developmentFeed`. Un build de développement n'a pas de `release.json` et s'exécute tel quel; un dossier qui en a un, comme la plateforme d'une publication, s'exécute tant qu'il convient à l'add-in.
-- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.6.1-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
+- `developmentFeed` télécharge les publications d'un dossier plutôt que de GitHub, pour essayer la question, le téléchargement et l'installation avant qu'une publication n'existe. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <une plateforme bâtie> -Version 0.1.0-dev.1 -Destination <dossier> -ProtocolsVersion 0.7.1-alpha` en écrit un : `-ProtocolsVersion` nomme la version de RDCore.SDK.Protocols avec laquelle un build de développement a été bâti, là où une plateforme munie d'un `release.json` nomme la sienne. Le téléchargement est vérifié comme celui d'une publication : les hôtes, https, et sa somme de contrôle. L'add-in n'offre une publication de ce dossier que si sa plateforme a été bâtie avec un RDCore.SDK.Protocols compatible avec celui de l'add-in, comme il le fait pour une publication sur GitHub.
 
 ## Voir aussi
 

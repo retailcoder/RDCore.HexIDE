@@ -22,6 +22,8 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 
 Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo**, which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
 
+**Add-Ins → RDCore → Test Explorer** lists the unit tests of the open RDCore workspace, runs all of them, the ones that failed or the ones you pick, and goes to the line where a test failed. A result turns grey once the code has changed since its run. A run needs every file saved, and names those that aren't. The Test Explorer needs RDCore's unit testing extension, which you build from source: see [RDCore.UnitTesting](https://github.com/rubberduck-vba/RDCore.UnitTesting).
+
 The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://github.com/rubberduck-vba/RDCore) repository and runs as separate processes.
 
 [![Build and Test](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml/badge.svg)](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml)
@@ -29,7 +31,7 @@ The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://
 
 ## Installation
 
-The add-in is published as **alpha** [prereleases](https://github.com/rubberduck-vba/RDCore.HexIDE/releases), for evaluation. It runs on [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.12.0 or later, which trusts the root key the add-in is signed under.
+The add-in is published as **alpha** [prereleases](https://github.com/rubberduck-vba/RDCore.HexIDE/releases), for evaluation. It runs on [HexIDE](https://github.com/hexide-io/HexIDE/releases) 0.12.0 or later, which trusts the root key the add-in is signed under. It works with RDCore 0.7.2 or a later 0.7 release, and offers to download one.
 
 Download `rdcore-hexide-win-x64.zip` and its `.sha256` file into an empty folder, as every release uses the same file names. Check the zip against the `.sha256` file, and extract it into the `addins` folder beside HexIDE's executable: the archive's top folder is the package, and its name has the version. The add-in then finds or installs the RDCore platform, as described below.
 
@@ -56,9 +58,9 @@ The package's signed manifest names what the add-in does through HexIDE:
 |---|---|
 | `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
 | `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
-| `program.run` | It offers RDCore's debugger to F5. When you start a run, RDCore runs your project's code on your computer. |
+| `program.run` | It offers RDCore's debugger to F5. When you start a run, or run tests in the Test Explorer, RDCore runs your project's code on your computer. |
 | `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. It can also add an event procedure to the form's code, when RDCore supplies one, which RDCore 0.7.2 doesn't. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
-| `ui.contribute` | It adds **Port to RDForms** and the **RDForms Designer** to the **Add-Ins** menu, and the designer's window. |
+| `ui.contribute` | It adds **Port to RDForms**, the **RDForms Designer** and the **Test Explorer** to the **Add-Ins** menu, and the windows of the designer and the Test Explorer. |
 
 HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.
 
@@ -108,7 +110,7 @@ Two settings are for working on RDCore and on the add-in. The add-in reads them 
 ```
 
 - `platformRoot` runs the platform at that folder, such as a build's `artifacts/rdcore-dev`, instead of an installed one. Nothing is downloaded while it is set, and it wins over `developmentFeed`. A development build has no `release.json` and runs as it is; a folder with one, as a release's platform has, runs while it suits the add-in.
-- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -ProtocolsVersion 0.6.1-alpha` writes one: `-ProtocolsVersion` names the RDCore.SDK.Protocols version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK.Protocols compatible with the add-in's, as it does for a published release.
+- `developmentFeed` downloads releases from a folder instead of GitHub, to try the question, the download and the installation before a release is published. `pwsh tools/New-DevelopmentFeed.ps1 -Platform <a built platform> -Version 0.1.0-dev.1 -Destination <folder> -ProtocolsVersion 0.7.1-alpha` writes one: `-ProtocolsVersion` names the RDCore.SDK.Protocols version a development build was built with, where a platform with a `release.json` names its own. The download is checked as a published release's is: the hosts, https, and its checksum. The add-in offers a release of the feed only when its platform was built with an RDCore.SDK.Protocols compatible with the add-in's, as it does for a published release.
 
 ## See also
 

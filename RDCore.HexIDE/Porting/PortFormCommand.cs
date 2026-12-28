@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using HexIDE.Addins;
-using HexIDE.IDE;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
@@ -33,10 +32,10 @@ namespace RDCore.HexIDE.Porting;
 internal sealed class PortFormCommand : IDisposable
 {
     /// <summary>
-    /// The oldest RDCore whose <c>rdc port</c> is run: from 0.7.0 the numbers of a ported form are in pixels,
-    /// as RDForms reads them. A prerelease of this version is recent enough.
+    /// The oldest RDCore whose <c>rdc port</c> is run, which is the oldest one the add-in is for: it has the RDForms designer that opens
+    /// the ported form. A prerelease of this version is recent enough.
     /// </summary>
-    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.7.0");
+    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.7.2");
 
     /// <summary>
     /// The longest <c>rdc port</c> may run.
@@ -47,7 +46,7 @@ internal sealed class PortFormCommand : IDisposable
     private readonly IUserPrompts prompts;
     private readonly IMachine machine;
     private readonly Func<Task<PlatformRdc>> findRdc;
-    private readonly Func<string, byte[]> read;
+    private readonly OpenModules modules;
     private readonly RDCoreProjectType projectType;
     private bool programRuns;
     private bool active;
@@ -65,7 +64,7 @@ internal sealed class PortFormCommand : IDisposable
         this.prompts = prompts;
         this.machine = machine;
         this.findRdc = findRdc;
-        this.read = read;
+        modules = new OpenModules(host, read);
         this.projectType = projectType;
         host.Events.RunStarted += OnRunStarted;
         host.Events.RunStopped += OnRunStopped;
@@ -106,7 +105,7 @@ internal sealed class PortFormCommand : IDisposable
         }
 
         var form = Path.GetFileName(path);
-        if (ReadOrNull(path) is { } bytes && RDProject.IsVisualBasic6Designer(ProjectModuleKinds.ReadText(bytes)))
+        if (modules.ReadOrNull(path) is { } bytes && RDProject.IsVisualBasic6Designer(ProjectModuleKinds.ReadText(bytes)))
         {
             await prompts.TellAsync(Strings.PortVisualBasic6Form(form));
             return;
@@ -161,10 +160,10 @@ internal sealed class PortFormCommand : IDisposable
             if (late is null)
             {
                 var before = ProjectOf(path)!.Files.Select(file => file.FilePath).Distinct(WorkspacePaths.Comparer)
-                    .ToDictionary(file => file, ReadOrNull, WorkspacePaths.Comparer);
+                    .ToDictionary(file => file, modules.ReadOrNull, WorkspacePaths.Comparer);
                 result = await RunPortAsync(rdc, path, form);
                 // However it ended. None of them had unsaved changes, so HexIDE has nothing to lose by reading them again.
-                projectType.Reload(before.Where(file => ReadOrNull(file.Key) is { } now && !now.AsSpan().SequenceEqual(file.Value))
+                projectType.Reload(before.Where(file => modules.ReadOrNull(file.Key) is { } now && !now.AsSpan().SequenceEqual(file.Value))
                     .Select(file => file.Key).ToHashSet(WorkspacePaths.Comparer));
             }
         }
@@ -216,56 +215,12 @@ internal sealed class PortFormCommand : IDisposable
             return Strings.PortNoForm;
         }
 
-        var unsaved = await UnsavedAsync(project);
+        var unsaved = await modules.UnsavedAsync(project, host.Project.GetProjects());
         return unsaved.Count > 0 ? Strings.PortUnsaved(string.Join(", ", unsaved)) : null;
     }
 
     private AddinProjectInfo? ProjectOf(string path) => host.Project.GetProjects().FirstOrDefault(project =>
         RDCoreServer.IsRDCoreProject(project.ProjectPath) && project.Files.Any(file => WorkspacePaths.Comparer.Equals(file.FilePath, path)));
-
-    // The names of the project's modules whose text HexIDE holds isn't their file's. Another open project may hold its own copy of one
-    // of its files.
-    private async Task<List<string>> UnsavedAsync(AddinProjectInfo project)
-    {
-        var paths = project.Files.Select(file => file.FilePath).Where(path => path.Length > 0).ToHashSet(WorkspacePaths.Comparer);
-        var held = host.Project.GetProjects()
-            .Where(open => !WorkspacePaths.Comparer.Equals(open.ProjectPath, project.ProjectPath))
-            .SelectMany(open => open.Files.Where(file => paths.Contains(file.FilePath)));
-        List<string> unsaved = [];
-        foreach (var file in project.Files.Concat(held))
-        {
-            var name = file.FilePath.Length > 0 ? Path.GetFileName(file.FilePath) : file.FileName;
-            if (!await IsSavedAsync(file) && !unsaved.Contains(name))
-            {
-                unsaved.Add(name);
-            }
-        }
-        return unsaved;
-    }
-
-    // What can't be compared, for HexIDE doesn't give its text or its file can't be read, isn't known to be saved.
-    private async Task<bool> IsSavedAsync(AddinFileInfo file)
-    {
-        var held = (await host.Editor.TryGetDocument(file.FileName, file.Project)).Document;
-        // HexIDE gives the text while its UI thread holds the dispatcher's lock. A port that ran on from here would hold it too, and HexIDE
-        // would freeze at the first paint: the rest is a job of its own.
-        await Task.Yield();
-        // Read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
-        return held is not null && ReadOrNull(file.FilePath) is { } bytes
-            && string.Equals(held.Content.ReplaceLineEndings("\n"), Vb6TextFile.ReadDocument(bytes).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-    }
-
-    private byte[]? ReadOrNull(string path)
-    {
-        try
-        {
-            return read(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return null;
-        }
-    }
 
     public void Dispose()
     {
