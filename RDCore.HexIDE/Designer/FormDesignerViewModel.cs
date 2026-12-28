@@ -86,6 +86,9 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
     /// <summary>The properties of the controls selected, or of the form.</summary>
     public IReadOnlyList<DesignerProperty> Properties { get; private set; } = [];
 
+    /// <summary>The controls <see cref="Properties"/> are of; none for the form.</summary>
+    public IReadOnlyList<DesignerControlName> PropertiesOf { get; private set; } = [];
+
     /// <summary>The controls that can be added.</summary>
     public IReadOnlyList<DesignerClass> Toolbox { get; private set; } = [];
 
@@ -352,16 +355,17 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
         : ActAsync(new DesignerAction { Kind = DesignerActionKind.Delete, Controls = NamesOf(Selected) });
 
     /// <summary>
-    /// Sets a property of the controls selected, or of the form.
+    /// Sets a property of controls, or of the form.
     /// </summary>
+    /// <param name="controls">The controls, as <see cref="PropertiesOf"/> had them when the user began; none for the form.</param>
     /// <param name="property">The property.</param>
     /// <param name="value">Its value, as the document writes it; null for its default.</param>
-    public Task SetAsync(DesignerProperty property, string? value) => property.IsReadOnly || (value is null ? property.IsDefault : value == property.Value)
+    public Task SetAsync(IReadOnlyList<DesignerControlName> controls, DesignerProperty property, string? value) => property.IsReadOnly || (value is null ? property.IsDefault : value == property.Value)
         ? Task.CompletedTask
         : ActAsync(new DesignerAction
         {
             Kind = DesignerActionKind.Set,
-            Controls = NamesOf(Selected),
+            Controls = controls,
             Property = property.Name,
             Value = value,
         });
@@ -625,10 +629,12 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<DesignerClien
 
         try
         {
-            var answer = await server.PropertiesAsync(current, NamesOf(Selected), token);
+            var of = NamesOf(Selected);
+            var answer = await server.PropertiesAsync(current, of, token);
             // Another selection, or another text, was asked for meanwhile.
             if (asked == selection && !token.IsCancellationRequested)
             {
+                PropertiesOf = of;
                 Properties = answer.Properties;
                 if (answer.Problem is { } problem)
                 {

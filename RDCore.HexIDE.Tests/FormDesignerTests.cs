@@ -253,7 +253,7 @@ public sealed class FormDesignerTests
         var added = files.Text(Document);
         Assert.AreEqual("added", designer.Selected.Single().Control?.Name);
         Assert.AreEqual("fra", server.Edited[^1].Action.Container?.Name, "the container under the mouse");
-        await designer.SetAsync(new DesignerProperty { Name = "Caption", Value = "Add" }, "Join");
+        await designer.SetAsync(designer.PropertiesOf, new DesignerProperty { Name = "Caption", Value = "Add" }, "Join");
 
         await designer.UndoAsync();
         Assert.AreEqual(added, files.Text(Document));
@@ -340,6 +340,136 @@ public sealed class FormDesignerTests
         Assert.AreEqual(new AddinTextEdit(5, 1, 5, 1, "Private Sub ok_Click()"), written?.Single());
         await host.Editor.Received(1).TryNavigateTo("Boats", 6, 5, "Work");
         Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    [DataRow(20, 20, 37, 30, true, "24,16,80,24", DisplayName = "a move goes to the nearest line of the grid")]
+    [DataRow(20, 20, 37, 30, false, "25,18,80,24", DisplayName = "off the grid")]
+    [DataRow(20, 20, 22, 21, true, "8,8,80,24", DisplayName = "a hand that shakes moves nothing")]
+    [DataRow(88, 32, 101, 50, true, "8,8,96,40", DisplayName = "the bottom right corner")]
+    [DataRow(8, 20, 200, 20, true, "87,8,1,24", DisplayName = "a side past the other one stops")]
+    public async Task A_drag_shows_outlines_only_and_is_saved_as_one_action_when_the_button_is_released(int fromX, int fromY, int toX, int toY, bool snaps, string box)
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(fromX, fromY), adds: false);
+        pointer.Move(new Point((fromX + toX) / 2, (fromY + toY) / 2), snaps);
+        pointer.Move(new Point(toX, toY), snaps);
+        Assert.IsEmpty(server.Edited);
+        await pointer.ReleaseAsync();
+
+        var bounds = Control("ok").Bounds;
+        Assert.AreEqual(box, FormattableString.Invariant($"{bounds.Left},{bounds.Top},{bounds.Width},{bounds.Height}"));
+        Assert.HasCount(files.Text(Document) == Boats ? 0 : 1, server.Edited);
+        Assert.IsEmpty(pointer.Moving);
+    }
+
+    [TestMethod]
+    public async Task Several_selected_controls_are_dragged_together_and_a_click_on_one_selects_it_alone()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok"), Control("fra")]);
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(28, 20), snaps: true);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual((16, 108), (Control("ok").Bounds.Left, Control("fra").Bounds.Left));
+
+        pointer.Press(new Point(20, 20), adds: false);
+        await pointer.ReleaseAsync();
+        Assert.AreEqual("ok", designer.Selected.Single().Control?.Name);
+    }
+
+    [TestMethod]
+    public async Task A_drag_that_starts_on_the_form_selects_what_it_touches()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        pointer.Press(new Point(4, 200), adds: false);
+        pointer.Move(new Point(104, 4), snaps: true);
+        await pointer.ReleaseAsync();
+
+        CollectionAssert.AreEqual(new[] { "ok", "fra" }, designer.Selected.Select(control => control.Control?.Name).ToArray());
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task The_tool_picked_draws_one_control_and_a_click_or_a_drop_adds_one_of_its_own_size()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer) { Tool = "Button" };
+
+        pointer.Press(new Point(18, 201), adds: false);
+        pointer.Move(new Point(63, 238), snaps: true);
+        await pointer.ReleaseAsync();
+        var drawn = server.Edited[^1].Action;
+        Assert.AreEqual((16, 200, 48, 40), (drawn.Left, drawn.Top, drawn.Width, drawn.Height));
+        Assert.IsNull(pointer.Tool);
+
+        pointer.Tool = "Button";
+        pointer.Press(new Point(18, 201), adds: false);
+        await pointer.ReleaseAsync();
+        var clicked = server.Edited[^1].Action;
+        Assert.AreEqual((16, 200, null, null), (clicked.Left, clicked.Top, clicked.Width, clicked.Height));
+
+        await pointer.DropAsync("Button", new Point(130, 71), snaps: true);
+        var dropped = server.Edited[^1].Action;
+        Assert.AreEqual(("fra", 132, 72), (dropped.Container?.Name, dropped.Left, dropped.Top), "on the grid of its container, which starts at 100, 40");
+        Assert.HasCount(3, server.Edited);
+
+        await pointer.DropAsync("Button", new Point(500, 71), snaps: true);
+        Assert.HasCount(3, server.Edited, "outside the form");
+    }
+
+    [TestMethod]
+    public async Task Arrow_keys_are_saved_together_once_they_rest()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var pointer = new DesignPointer(designer);
+
+        Assert.IsTrue(pointer.Nudge(new Vector(8, 0), resizes: false));
+        Assert.IsTrue(pointer.Nudge(new Vector(0, 1), resizes: false));
+        Assert.IsEmpty(server.Edited);
+        // Another gesture saves the one before it.
+        Assert.IsTrue(pointer.Nudge(new Vector(8, 0), resizes: true));
+        await pointer.RestAsync();
+        await pointer.RestAsync();
+
+        var bounds = Control("ok").Bounds;
+        Assert.AreEqual((16, 9, 88, 24), (bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+        Assert.HasCount(2, server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_drag_that_ends_on_another_form_changes_neither()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(60, 20), snaps: true);
+
+        Front(OtherModule);
+        await designer.LookAsync();
+        await pointer.ReleaseAsync();
+
+        Assert.AreEqual("Crew", designer.Form?.Name);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task The_form_is_resized_by_its_right_and_bottom_sides_only()
+    {
+        await designer.OpenAsync();
+        var pointer = new DesignPointer(designer);
+
+        Assert.AreEqual(DragSides.Right | DragSides.Bottom, pointer.HandleAt(new Point(400, 300)));
+        Assert.IsNull(pointer.HandleAt(new Point(0, 0)));
+        Assert.IsNull(pointer.HandleAt(new Point(0, 150)));
     }
 
     [TestMethod]

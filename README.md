@@ -13,6 +13,15 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 - **RDCore.HexIDE**: the add-in. It registers RDCore's language server with HexIDE while an RDCore project (`.rdproj`) is open, opens `.rdproj` projects, offers RDCore's debugger to F5, and runs three client-side commands of RDCore's code actions and code lenses: a Rename action starts HexIDE's rename, a lens with one location opens its document at that location, and a references lens shows the references it counts in Find References. **Add-Ins → Port to RDForms** ports the UserForm whose code is in front, once you agree; HexIDE then reloads the modules the port changed, which closes their code windows and loses their breakpoints and bookmarks. It needs an RDCore recent enough to keep all of the form's data and to give its event procedures the names RDForms calls, and says which one when yours is older. The server serves the modules of RD-VBA and VB6 projects (`.bas`, `.cls`, `.frm`, `.doccls`, `.rdform`, `.ctl`, `.pag` and `.dob`) and VBScript scripts (`.vbs`). HexIDE also gives the VB6 ones to its own VB6 language server, and takes RDCore's answer where it takes one server's. The add-in talks to the platform through the [RDCore.SDK.Protocols](https://www.nuget.org/packages/RDCore.SDK.Protocols) package, the platform's protocol, over HexIDE's own language-server connection.
 - **RDCore.PlatformInstaller**: gets the RDCore platform onto the machine. With your consent it downloads the platform from RDCore's GitHub releases, checks it and deploys it. The add-in doesn't look for a newer release while it can use the one installed. It has no dependency on HexIDE.
 
+**Add-Ins → RDCore → RDForms Designer** shows an RDForms form as RDForms draws it: the one whose code is in front, or one you pick from the open projects. Nothing of your project runs. Click a control, or pick it from the list, to see its properties. With an RDCore that can change forms, the window also has a toolbox, and you can:
+
+- drag a control from the toolbox onto the form, or click it there and draw it on the form;
+- move and resize controls with the mouse, on a grid of 8 pixels (hold **Alt** to ignore the grid), or with the arrow keys: **Shift** resizes, and **Ctrl** goes by one pixel;
+- select several controls with **Ctrl** or **Shift** and a click, or by dragging around them;
+- change properties, delete controls, and double-click a control to go to its event procedure, which is written if there is none.
+
+Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo**, which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
+
 The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://github.com/rubberduck-vba/RDCore) repository and runs as separate processes.
 
 [![Build and Test](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml/badge.svg)](https://github.com/rubberduck-vba/RDCore.HexIDE/actions/workflows/build.yml)
@@ -48,8 +57,8 @@ The package's signed manifest names what the add-in does through HexIDE:
 | `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
 | `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
 | `program.run` | It offers RDCore's debugger to F5. When you start a run, RDCore runs your project's code on your computer. |
-| `project.write` | **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
-| `ui.contribute` | It adds **Port to RDForms** to the **Add-Ins** menu. |
+| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file, and adds the event procedure you ask for to its code. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
+| `ui.contribute` | It adds **Port to RDForms** and the **RDForms Designer** to the **Add-Ins** menu, and the designer's window. |
 
 HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.
 

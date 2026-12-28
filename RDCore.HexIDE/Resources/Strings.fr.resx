@@ -273,4 +273,19 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerError" xml:space="preserve">
     <value>Ligne {0} : {1}</value>
   </data>
+  <data name="DesignerUndo" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="DesignerRedo" xml:space="preserve">
+    <value>Rétablir</value>
+  </data>
+  <data name="DesignerDelete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="DesignerReset" xml:space="preserve">
+    <value>Revenir à la valeur par défaut</value>
+  </data>
+  <data name="DesignerToolTip" xml:space="preserve">
+    <value>Glissez-le sur le formulaire, ou cliquez dessus puis dessinez-le sur le formulaire.</value>
+  </data>
 </root>

@@ -227,4 +227,14 @@ internal static class Strings
 
     // {0}: the line, from 1; {1}: what is wrong there.
     public static string DesignerError(int line, string message) => Format(nameof(DesignerError), line, message);
+
+    public static string DesignerUndo => Get(nameof(DesignerUndo));
+
+    public static string DesignerRedo => Get(nameof(DesignerRedo));
+
+    public static string DesignerDelete => Get(nameof(DesignerDelete));
+
+    public static string DesignerReset => Get(nameof(DesignerReset));
+
+    public static string DesignerToolTip => Get(nameof(DesignerToolTip));
 }
