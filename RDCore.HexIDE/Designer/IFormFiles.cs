@@ -5,16 +5,22 @@ namespace RDCore.HexIDE.Designer;
 /// </summary>
 internal interface IFormFiles
 {
-    /// <summary>Reads a file whole.</summary>
+    /// <summary>
+    /// Reads a file whole.
+    /// </summary>
     /// <param name="path">The file.</param>
     byte[] Read(string path);
 
-    /// <summary>Replaces a file whole: a failure leaves it as it was.</summary>
+    /// <summary>
+    /// Replaces a file whole: a failure leaves it as it was.
+    /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="bytes">What it will hold.</param>
     void Write(string path, byte[] bytes);
 
-    /// <summary>A file's size and time, empty when it has none: it differs once the file was written. It doesn't throw.</summary>
+    /// <summary>
+    /// A file's size and time, empty when it has none: it differs once the file was written. It doesn't throw.
+    /// </summary>
     /// <param name="path">The file.</param>
     string StampOf(string path);
 }

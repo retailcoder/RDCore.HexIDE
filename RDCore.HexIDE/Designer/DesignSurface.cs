@@ -54,10 +54,14 @@ internal sealed class DesignSurface : Control
         DetachedFromVisualTree += (_, _) => SaveNudge();
     }
 
-    /// <summary>What the mouse and the arrow keys are doing.</summary>
+    /// <summary>
+    /// What the mouse and the arrow keys are doing.
+    /// </summary>
     public DesignPointer Pointer { get; }
 
-    /// <summary>The class of the toolbox that was drawn is no longer the one to draw.</summary>
+    /// <summary>
+    /// The class of the toolbox that was drawn is no longer the one to draw.
+    /// </summary>
     public event Action? ToolUsed;
 
     /// <summary>

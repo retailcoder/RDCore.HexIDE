@@ -12,19 +12,29 @@ internal sealed class EditHistory
     private readonly List<string> undo = [];
     private readonly Stack<string> redo = new();
 
-    /// <summary>Whether there is an action to undo.</summary>
+    /// <summary>
+    /// Whether there is an action to undo.
+    /// </summary>
     public bool CanUndo => undo.Count > 0;
 
-    /// <summary>Whether there is an undone action to do again.</summary>
+    /// <summary>
+    /// Whether there is an undone action to do again.
+    /// </summary>
     public bool CanRedo => redo.Count > 0;
 
-    /// <summary>The text the last action was made on.</summary>
+    /// <summary>
+    /// The text the last action was made on.
+    /// </summary>
     public string Earlier => undo[^1];
 
-    /// <summary>The text the last undone action made.</summary>
+    /// <summary>
+    /// The text the last undone action made.
+    /// </summary>
     public string Later => redo.Peek();
 
-    /// <summary>An action is saved: what was undone before it can't be done again.</summary>
+    /// <summary>
+    /// An action is saved: what was undone before it can't be done again.
+    /// </summary>
     /// <param name="before">The text it was made on.</param>
     public void Did(string before)
     {
@@ -32,7 +42,9 @@ internal sealed class EditHistory
         Push(before);
     }
 
-    /// <summary><see cref="Earlier"/> is saved.</summary>
+    /// <summary>
+    /// <see cref="Earlier"/> is saved.
+    /// </summary>
     /// <param name="from">The text it replaced.</param>
     public void Undid(string from)
     {
@@ -40,7 +52,9 @@ internal sealed class EditHistory
         redo.Push(from);
     }
 
-    /// <summary><see cref="Later"/> is saved.</summary>
+    /// <summary>
+    /// <see cref="Later"/> is saved.
+    /// </summary>
     /// <param name="from">The text it replaced.</param>
     public void Redid(string from)
     {
@@ -48,7 +62,9 @@ internal sealed class EditHistory
         Push(from);
     }
 
-    /// <summary>Another program or another form changed the text: nothing earlier applies to it.</summary>
+    /// <summary>
+    /// Another program or another form changed the text: nothing earlier applies to it.
+    /// </summary>
     public void Clear()
     {
         undo.Clear();

@@ -16,22 +16,34 @@ namespace RDCore.HexIDE.Tests;
 /// </summary>
 internal sealed partial class StandInDesigner : IAddinServerConnection
 {
-    /// <summary>Whether it answers the toolbox and the edits, or only shows forms.</summary>
+    /// <summary>
+    /// Whether it answers the toolbox and the edits, or only shows forms.
+    /// </summary>
     public bool Edits { get; set; } = true;
 
-    /// <summary>What it answers a method with instead, thrown.</summary>
+    /// <summary>
+    /// What it answers a method with instead, thrown.
+    /// </summary>
     public Dictionary<string, Exception> Failures { get; } = [];
 
-    /// <summary>Why it can't draw the form.</summary>
+    /// <summary>
+    /// Why it can't draw the form.
+    /// </summary>
     public string? Problem { get; set; }
 
-    /// <summary>Why it refuses an action.</summary>
+    /// <summary>
+    /// Why it refuses an action.
+    /// </summary>
     public string? Refusal { get; set; }
 
-    /// <summary>What it waits for before it answers an edit.</summary>
+    /// <summary>
+    /// What it waits for before it answers an edit.
+    /// </summary>
     public Task EditsGoOn { get; set; } = Task.CompletedTask;
 
-    /// <summary>What it waits for before it answers a picture.</summary>
+    /// <summary>
+    /// What it waits for before it answers a picture.
+    /// </summary>
     public Task ShowsGoOn { get; set; } = Task.CompletedTask;
 
     public DesignerHandlerResult Handler { get; set; } = new();
@@ -42,7 +54,9 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
 
     public List<DesignerEditParams> Edited { get; } = [];
 
-    /// <summary>What a request ends with when the server lacks its method: only a connection makes one.</summary>
+    /// <summary>
+    /// What a request ends with when the server lacks its method: only a connection makes one.
+    /// </summary>
     /// <param name="method">The method.</param>
     public static async Task<Exception> UnknownAsync(string method)
     {

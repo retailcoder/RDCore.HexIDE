@@ -35,13 +35,19 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
         NudgeSize,
     }
 
-    /// <summary>The class the next press on the form draws; null to select.</summary>
+    /// <summary>
+    /// The class the next press on the form draws; null to select.
+    /// </summary>
     public string? Tool { get; set; }
 
-    /// <summary>The controls being moved or resized, and where they would go.</summary>
+    /// <summary>
+    /// The controls being moved or resized, and where they would go.
+    /// </summary>
     public IReadOnlyList<(DesignerControl Control, Rect Box)> Moving { get; private set; } = [];
 
-    /// <summary>The box being drawn: a selection's, or a new control's.</summary>
+    /// <summary>
+    /// The box being drawn: a selection's, or a new control's.
+    /// </summary>
     public Rect? Band { get; private set; }
 
     /// <summary>
@@ -51,7 +57,9 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     public DragSides? HandleAt(Point at) => Resizable is { } control
         && DesignGesture.HandleAt(FormDesignerViewModel.BoundsOf(control), at, Reach) is { } handle && HasHandle(control, handle) ? handle : null;
 
-    /// <summary>The control whose handles are shown: the one selected, or the form when none is.</summary>
+    /// <summary>
+    /// The control whose handles are shown: the one selected, or the form when none is.
+    /// </summary>
     public DesignerControl? Resizable => designer.CanEdit && designer.Selected switch
     {
         [] => designer.FormControl,

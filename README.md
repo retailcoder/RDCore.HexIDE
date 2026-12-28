@@ -57,7 +57,7 @@ The package's signed manifest names what the add-in does through HexIDE:
 | `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
 | `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
 | `program.run` | It offers RDCore's debugger to F5. When you start a run, RDCore runs your project's code on your computer. |
-| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. It can also add an event procedure to the form's code, which no released RDCore asks for yet. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
+| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. It can also add an event procedure to the form's code, when RDCore supplies one, which RDCore 0.7.2 doesn't. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
 | `ui.contribute` | It adds **Port to RDForms** and the **RDForms Designer** to the **Add-Ins** menu, and the designer's window. |
 
 HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.

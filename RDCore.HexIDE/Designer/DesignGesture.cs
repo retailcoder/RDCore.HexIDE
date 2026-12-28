@@ -8,19 +8,29 @@ namespace RDCore.HexIDE.Designer;
 [Flags]
 internal enum DragSides
 {
-    /// <summary>The box itself, at its size.</summary>
+    /// <summary>
+    /// The box itself, at its size.
+    /// </summary>
     None = 0,
 
-    /// <summary>The left side.</summary>
+    /// <summary>
+    /// The left side.
+    /// </summary>
     Left = 1,
 
-    /// <summary>The top side.</summary>
+    /// <summary>
+    /// The top side.
+    /// </summary>
     Top = 2,
 
-    /// <summary>The right side.</summary>
+    /// <summary>
+    /// The right side.
+    /// </summary>
     Right = 4,
 
-    /// <summary>The bottom side.</summary>
+    /// <summary>
+    /// The bottom side.
+    /// </summary>
     Bottom = 8,
 }
 
@@ -30,10 +40,14 @@ internal enum DragSides
 /// </summary>
 internal static class DesignGesture
 {
-    /// <summary>The distance between two lines of the grid.</summary>
+    /// <summary>
+    /// The distance between two lines of the grid.
+    /// </summary>
     public const double Grid = 8;
 
-    /// <summary>The smallest side a drag leaves.</summary>
+    /// <summary>
+    /// The smallest side a drag leaves.
+    /// </summary>
     public const double Smallest = 1;
 
     /// <summary>

@@ -19,7 +19,9 @@ namespace RDCore.HexIDE.Designer;
 /// <param name="Project">Its project's name.</param>
 internal sealed record FormItem(string Name, string ModulePath, string? Project)
 {
-    /// <summary>Its RDForms document, the <c>.xaml</c> beside its module.</summary>
+    /// <summary>
+    /// Its RDForms document, the <c>.xaml</c> beside its module.
+    /// </summary>
     public string DocumentPath => Path.ChangeExtension(ModulePath, ".xaml");
 
     /// <inheritdoc/>
@@ -66,48 +68,76 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     private int actions;
     private int reading;
 
-    /// <summary>Goes up each time a form's text is read that isn't the one shown: a place taken before that is of another text.</summary>
+    /// <summary>
+    /// Goes up each time a form's text is read that isn't the one shown: a place taken before that is of another text.
+    /// </summary>
     public int Reading => reading;
 
     private int selection;
 
-    /// <summary>Anything the window shows changed.</summary>
+    /// <summary>
+    /// Anything the window shows changed.
+    /// </summary>
     public event Action? Changed;
 
-    /// <summary>The RDForms forms of the open RDCore projects.</summary>
+    /// <summary>
+    /// The RDForms forms of the open RDCore projects.
+    /// </summary>
     public IReadOnlyList<FormItem> Forms { get; private set; } = [];
 
-    /// <summary>The form shown; null when none is.</summary>
+    /// <summary>
+    /// The form shown; null when none is.
+    /// </summary>
     public FormItem? Form { get; private set; }
 
-    /// <summary>Its last picture; null before the first one.</summary>
+    /// <summary>
+    /// Its last picture; null before the first one.
+    /// </summary>
     public DesignerPicture? Picture { get; private set; }
 
-    /// <summary>The form itself, then its controls, back to front, where the last picture has them or where an action under way puts them.</summary>
+    /// <summary>
+    /// The form itself, then its controls, back to front, where the last picture has them or where an action under way puts them.
+    /// </summary>
     public IReadOnlyList<DesignerControl> Controls { get; private set; } = [];
 
-    /// <summary>The controls selected; none means the form itself.</summary>
+    /// <summary>
+    /// The controls selected; none means the form itself.
+    /// </summary>
     public IReadOnlyList<DesignerControl> Selected { get; private set; } = [];
 
-    /// <summary>The properties of the controls selected, or of the form.</summary>
+    /// <summary>
+    /// The properties of the controls selected, or of the form.
+    /// </summary>
     public IReadOnlyList<DesignerProperty> Properties { get; private set; } = [];
 
-    /// <summary>The controls <see cref="Properties"/> are of; none for the form.</summary>
+    /// <summary>
+    /// The controls <see cref="Properties"/> are of; none for the form.
+    /// </summary>
     public IReadOnlyList<DesignerControlName> PropertiesOf { get; private set; } = [];
 
-    /// <summary>The controls that can be added.</summary>
+    /// <summary>
+    /// The controls that can be added.
+    /// </summary>
     public IReadOnlyList<DesignerClass> Toolbox { get; private set; } = [];
 
-    /// <summary>What went wrong last, or what the form's text has wrong; empty when nothing is.</summary>
+    /// <summary>
+    /// What went wrong last, or what the form's text has wrong; empty when nothing is.
+    /// </summary>
     public string Status { get; private set; } = string.Empty;
 
-    /// <summary>Whether the language server makes changes too, or only shows the form.</summary>
+    /// <summary>
+    /// Whether the language server makes changes too, or only shows the form.
+    /// </summary>
     public bool CanEdit => document is not null && client() is { } server && server == toolboxOf;
 
-    /// <summary>Whether an action of this window can be undone.</summary>
+    /// <summary>
+    /// Whether an action of this window can be undone.
+    /// </summary>
     public bool CanUndo => CanEdit && history.CanUndo;
 
-    /// <summary>Whether an undone action can be done again.</summary>
+    /// <summary>
+    /// Whether an undone action can be done again.
+    /// </summary>
     public bool CanRedo => CanEdit && history.CanRedo;
 
     /// <summary>
@@ -298,7 +328,9 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         _ => BoundsOf(container).TopLeft,
     };
 
-    /// <summary>The form itself; null before the first picture.</summary>
+    /// <summary>
+    /// The form itself; null before the first picture.
+    /// </summary>
     public DesignerControl? FormControl => Find(null);
 
     /// <summary>
@@ -390,11 +422,15 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             Value = value,
         });
 
-    /// <summary>Undoes this window's last action.</summary>
+    /// <summary>
+    /// Undoes this window's last action.
+    /// </summary>
     public Task UndoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
         history.CanUndo ? new Change(history.Earlier, null, () => history.Undid(current.Text)) : null));
 
-    /// <summary>Does the last undone action again.</summary>
+    /// <summary>
+    /// Does the last undone action again.
+    /// </summary>
     public Task RedoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
         history.CanRedo ? new Change(history.Later, null, () => history.Redid(current.Text)) : null));
 
