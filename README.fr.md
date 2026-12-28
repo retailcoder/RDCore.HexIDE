@@ -49,7 +49,7 @@ Le manifeste signé du paquet nomme ce que l'add-in fait par l'entremise de HexI
 | `project.read` | Il ouvre les projets `.rdproj` et liste leurs fichiers, et il est informé des projets ouverts, pour que le serveur de langage et une exécution démarrent dans le bon dossier. |
 | `program.run` | Il offre le débogueur de RDCore à F5. Quand vous démarrez une exécution, RDCore exécute le code de votre projet sur votre ordinateur. |
 | `project.write` | **Porter vers RDForms** modifie les fichiers de votre projet une fois que vous l'acceptez : la commande remplace les fichiers du UserForm, et modifie le fichier de projet et le code des autres modules qui utilisent le formulaire. |
-| `ui.contribute` | Il ajoute **Porter vers RDForms** au menu des add-ins. |
+| `ui.contribute` | Il ajoute **Porter vers RDForms** au menu **Modules complémentaires**. |
 
 HexIDE n'a pas de déclaration pour deux choses que l'add-in fait en dehors de lui : il télécharge la plateforme RDCore une fois que vous l'acceptez, et il ajoute la commande `rdc` à votre PATH.
 
