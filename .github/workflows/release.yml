@@ -14,7 +14,7 @@ permissions:
 env:
  # HexIDE's packer is built from hexide-io/HexIDE at this commit: a pull request moves it, as it moves an action's pin.
  # trust/README.md lists what changes with it when the publisher key is replaced.
- HEXIDE_PACKER_COMMIT: 8bfabfa855f39db558efdbd0d9f708fa0b0cec27
+ HEXIDE_PACKER_COMMIT: 30bff69170284708ec1065c4b4931fa64f0cf41d
 
 jobs:
  release:
