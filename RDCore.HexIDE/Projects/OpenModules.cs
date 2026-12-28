@@ -36,7 +36,9 @@ internal sealed class OpenModules(IHexIdeHost host, Func<string, byte[]> read)
         return unsaved;
     }
 
-    /// <summary>The text HexIDE holds of a module, saved or not; null when HexIDE doesn't give it.</summary>
+    /// <summary>
+    /// The text HexIDE holds of a module, saved or not; null when HexIDE doesn't give it.
+    /// </summary>
     /// <param name="file">The module.</param>
     public async Task<string?> TextAsync(AddinFileInfo file)
     {
@@ -47,7 +49,9 @@ internal sealed class OpenModules(IHexIdeHost host, Func<string, byte[]> read)
         return held?.Content;
     }
 
-    /// <summary>A file's bytes; null when it can't be read.</summary>
+    /// <summary>
+    /// A file's bytes; null when it can't be read.
+    /// </summary>
     /// <param name="path">The file.</param>
     public byte[]? ReadOrNull(string path)
     {

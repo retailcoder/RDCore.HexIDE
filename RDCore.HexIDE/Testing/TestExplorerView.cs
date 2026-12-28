@@ -29,7 +29,9 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
     private readonly Button[] runs;
     private readonly Button cancel;
 
-    /// <summary>The window of <paramref name="explorer"/>.</summary>
+    /// <summary>
+    /// The window of <paramref name="explorer"/>.
+    /// </summary>
     /// <param name="explorer">The explorer it shows.</param>
     public TestExplorerView(TestExplorerViewModel explorer)
     {

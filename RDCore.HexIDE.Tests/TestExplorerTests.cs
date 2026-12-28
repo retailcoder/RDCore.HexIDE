@@ -452,7 +452,9 @@ public sealed class TestExplorerTests
 
         public int? ResultCount { get; set; }
 
-        /// <summary>What a request ends with, a run once it sent its results; null when each is answered.</summary>
+        /// <summary>
+        /// What a request ends with, a run once it sent its results; null when each is answered.
+        /// </summary>
         public Exception? Failure { get; set; }
 
         public int Discoveries { get; private set; }

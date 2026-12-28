@@ -40,24 +40,32 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceS
     /// <inheritdoc/>
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>The workspace's projects that have tests, and their tests under them.</summary>
+    /// <summary>
+    /// The workspace's projects that have tests, and their tests under them.
+    /// </summary>
     public ObservableCollection<TestNode> Projects { get; } = [];
 
-    /// <summary>Whether the tests are being found or run: nothing else starts until it ends.</summary>
+    /// <summary>
+    /// Whether the tests are being found or run: nothing else starts until it ends.
+    /// </summary>
     public bool IsBusy
     {
         get => isBusy;
         private set => Set(ref isBusy, value);
     }
 
-    /// <summary>What the explorer last did: the tests it found, its last run's summary, or why it could not.</summary>
+    /// <summary>
+    /// What the explorer last did: the tests it found, its last run's summary, or why it could not.
+    /// </summary>
     public string Status
     {
         get => status;
         private set => Set(ref status, value);
     }
 
-    /// <summary>Finds the workspace's tests again. A test that is still there keeps its last result.</summary>
+    /// <summary>
+    /// Finds the workspace's tests again. A test that is still there keeps its last result.
+    /// </summary>
     public Task RefreshAsync() => WhileBusyAsync(async (tests, token) =>
     {
         Status = Strings.TestsFinding;
@@ -65,18 +73,24 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceS
         await CompareAsync();
     });
 
-    /// <summary>Finds the tests again, then runs each one.</summary>
+    /// <summary>
+    /// Finds the tests again, then runs each one.
+    /// </summary>
     public Task RunAllAsync() => WhileBusyAsync(async (tests, token) =>
     {
         await RefreshAsync(tests, token);
         await RunAsync(tests, [.. Projects], token);
     });
 
-    /// <summary>Runs the tests under <paramref name="nodes"/>: a project's, a module's, a test, or a row.</summary>
+    /// <summary>
+    /// Runs the tests under <paramref name="nodes"/>: a project's, a module's, a test, or a row.
+    /// </summary>
     /// <param name="nodes">The nodes picked in the tree.</param>
     public Task RunAsync(IReadOnlyList<TestNode> nodes) => WhileBusyAsync((tests, token) => RunAsync(tests, nodes, token));
 
-    /// <summary>Runs the tests and rows whose last run failed.</summary>
+    /// <summary>
+    /// Runs the tests and rows whose last run failed.
+    /// </summary>
     public Task RunFailedAsync() => WhileBusyAsync((tests, token) =>
         RunAsync(tests, [.. Projects.SelectMany(project => project.All()).Where(node => node.IsRun && node.Outcome is TestOutcome.Failed)], token));
 
@@ -98,7 +112,9 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceS
         }
     }
 
-    /// <summary>Shows <paramref name="node"/>'s code (<see cref="LocationOf"/>), or says that HexIDE can't.</summary>
+    /// <summary>
+    /// Shows <paramref name="node"/>'s code (<see cref="LocationOf"/>), or says that HexIDE can't.
+    /// </summary>
     /// <param name="node">The node picked in the tree.</param>
     public async Task GoToAsync(TestNode node)
     {
@@ -108,10 +124,14 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceS
         }
     }
 
-    /// <summary>Cancels the run under way, if any.</summary>
+    /// <summary>
+    /// Cancels the run under way, if any.
+    /// </summary>
     public void Cancel() => running?.Cancel();
 
-    /// <summary>The workspace closed: a run under way ends, and its tests go.</summary>
+    /// <summary>
+    /// The workspace closed: a run under way ends, and its tests go.
+    /// </summary>
     public void Close()
     {
         Cancel();

@@ -33,7 +33,9 @@ public sealed class RDCoreAddin : IAddin
     private IDisposable? testExplorerMenu;
     private IDisposable? testExplorerCommand;
 
-    /// <summary>The Test Explorer's tool window and command.</summary>
+    /// <summary>
+    /// The Test Explorer's tool window and command.
+    /// </summary>
     internal const string TestExplorerId = "rdcore.testExplorer";
 
     /// <inheritdoc/>

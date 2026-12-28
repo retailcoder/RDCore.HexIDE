@@ -21,7 +21,9 @@ internal sealed class TestClient : IDisposable
     private readonly ConcurrentDictionary<string, Run> runs = new(StringComparer.Ordinal);
     private readonly IDisposable results;
 
-    /// <summary>A client of the test protocol on <paramref name="channel"/>, which takes the results the language server relays.</summary>
+    /// <summary>
+    /// A client of the test protocol on <paramref name="channel"/>, which takes the results the language server relays.
+    /// </summary>
     /// <param name="channel">The add-in's channel to the language server.</param>
     public TestClient(IRDCorePlatformChannel channel)
     {
@@ -37,12 +39,16 @@ internal sealed class TestClient : IDisposable
         });
     }
 
-    /// <summary>The tests of the workspace, as the extension finds them; it runs nothing.</summary>
+    /// <summary>
+    /// The tests of the workspace, as the extension finds them; it runs nothing.
+    /// </summary>
     /// <param name="token">Cancels the request.</param>
     public async Task<TestDiscoveryResult> DiscoverAsync(CancellationToken token) =>
         Read<TestDiscoveryResult>(await channel.SendRequestAsync(TestRequests.Discover, Write(new TestDiscoverParams()), token), TestRequests.Discover);
 
-    /// <summary>Runs the tests <paramref name="tests"/> selects, every test of the workspace when it is empty.</summary>
+    /// <summary>
+    /// Runs the tests <paramref name="tests"/> selects, every test of the workspace when it is empty.
+    /// </summary>
     /// <param name="tests">The tests to run.</param>
     /// <param name="onResult">Given each result as its test ends, on the thread the result arrives on.</param>
     /// <param name="token">Cancels the run: the language server is told, and the results given until then stand.</param>

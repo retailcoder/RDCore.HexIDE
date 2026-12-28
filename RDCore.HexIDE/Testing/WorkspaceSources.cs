@@ -24,7 +24,9 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
 {
     private readonly OpenModules modules = new(host, read);
 
-    /// <summary>A file's time and size, empty when it has none.</summary>
+    /// <summary>
+    /// A file's time and size, empty when it has none.
+    /// </summary>
     /// <param name="path">The file.</param>
     public static string StampOf(string path)
     {
@@ -38,7 +40,9 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
         }
     }
 
-    /// <summary>The names of the files of the open RDCore projects whose changes aren't saved.</summary>
+    /// <summary>
+    /// The names of the files of the open RDCore projects whose changes aren't saved.
+    /// </summary>
     public Task<IReadOnlyList<string>> UnsavedAsync()
     {
         // HexIDE's projects are read on the caller's thread, which is HexIDE's own; the files are read on another.
@@ -55,7 +59,9 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
         });
     }
 
-    /// <summary>A digest of the code as it is, which differs once the code has changed.</summary>
+    /// <summary>
+    /// A digest of the code as it is, which differs once the code has changed.
+    /// </summary>
     /// <param name="projectFiles">The paths of the project files of the workspace.</param>
     public Task<string> DigestAsync(IEnumerable<string> projectFiles)
     {
@@ -80,7 +86,9 @@ internal sealed class WorkspaceSources(IHexIdeHost host, Func<string, byte[]> re
         });
     }
 
-    /// <summary>Shows a line of a module in its code window.</summary>
+    /// <summary>
+    /// Shows a line of a module in its code window.
+    /// </summary>
     /// <param name="document">The module's address.</param>
     /// <param name="line">The line, from 1.</param>
     /// <param name="column">The column, from 1.</param>

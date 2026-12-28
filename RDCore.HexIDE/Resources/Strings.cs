@@ -204,13 +204,13 @@ internal static class Strings
 
     public static string TestsNotFound => Get(nameof(TestsNotFound));
 
-    /// <summary>{0}: how many tests.</summary>
+    // {0}: how many tests.
     public static string TestsFound(int count) => Format(nameof(TestsFound), count);
 
-    /// <summary>{0}: how many runs: a test that runs once, or a row of one.</summary>
+    // {0}: how many runs: a test that runs once, or a row of one.
     public static string TestsRunning(int count) => Format(nameof(TestsRunning), count);
 
-    /// <summary>{0}: passed; {1}: failed; {2}: inconclusive; {3}: ignored.</summary>
+    // {0}: passed; {1}: failed; {2}: inconclusive; {3}: ignored.
     public static string TestsRan(int passed, int failed, int inconclusive, int ignored) =>
         Format(nameof(TestsRan), passed, failed, inconclusive, ignored);
 
@@ -229,10 +229,10 @@ internal static class Strings
 
     public static string TestsCancelled => Get(nameof(TestsCancelled));
 
-    /// <summary>{0}: why.</summary>
+    // {0}: why.
     public static string TestsFailed(string reason) => Format(nameof(TestsFailed), reason);
 
-    /// <summary>{0}: how many milliseconds.</summary>
+    // {0}: how many milliseconds.
     public static string TestsDuration(long milliseconds) => Format(nameof(TestsDuration), milliseconds);
 
     public static string TestsRunAll => Get(nameof(TestsRunAll));
