@@ -26,9 +26,6 @@ namespace RDCore.HexIDE.Testing;
 /// <param name="post">Runs a change of the tree on the thread that shows it.</param>
 internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceSources sources, Action<Action> post) : INotifyPropertyChanged
 {
-    // RDCore's answer for a project its environment host didn't load: the host loads the workspace's first one.
-    private const int ProjectNotLoaded = -31002;
-
     private CancellationTokenSource? running;
     private bool isBusy;
     private string status = Strings.TestsNotConnected;
@@ -344,7 +341,6 @@ internal sealed class TestExplorerViewModel(Func<TestClient?> client, WorkspaceS
     private static string ReasonOf(Exception failure) => failure switch
     {
         RemoteMethodNotFoundException => Strings.TestsNoExtension,
-        RemoteInvocationException { ErrorCode: ProjectNotLoaded } => Strings.TestsOtherProject,
         // The server says why, in the user's language.
         RemoteInvocationException refused => Strings.TestsFailed(refused.Message),
         ConnectionLostException or ObjectDisposedException or OperationCanceledException => Strings.TestsServerStopped,

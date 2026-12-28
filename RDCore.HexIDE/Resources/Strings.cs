@@ -221,7 +221,6 @@ internal static class Strings
 
     public static string TestsNoExtension => Get(nameof(TestsNoExtension));
 
-    public static string TestsOtherProject => Get(nameof(TestsOtherProject));
 
     public static string TestsServerStopped => Get(nameof(TestsServerStopped));
 

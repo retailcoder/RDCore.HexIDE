@@ -228,7 +228,8 @@ public sealed class TestExplorerTests
 
     public static IEnumerable<object[]> Failures =>
     [
-        [new RemoteInvocationException("the project file:///c:/other/.rdproj is not the one the host has loaded", -31002, (object?)null), Strings.TestsOtherProject],
+        [new RemoteInvocationException("the project file:///c:/other/.rdproj is not the one the host has loaded", -32000, (object?)null),
+            Strings.TestsFailed("the project file:///c:/other/.rdproj is not the one the host has loaded")],
         [new ConnectionLostException(), Strings.TestsServerStopped],
         [new RemoteInvocationException("a program is running", -31003, (object?)null), Strings.TestsFailed("a program is running")],
     ];

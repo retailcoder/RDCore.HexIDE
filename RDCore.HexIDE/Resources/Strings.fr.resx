@@ -261,9 +261,6 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="TestsNoExtension" xml:space="preserve">
     <value>L'extension de tests unitaires de RDCore n'est pas installée : RDCore ne peut donc ni trouver ni exécuter de tests.</value>
   </data>
-  <data name="TestsOtherProject" xml:space="preserve">
-    <value>RDCore n'exécute que les tests du premier projet de l'espace de travail. L'exécution s'est arrêtée à un test d'un autre projet.</value>
-  </data>
   <data name="TestsServerStopped" xml:space="preserve">
     <value>Le serveur de langage de RDCore s'est arrêté avant de répondre. Les résultats déjà obtenus sont conservés.</value>
   </data>

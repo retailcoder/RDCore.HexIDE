@@ -261,9 +261,6 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="TestsNoExtension" xml:space="preserve">
     <value>RDCore's unit testing extension isn't installed, so RDCore can't find or run tests.</value>
   </data>
-  <data name="TestsOtherProject" xml:space="preserve">
-    <value>RDCore runs only the tests of the workspace's first project. The run stopped at a test of another project.</value>
-  </data>
   <data name="TestsServerStopped" xml:space="preserve">
     <value>RDCore's language server stopped before it answered. Any results it gave first are kept.</value>
   </data>
