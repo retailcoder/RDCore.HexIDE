@@ -366,15 +366,15 @@ public sealed class PortFormCommandTests
         AssertNothingStarted();
     }
 
-    // Before 0.6.5 the port leaves event procedures that RDForms does not call. A prerelease of 0.6.5 has the change, as its release has.
+    // Before 0.7.0 the port leaves the numbers of a form in its old unit. A prerelease of 0.7.0 has the change, as its release has.
     [TestMethod]
-    [DataRow("0.6.4", false)]
-    [DataRow("0.6.4-alpha", false)]
-    [DataRow("0.6.5-alpha", true)]
-    [DataRow("0.6.5", true)]
+    [DataRow("0.6.6", false)]
+    [DataRow("0.6.6-alpha", false)]
     [DataRow("0.7.0-alpha", true)]
+    [DataRow("0.7.0", true)]
+    [DataRow("0.8.0-alpha", true)]
     [DataRow(null, true, DisplayName = "a development build that names no version")]
-    public async Task An_RDCore_older_than_0_6_5_never_ports_a_form(string? version, bool ports)
+    public async Task An_RDCore_older_than_0_7_0_never_ports_a_form(string? version, bool ports)
     {
         var rdc = Rdc with { Version = version is null ? null : PlatformVersion.Parse(version) };
         findRdc = () => Task.FromResult(rdc);

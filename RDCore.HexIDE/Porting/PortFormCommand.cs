@@ -33,10 +33,10 @@ namespace RDCore.HexIDE.Porting;
 internal sealed class PortFormCommand : IDisposable
 {
     /// <summary>
-    /// The oldest RDCore whose <c>rdc port</c> is run: from 0.6.5 the port gives a form's event procedures the names and parameters that
-    /// RDForms calls. A prerelease of this version is recent enough.
+    /// The oldest RDCore whose <c>rdc port</c> is run: from 0.7.0 the numbers of a ported form are in pixels,
+    /// as RDForms reads them. A prerelease of this version is recent enough.
     /// </summary>
-    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.6.5");
+    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.7.0");
 
     /// <summary>
     /// The longest <c>rdc port</c> may run.
