@@ -197,4 +197,34 @@ internal static class Strings
 
     // {0}: the form's file name.
     public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
+
+    public static AddinTitle DesignerTitle => Title(nameof(DesignerTitle));
+
+    public static string DesignerForms => Get(nameof(DesignerForms));
+
+    public static string DesignerControls => Get(nameof(DesignerControls));
+
+    public static string DesignerPages => Get(nameof(DesignerPages));
+
+    public static string DesignerNoForm => Get(nameof(DesignerNoForm));
+
+    public static string DesignerNotConnected => Get(nameof(DesignerNotConnected));
+
+    public static string DesignerNotSupported => Get(nameof(DesignerNotSupported));
+
+    public static string DesignerNoDocument => Get(nameof(DesignerNoDocument));
+
+    public static string DesignerNotText => Get(nameof(DesignerNotText));
+
+    // {0}: the document's file name.
+    public static string DesignerFileChanged(string file) => Format(nameof(DesignerFileChanged), file);
+
+    // {0}: the form's name.
+    public static string DesignerCannotOpenCode(string form) => Format(nameof(DesignerCannotOpenCode), form);
+
+    // {0}: why.
+    public static string DesignerFailed(string reason) => Format(nameof(DesignerFailed), reason);
+
+    // {0}: the line, from 1; {1}: what is wrong there.
+    public static string DesignerError(int line, string message) => Format(nameof(DesignerError), line, message);
 }

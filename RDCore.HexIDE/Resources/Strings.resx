@@ -234,4 +234,43 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="PortUnfinished" xml:space="preserve">
     <value>The port of {0} didn't finish. Compare the project with your copy before you go on.</value>
   </data>
+  <data name="DesignerTitle" xml:space="preserve">
+    <value>RDForms Designer</value>
+  </data>
+  <data name="DesignerForms" xml:space="preserve">
+    <value>The RDForms forms of the open projects</value>
+  </data>
+  <data name="DesignerControls" xml:space="preserve">
+    <value>The controls of the form</value>
+  </data>
+  <data name="DesignerPages" xml:space="preserve">
+    <value>The page shown</value>
+  </data>
+  <data name="DesignerNoForm" xml:space="preserve">
+    <value>No open RDCore project has an RDForms form.</value>
+  </data>
+  <data name="DesignerNotConnected" xml:space="preserve">
+    <value>RDCore's language server isn't running. It starts when you open the code of a module of the project.</value>
+  </data>
+  <data name="DesignerNotSupported" xml:space="preserve">
+    <value>This version of RDCore can't show forms. Install a newer one.</value>
+  </data>
+  <data name="DesignerNoDocument" xml:space="preserve">
+    <value>The form's .xaml file isn't beside its module.</value>
+  </data>
+  <data name="DesignerNotText" xml:space="preserve">
+    <value>The form's .xaml file isn't valid text, in UTF-8 or UTF-16.</value>
+  </data>
+  <data name="DesignerFileChanged" xml:space="preserve">
+    <value>{0} changed on disk. The form is shown as it is now, and your last action was not applied: do it again.</value>
+  </data>
+  <data name="DesignerCannotOpenCode" xml:space="preserve">
+    <value>HexIDE can't show the code of {0}.</value>
+  </data>
+  <data name="DesignerFailed" xml:space="preserve">
+    <value>RDCore can't do this: {0}</value>
+  </data>
+  <data name="DesignerError" xml:space="preserve">
+    <value>Line {0}: {1}</value>
+  </data>
 </root>

@@ -1,5 +1,6 @@
 using HexIDE.Addins;
 using HexIDE.Lsp;
+using RDCore.HexIDE.Designer;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Client;
@@ -31,11 +32,17 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private readonly object leasing = new();
     private CancellationTokenSource? registering;
     private IAddinServerConnection? connection;
+    private DesignerClient? designer;
     private IDisposable? lease;
     private bool disposed;
 
     /// <summary>The connection while the server is registered; null otherwise.</summary>
     public IAddinServerConnection? Connection => connection;
+
+    /// <summary>
+    /// The form designer's requests on the connection while the server runs; null otherwise.
+    /// </summary>
+    public DesignerClient? Designer => connection is { IsRunning: true } ? designer : null;
 
     /// <summary>Whether <paramref name="projectPath"/> is an RDCore project's file.</summary>
     public static bool IsRDCoreProject(string projectPath) =>
@@ -98,6 +105,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             var client = new RDCorePlatformClient(channel);
             // Answered from the start, as the handshake says the add-in expects it.
             client.OnListSettingValue(new SettingsLists(() => connection).ApplyAsync);
+            designer = new DesignerClient(channel);
             var commands = new ClientCommands(() => connection);
             connection = host.RegisterLanguageServer(new AddinLanguageServer(Entry(launch))
             {
@@ -202,6 +210,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         registering = null;
         connection?.Dispose();
         connection = null;
+        designer = null;
         ReleaseLease();
     }
 

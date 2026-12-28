@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using HexIDE.Addins;
 using RDCore.HexIDE.Debugging;
+using RDCore.HexIDE.Designer;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Porting;
 using RDCore.HexIDE.Projects;
@@ -11,8 +12,8 @@ using RDCore.PlatformInstaller;
 namespace RDCore.HexIDE;
 
 /// <summary>
-/// RDCore for HexIDE: RDCore's language server while an RDCore project is open, its debugger as a way to run one, and a command
-/// that ports a UserForm to RDForms, with the platform they run from installed on the user's say-so.
+/// RDCore for HexIDE: RDCore's language server while an RDCore project is open, its debugger as a way to run one, a command
+/// that ports a UserForm to RDForms, and the RDForms designer, with the platform they run from installed on the user's say-so.
 /// </summary>
 public sealed class RDCoreAddin : IAddin
 {
@@ -24,6 +25,17 @@ public sealed class RDCoreAddin : IAddin
     private IDisposable? debugLaunchRegistration;
     private PortFormCommand? portForm;
     private IDisposable? portFormRegistration;
+
+    private FormDesignerViewModel? designer;
+    private IDisposable? designerView;
+    private IToolWindowHandle? designerWindow;
+    private IDisposable? designerMenu;
+    private IDisposable? designerCommand;
+
+    /// <summary>
+    /// The RDForms designer's tool window and command.
+    /// </summary>
+    internal const string FormDesignerId = "rdcore.formDesigner";
 
     /// <inheritdoc/>
     public void Initialize(IHexIdeHost host)
@@ -52,6 +64,12 @@ public sealed class RDCoreAddin : IAddin
             projectType);
         portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
+        // The RDForms designer, under Add-Ins > RDCore and as a command.
+        designer = new FormDesignerViewModel(host, () => server?.Designer, new FormFiles());
+        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer));
+        designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
+        designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
+
         host.Events.ProjectLoaded += OnProjectLoaded;
         host.Events.ProjectUnloaded += OnProjectUnloaded;
         // Add-ins initialise once HexIDE is up, after any project it was started with has opened.
@@ -59,6 +77,13 @@ public sealed class RDCoreAddin : IAddin
         {
             Observe(server.ProjectLoadedAsync(project.ProjectPath));
         }
+    }
+
+    private void ShowDesigner()
+    {
+        // Before the window takes the front from the form's code.
+        Observe(designer?.OpenAsync());
+        designerWindow?.Show();
     }
 
     private void OnProjectLoaded(AddinProjectEventArgs project) => Observe(server?.ProjectLoadedAsync(project.ProjectPath));
@@ -78,6 +103,11 @@ public sealed class RDCoreAddin : IAddin
             host.Events.ProjectLoaded -= OnProjectLoaded;
             host.Events.ProjectUnloaded -= OnProjectUnloaded;
         }
+        designerCommand?.Dispose();
+        designerMenu?.Dispose();
+        designerWindow?.Dispose();
+        designerView?.Dispose();
+        designer?.Dispose();
         server?.Dispose();
         portFormRegistration?.Dispose();
         portForm?.Dispose();

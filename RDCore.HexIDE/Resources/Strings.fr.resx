@@ -234,4 +234,43 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="PortUnfinished" xml:space="preserve">
     <value>Le portage de {0} ne s'est pas terminé. Comparez le projet avec votre copie avant de continuer.</value>
   </data>
+  <data name="DesignerTitle" xml:space="preserve">
+    <value>Concepteur RDForms</value>
+  </data>
+  <data name="DesignerForms" xml:space="preserve">
+    <value>Les formulaires RDForms des projets ouverts</value>
+  </data>
+  <data name="DesignerControls" xml:space="preserve">
+    <value>Les contrôles du formulaire</value>
+  </data>
+  <data name="DesignerPages" xml:space="preserve">
+    <value>La page affichée</value>
+  </data>
+  <data name="DesignerNoForm" xml:space="preserve">
+    <value>Aucun projet RDCore ouvert ne contient de formulaire RDForms.</value>
+  </data>
+  <data name="DesignerNotConnected" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n'est pas en cours d'exécution. Il démarre quand vous ouvrez le code d'un module du projet.</value>
+  </data>
+  <data name="DesignerNotSupported" xml:space="preserve">
+    <value>Cette version de RDCore ne peut pas afficher de formulaires. Installez-en une plus récente.</value>
+  </data>
+  <data name="DesignerNoDocument" xml:space="preserve">
+    <value>Le fichier .xaml du formulaire n'est pas à côté de son module.</value>
+  </data>
+  <data name="DesignerNotText" xml:space="preserve">
+    <value>Le fichier .xaml du formulaire n'est pas du texte valide, en UTF-8 ou en UTF-16.</value>
+  </data>
+  <data name="DesignerFileChanged" xml:space="preserve">
+    <value>{0} a changé sur le disque. Le formulaire est affiché tel qu'il est maintenant, et votre dernière action n'a pas été appliquée : refaites-la.</value>
+  </data>
+  <data name="DesignerCannotOpenCode" xml:space="preserve">
+    <value>HexIDE ne peut pas afficher le code de {0}.</value>
+  </data>
+  <data name="DesignerFailed" xml:space="preserve">
+    <value>RDCore ne peut pas le faire : {0}</value>
+  </data>
+  <data name="DesignerError" xml:space="preserve">
+    <value>Ligne {0} : {1}</value>
+  </data>
 </root>
