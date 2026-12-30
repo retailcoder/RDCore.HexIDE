@@ -37,7 +37,7 @@
   <!-- the version of the RDCore.SDK.Protocols package from nuget.org: the platform's protocol, which the add-in talks to the platform
        through. A platform's manifest names the RDCore.SDK.Protocols it was built with, which the add-in compares with this version. -->
   <PropertyGroup>
-    <RDCoreSdkProtocolsVersion>0.7.1-alpha</RDCoreSdkProtocolsVersion>
+    <RDCoreSdkProtocolsVersion>0.7.2-local.g0474a14d</RDCoreSdkProtocolsVersion>
   </PropertyGroup>
 
   <!-- the version of the RDCore.UnitTesting.Protocol package from nuget.org: the test protocol of RDCore's unit testing extension,
