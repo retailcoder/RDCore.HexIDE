@@ -1,6 +1,6 @@
 using System.Text;
-using System.Text.Unicode;
 using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Workspace;
 
 namespace RDCore.HexIDE.Projects;
 
@@ -15,33 +15,24 @@ namespace RDCore.HexIDE.Projects;
 /// <param name="Bytes">What the file held.</param>
 internal sealed record ProjectText(string Path, string Text, Encoding Encoding, byte[] Bytes)
 {
-    // The one RDCore reads a module in when it is neither marked nor valid UTF-8, unless its Environment.AnsiCodePage setting names another. The
-    // add-in isn't told of the setting: what it reads differently then is caught where edits are applied.
-    private const int AnsiCodePage = 1252;
+    // What a document is in without a byte order mark, valid or not: XML.
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>
-    /// Reads a file from its bytes as RDCore does (<c>ModuleFileText.Decode</c> in its SDK, which the add-in can't reference): in the encoding its
-    /// byte order mark names; else in UTF-8, or, for a module that isn't valid UTF-8, in the ANSI code page. The system's code page has no part in it.
+    /// Reads a file from its bytes as RDCore does (<see cref="ModuleFileEncoding"/>). The add-in isn't told when RDCore's
+    /// <c>Environment.AnsiCodePage</c> setting names another code page than the default: what it reads differently then is caught where edits are
+    /// applied.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="bytes">What it holds.</param>
     /// <exception cref="DecoderFallbackException">It isn't text of that encoding: writing it back would lose something.</exception>
     public static ProjectText From(string path, byte[] bytes)
     {
-        Encoding encoding = bytes switch
-        {
-            [0xEF, 0xBB, 0xBF, ..] => new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true),
-            [0xFF, 0xFE, 0x00, 0x00, ..] => new UTF32Encoding(bigEndian: false, byteOrderMark: true, throwOnInvalidCharacters: true),
-            [0xFF, 0xFE, ..] => new UnicodeEncoding(bigEndian: false, byteOrderMark: true, throwOnInvalidBytes: true),
-            [0xFE, 0xFF, ..] => new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true),
-            _ when Utf8.IsValid(bytes) || IsXaml(path) => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
-            _ => CodePagesEncodingProvider.Instance.GetEncoding(AnsiCodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!,
-        };
+        var encoding = IsXaml(path) ? ModuleFileEncoding.Of(bytes, Utf8) : ModuleFileEncoding.Of(bytes);
         var mark = encoding.GetPreamble().Length;
         return new ProjectText(path, encoding.GetString(bytes, mark, bytes.Length - mark), encoding, bytes);
     }
 
-    // XML that isn't marked is UTF-8.
     private static bool IsXaml(string path) => string.Equals(System.IO.Path.GetExtension(path), ".xaml", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
