@@ -47,6 +47,16 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public Task ShowsGoOn { get; set; } = Task.CompletedTask;
 
     /// <summary>
+    /// What it waits for before it answers a selection's properties.
+    /// </summary>
+    public Task PropertiesGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What it waits for before it answers a rename.
+    /// </summary>
+    public Task RenamesGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
     /// Whether it reaches the code: the events, the procedures and rename.
     /// </summary>
     public bool Code { get; set; } = true;
@@ -118,6 +128,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 return Write(shown);
             case RDCorePlatformProtocol.DesignerProperties:
                 Asked.Add(Read<DesignerPropertiesParams>(parameters));
+                await PropertiesGoOn.WaitAsync(cancellationToken);
                 return Write(new DesignerPropertiesResult
                 {
                     Properties = [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
@@ -139,6 +150,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 return Write(new DesignerEventsResult { Events = Events });
             case RDCorePlatformProtocol.DesignerRename when Code:
                 Renames.Add(Read<DesignerRenameParams>(parameters));
+                await RenamesGoOn.WaitAsync(cancellationToken);
                 Meanwhile();
                 return Write(Rename);
             default:

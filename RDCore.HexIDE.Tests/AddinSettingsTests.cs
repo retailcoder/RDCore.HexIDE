@@ -45,4 +45,18 @@ public sealed class AddinSettingsTests : IDisposable
         Assert.AreEqual(new AddinSettings(), AddinSettings.Load(path));
         Assert.AreEqual(new AddinSettings(), AddinSettings.Load(path + ".missing"));
     }
+
+    // Real files, so out of the pull request's run.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public void The_folded_groups_are_kept_in_the_settings_file_beside_what_it_holds()
+    {
+        File.WriteAllText(path, """{ "developmentFeed": "C:/feed" }""");
+
+        AddinSettings.SaveFoldedGroups(path, ["property/Font", "toolbox/Data"]);
+
+        var settings = AddinSettings.Load(path);
+        Assert.AreEqual("C:/feed", settings.DevelopmentFeed);
+        CollectionAssert.AreEqual(new[] { "property/Font", "toolbox/Data" }, settings.FoldedGroups?.ToArray());
+    }
 }

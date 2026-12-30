@@ -33,6 +33,9 @@ internal sealed record AddinSettings
     /// </summary>
     public string? DevelopmentFeed { get; init; }
 
+    /// <summary>The groups of the form designer's toolbox and property list left folded.</summary>
+    public IReadOnlyList<string>? FoldedGroups { get; init; }
+
     /// <summary>Which releases are installed. Absent means the add-in's own kind: preview for a prerelease add-in.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ReleaseChannel>))]
     public ReleaseChannel? Channel { get; init; }
@@ -63,7 +66,19 @@ internal sealed record AddinSettings
     /// <param name="platformRoot">The platform root the user chose, or null for none.</param>
     /// <exception cref="IOException">The file can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
-    public static void SavePlatformRoot(string path, string? platformRoot)
+    public static void SavePlatformRoot(string path, string? platformRoot) => Save(path, "platformRoot", platformRoot);
+
+    /// <summary>
+    /// Writes the folded groups to the settings at <paramref name="path"/>, as <see cref="SavePlatformRoot"/> writes its own.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <param name="groups">The folded groups.</param>
+    /// <exception cref="IOException">The file can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
+    public static void SaveFoldedGroups(string path, IReadOnlyList<string> groups) =>
+        Save(path, "foldedGroups", groups.Count == 0 ? null : new JsonArray([.. groups.Select(group => (JsonNode)group)]));
+
+    private static void Save(string path, string property, JsonNode? value)
     {
         JsonObject settings;
         try
@@ -76,15 +91,15 @@ internal sealed record AddinSettings
         }
 
         // Whatever the spelling it was read with, it is written once.
-        foreach (var name in settings.Select(property => property.Key)
-            .Where(key => string.Equals(key, "platformRoot", StringComparison.OrdinalIgnoreCase)).ToList())
+        foreach (var name in settings.Select(written => written.Key)
+            .Where(key => string.Equals(key, property, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             settings.Remove(name);
         }
 
-        if (platformRoot is not null)
+        if (value is not null)
         {
-            settings["platformRoot"] = platformRoot;
+            settings[property] = value;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

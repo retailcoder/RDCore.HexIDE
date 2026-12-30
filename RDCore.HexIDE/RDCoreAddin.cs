@@ -80,7 +80,19 @@ public sealed class RDCoreAddin : IAddin
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
         designer = new FormDesignerViewModel(host, () => server?.Designer, new FormFiles(), projectType.Reload);
-        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer));
+        var folds = new FoldedGroups(settings.FoldedGroups ?? [], groups =>
+        {
+            try
+            {
+                AddinSettings.SaveFoldedGroups(AddinSettings.DefaultPath, groups);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Folded until HexIDE closes.
+                Failures.Record(ex);
+            }
+        });
+        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer, folds));
         designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
 

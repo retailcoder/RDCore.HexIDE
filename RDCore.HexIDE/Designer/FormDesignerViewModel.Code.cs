@@ -270,8 +270,9 @@ internal sealed partial class FormDesignerViewModel
             // As the server is asked: a file that changes meanwhile isn't written.
             var before = await Task.Run(() => project.Files.Select(file => file.FilePath).Distinct(WorkspacePaths.Comparer)
                 .ToDictionary(path => path, files.Read, WorkspacePaths.Comparer), token);
+            var renamed = control is null ? null : Current(control);
             var answer = await server.DesignerRenameAsync(
-                new DesignerRenameParams { Uri = new Uri(current.Path), Text = current.Text, Control = control, NewName = newName }, token);
+                new DesignerRenameParams { Uri = new Uri(current.Path), Text = current.Text, Control = renamed, NewName = newName }, token);
             if (answer.Problem is { } problem)
             {
                 throw new RefusedException(problem);
@@ -316,7 +317,14 @@ internal sealed partial class FormDesignerViewModel
             FileChange[] written = [.. made.Values];
             return written.Length == 0
                 ? null
-                : new Change(written, answer.Select is { } select ? [select] : [], () => history.Did(written));
+                : new Change(written, answer.Select is { } select ? [select] : [], () =>
+                {
+                    history.Did(written);
+                    if (renamed is not null && answer.Select is { } now)
+                    {
+                        Renamed(renamed, now);
+                    }
+                });
         });
     }
 

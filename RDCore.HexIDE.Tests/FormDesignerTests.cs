@@ -631,6 +631,99 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task A_property_set_while_a_rename_is_under_way_is_set_on_the_control_under_its_new_name()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        server.Rename = Renaming();
+        var answer = new TaskCompletionSource();
+        server.RenamesGoOn = answer.Task;
+        var listed = designer.PropertiesOf;
+        var caption = new DesignerProperty { Name = "Caption", Value = "" };
+
+        var renaming = designer.RenameAsync(listed[0], "go");
+        var setting = designer.SetPropertyAsync(designer.Form, listed, caption, "Go!");
+        answer.SetResult();
+        await Task.WhenAll(renaming, setting);
+
+        Assert.AreEqual("go", server.Edited.Single().Action.Controls.Single().Name);
+    }
+
+    [TestMethod]
+    public async Task The_rename_box_names_the_control_selected_while_the_property_list_still_shows_another()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var answer = new TaskCompletionSource();
+        server.PropertiesGoOn = answer.Task;
+
+        var selecting = designer.SelectAsync([Control("inner")]);
+
+        Assert.AreEqual("ok", designer.PropertiesOf.Single().Name);
+        Assert.AreEqual("inner", designer.RenameTarget?.Name);
+        answer.SetResult();
+        await selecting;
+    }
+
+    [TestMethod]
+    public async Task The_Name_line_renames_and_every_other_line_sets()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        server.Rename = Renaming();
+
+        await designer.SetPropertyAsync(designer.Form, designer.PropertiesOf, new DesignerProperty { Name = "Name", Value = "ok" }, "go");
+
+        Assert.AreEqual("go", server.Renames.Single().NewName);
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    public async Task A_font_chosen_once_another_form_is_shown_is_set_on_neither()
+    {
+        await designer.OpenAsync();
+        var on = designer.Form;
+        var dialog = new TaskCompletionSource<DesignerFont?>();
+
+        var choosing = designer.ChooseFontAsync(on, [], new DesignerProperty { Name = "Font", Editor = DesignerEditor.Font }, _ => dialog.Task);
+        await designer.ShowAsync(designer.Forms[1]);
+        dialog.SetResult(new DesignerFont { Name = "Arial", Size = 8 });
+        await choosing;
+
+        Assert.IsEmpty(server.Edited);
+    }
+
+    [TestMethod]
+    [DataRow("Arial", "8", false, 500, DisplayName = "bold left alone keeps the weight")]
+    [DataRow("Arial", "8", true, 700, DisplayName = "bold turned on")]
+    public void The_dialog_s_font_has_the_weight_bold_says_once_it_is_toggled(string name, string size, bool bold, int weight)
+    {
+        var original = new DesignerFont { Name = "Arial", Size = 8, Weight = 500 };
+
+        Assert.AreEqual(weight, FontChoice.Of(original, name, size, bold, false, false, false)?.Weight);
+    }
+
+    [TestMethod]
+    [DataRow("", "8")]
+    [DataRow("Arial", "")]
+    [DataRow("Arial", "0")]
+    public void A_font_without_a_name_or_a_size_can_t_be_chosen(string name, string size) =>
+        Assert.IsNull(FontChoice.Of(null, name, size, false, false, false, false));
+
+    [TestMethod]
+    public void A_folded_group_is_kept_and_an_opened_one_is_no_longer()
+    {
+        IReadOnlyList<string> kept = [];
+        var folds = new FoldedGroups(["toolbox/Data"], groups => kept = groups);
+        Assert.IsTrue(folds.IsFolded("toolbox/Data"));
+
+        folds.Fold("property/Font", true);
+        folds.Fold("toolbox/Data", false);
+
+        CollectionAssert.AreEqual(new[] { "property/Font" }, kept.ToArray());
+    }
+
+    [TestMethod]
     public async Task A_font_is_set_whole_and_the_one_the_control_has_already_changes_nothing()
     {
         await designer.OpenAsync();

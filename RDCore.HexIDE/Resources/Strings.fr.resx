@@ -408,4 +408,7 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerFontSample" xml:space="preserve">
     <value>AaÉéÀàÇç 0123</value>
   </data>
+  <data name="DesignerCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
 </root>

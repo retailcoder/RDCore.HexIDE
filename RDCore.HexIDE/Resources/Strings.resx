@@ -408,4 +408,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerFontSample" xml:space="preserve">
     <value>AaBbYyZz 0123</value>
   </data>
+  <data name="DesignerCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>

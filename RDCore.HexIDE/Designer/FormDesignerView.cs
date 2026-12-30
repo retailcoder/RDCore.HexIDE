@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -25,11 +26,20 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
+    private readonly FoldedGroups folds;
+    private readonly Button events = new() { Content = Strings.DesignerEvents, Margin = new(2) };
+    private readonly ToggleButton tabOrder = new() { Content = Strings.DesignerTabOrder, Margin = new(2) };
+    private readonly MenuFlyout eventList = new();
+    private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
+    private readonly TextBox newName = new() { MinWidth = 160, Margin = new(2) };
+    private readonly DockPanel renaming = new() { IsVisible = false };
+    private DesignerControl? renamed;
+    private FormItem? renamedOn;
     private readonly DesignSurface surface;
     private readonly ComboBox forms = new() { MinWidth = 140, Margin = new(2) };
     private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(2) };
     private readonly ComboBox pages = new() { MinWidth = 80, Margin = new(2) };
-    private readonly StackPanel properties = new() { Margin = new(2) };
+    private readonly PropertyList properties;
     private readonly TextBlock status = new() { Margin = new(6, 2), TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel toolbox = new() { Margin = new(2) };
     private readonly ScrollViewer tools;
@@ -37,12 +47,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly Button redo;
     private readonly Button delete;
     private readonly Dictionary<string, ToggleButton> classes = [];
-    private IReadOnlyList<DesignerProperty> listed = [];
     private IReadOnlyList<DesignerClass> offered = [];
-    private bool editable;
-
-    // A property's text the user is typing: the list isn't filled again until it is saved.
-    private TextBox? typing;
 
     // The lists are being filled: what they select then isn't the user's choice.
     private bool filling;
@@ -51,10 +56,13 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     /// The window of <paramref name="designer"/>.
     /// </summary>
     /// <param name="designer">The designer it shows.</param>
-    public FormDesignerView(FormDesignerViewModel designer)
+    /// <param name="folds">The folded groups.</param>
+    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds)
     {
         this.designer = designer;
+        this.folds = folds;
         surface = new DesignSurface(designer);
+        properties = new PropertyList(designer, folds);
         controls.ItemTemplate = new FuncDataTemplate<DesignerControl>((control, _) => new TextBlock { Text = control is null ? "" : NameOf(control) });
         ToolTip.SetTip(forms, Strings.DesignerForms);
         ToolTip.SetTip(controls, Strings.DesignerControls);
@@ -68,22 +76,33 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         redo = Command(Strings.DesignerRedo, () => designer.RedoAsync());
         delete = Command(Strings.DesignerDelete, () => designer.DeleteAsync());
         surface.ToolUsed += ShowTool;
+        eventList.Opening += (_, _) => _ = designer.RefreshEventsAsync();
+        events.Flyout = eventList;
+        tabOrder.IsCheckedChanged += (_, _) => designer.ShowsTabOrder = tabOrder.IsChecked is true;
+        surface.ContextRequested += OnContextRequested;
+        newName.KeyDown += OnNewNameKey;
+        DockPanel.SetDock(newNameLabel, Dock.Left);
+        renaming.Children.AddRange([newNameLabel, newName]);
+        // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, pages, undo, redo, delete } };
-        var side = new DockPanel { Children = { controls, new ScrollViewer { Content = properties } } };
-        SetDock(controls, Dock.Top);
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, pages, undo, redo, delete, tabOrder } };
+        var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { controls, events } };
+        Grid.SetColumn(events, 1);
+        var over = new StackPanel { Children = { lists, renaming } };
+        DockPanel.SetDock(over, Dock.Top);
+        var middle = new DockPanel
+        {
+            Children = { over, new ScrollViewer { Content = surface, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } },
+        };
+        var side = new ScrollViewer { Content = properties };
         var body = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,4,220"),
             Children =
             {
                 tools,
-                new ScrollViewer
-                {
-                    Content = surface,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                },
-                new GridSplitter { ResizeDirection = GridResizeDirection.Columns },
+                middle,
                 side,
             },
         };
@@ -175,6 +194,13 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
         undo.IsVisible = redo.IsVisible = delete.IsVisible = tools.IsVisible = designer.CanEdit;
+        events.IsVisible = tabOrder.IsVisible = designer.CanReachCode;
+        ShowEvents();
+        if (renaming.IsVisible && (designer.Form != renamedOn || !designer.CanReachCode))
+        {
+            renaming.IsVisible = false;
+        }
+
         undo.IsEnabled = designer.CanUndo;
         redo.IsEnabled = designer.CanRedo;
         delete.IsEnabled = designer.Selected.Count > 0;
@@ -184,7 +210,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ShowToolbox();
         }
 
-        ShowProperties();
+        properties.Update();
 
         surface.Update();
     }
@@ -212,10 +238,11 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         classes.Clear();
         foreach (var group in offered.GroupBy(offer => offer.Group))
         {
-            toolbox.Children.Add(Heading(group.Key));
+            var classesOf = new FoldingGroup(folds, "toolbox/" + group.Key, group.Key);
+            toolbox.Children.Add(classesOf);
             foreach (var offer in group)
             {
-                toolbox.Children.Add(classes[offer.ClassName] = Tool(offer));
+                classesOf.Rows.Children.Add(classes[offer.ClassName] = Tool(offer));
             }
         }
     }
@@ -276,130 +303,128 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         }
     }
 
-    private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeight.Bold, Margin = new(0, 6, 0, 2) };
-
-    private void ShowProperties()
+    // The events of the control selected, or of the form: choosing one does what a double-click does.
+    private void ShowEvents()
     {
-        if (typing is not null || (ReferenceEquals(listed, designer.Properties) && editable == designer.CanEdit))
+        eventList.Items.Clear();
+        var control = designer.Selected is [var one] ? one : null;
+        foreach (var offered in designer.Events)
+        {
+            var item = new MenuItem
+            {
+                Header = new TextBlock
+                {
+                    Text = offered.IsDefault ? Strings.DesignerDefaultEvent(offered.Name) : offered.Name,
+                    FontWeight = offered.IsHandled ? FontWeight.Bold : FontWeight.Normal,
+                },
+            };
+            if (offered.Description.Length > 0)
+            {
+                ToolTip.SetTip(item, offered.Description);
+            }
+
+            item.Click += (_, _) => _ = designer.GoToHandlerAsync(control, offered.Name);
+            eventList.Items.Add(item);
+        }
+
+        events.IsEnabled = designer.Events.Count > 0;
+    }
+
+    private void Rename()
+    {
+        if (designer.RenameTarget is not var (control, current))
         {
             return;
         }
 
-        listed = designer.Properties;
-        editable = designer.CanEdit;
-        // The keyboard stays on the property it was on, whose editor is a new one.
-        var focused = properties.Children.OfType<Grid>().FirstOrDefault(row => row.IsKeyboardFocusWithin)?.Tag as string;
-        properties.Children.Clear();
-        foreach (var category in listed.GroupBy(property => property.Category))
+        (renamed, renamedOn) = (control, designer.Form);
+        newNameLabel.Text = Strings.DesignerNewName(current);
+        newName.Text = current;
+        renaming.IsVisible = true;
+        // Once the menu it may come from is closed.
+        Dispatcher.UIThread.Post(() =>
         {
-            properties.Children.Add(Heading(category.Key));
-            foreach (var property in category)
+            newName.Focus();
+            newName.SelectAll();
+        });
+    }
+
+    private async void OnNewNameKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Escape)
+        {
+            e.Handled = true;
+            CloseRename();
+        }
+        else if (e.Key is Key.Enter && renamed is { } control)
+        {
+            e.Handled = true;
+            try
             {
-                var row = Row(property);
-                properties.Children.Add(row);
-                if (property.Name == focused)
+                // Open while it is refused: the name can be changed and tried again.
+                if (await designer.RenameAsync(control.Control, newName.Text ?? string.Empty))
                 {
-                    row.Children[1].Focus();
+                    CloseRename();
                 }
             }
+            catch (Exception ex)
+            {
+                Failures.Record(ex);
+            }
         }
     }
 
-    private Grid Row(DesignerProperty property)
+    private void CloseRename()
     {
-        var name = new TextBlock { Text = property.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var value = editable && !property.IsReadOnly ? Editor(property) : new TextBlock { Text = Label(property), TextTrimming = TextTrimming.CharacterEllipsis };
-        name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
-        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,Auto"), Background = Brushes.Transparent, Children = { name, value } };
-        Grid.SetColumn(value, 1);
-        if (editable && property is { IsReadOnly: false, IsDefault: false, Editor: not DesignerEditor.None })
+        // Only from the name box: the keyboard may have gone to the property list since the rename was asked.
+        var here = renaming.IsKeyboardFocusWithin;
+        renaming.IsVisible = false;
+        if (here)
         {
-            var (form, of) = (designer.Form, designer.PropertiesOf);
-            var reset = Command("↺", () => SetAsync(form, of, property, null));
-            ToolTip.SetTip(reset, Strings.DesignerReset);
-            row.Children.Add(reset);
-            Grid.SetColumn(reset, 2);
-        }
-
-        if (property.Description.Length > 0)
-        {
-            ToolTip.SetTip(name, property.Description);
-        }
-
-        return row;
-    }
-
-    private Control Editor(DesignerProperty property)
-    {
-        var (form, of) = (designer.Form, designer.PropertiesOf);
-        switch (property.Editor)
-        {
-            case DesignerEditor.None:
-                return new TextBlock { Text = Label(property), TextTrimming = TextTrimming.CharacterEllipsis };
-            case DesignerEditor.YesNo:
-                // Neither yes nor no while the selected controls differ.
-                var check = new CheckBox { IsChecked = bool.TryParse(property.Value, out var yes) ? yes : null };
-                check.IsCheckedChanged += (_, _) =>
-                {
-                    if (check.IsChecked is { } value)
-                    {
-                        _ = SetAsync(form, of, property, value ? bool.TrueString : bool.FalseString);
-                    }
-                };
-                return check;
-            case DesignerEditor.Choice:
-                var choices = new ComboBox
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    ItemsSource = property.Choices,
-                    ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
-                    SelectedItem = property.Choices.FirstOrDefault(choice => choice.Value == property.Value),
-                };
-                choices.SelectionChanged += (_, _) =>
-                {
-                    if (choices.SelectedItem is DesignerChoice choice)
-                    {
-                        _ = SetAsync(form, of, property, choice.Value);
-                    }
-                };
-                return choices;
-            default:
-                return TextEditor(form, of, property);
+            surface.Focus();
         }
     }
 
-    // Saved by Enter or when the keyboard goes elsewhere; Escape brings the value back.
-    private TextBox TextEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
+    // The right button, Shift+F10 and the Menu key: the control under the mouse is selected first.
+    private async void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        var original = property.Value ?? string.Empty;
-        var text = new TextBox { Text = original };
-        text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
-        void Save()
+        e.Handled = true;
+        try
         {
-            if (typing == text)
+            var target = surface.Under(e) ?? (e.TryGetPosition(surface, out _) ? designer.FormControl : designer.RenameTarget?.Control);
+            if (target is null || !designer.CanReachCode)
             {
-                typing = null;
-                _ = SetAsync(form, of, property, text.Text ?? string.Empty);
-                // The list may have waited for this text.
-                Dispatcher.UIThread.Post(ShowProperties);
+                return;
             }
+
+            surface.Focus();
+            if (!designer.Selected.Contains(target))
+            {
+                await designer.SelectAsync(target.Control is null ? [] : [target]);
+            }
+
+            var rename = new MenuItem { Header = Strings.DesignerRename, InputGesture = new KeyGesture(Key.F2) };
+            rename.Click += (_, _) => Rename();
+            new MenuFlyout { Items = { rename } }.ShowAt(surface, showAtPointer: true);
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+        }
+    }
+
+    // A key of the form: it does nothing while the keyboard is elsewhere, in the property list above all.
+    private sealed class OnTheForm(Control form, Action invoke) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
         }
 
-        text.LostFocus += (_, _) => Save();
-        text.KeyDown += (_, e) =>
-        {
-            if (e.Key is Key.Enter)
-            {
-                Save();
-                e.Handled = true;
-            }
-            else if (e.Key is Key.Escape)
-            {
-                text.Text = original;
-                e.Handled = true;
-            }
-        };
-        return text;
+        public bool CanExecute(object? parameter) => form.IsFocused;
+
+        public void Execute(object? parameter) => invoke();
     }
 
     // What the user began on another form isn't this one's.

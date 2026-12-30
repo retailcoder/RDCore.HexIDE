@@ -77,6 +77,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     private int selection;
     private readonly OpenModules modules = new(host, files.Read);
+    private readonly Dictionary<string, string> renames = [];
 
     /// <summary>
     /// Anything the window shows changed.
@@ -426,6 +427,83 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         });
 
     /// <summary>
+    /// The control a rename is for, the one selected or the form, and its name; null while several are selected or nothing renames. The
+    /// property list may not have caught up with the selection: it has no say.
+    /// </summary>
+    public (DesignerControl Control, string Name)? RenameTarget =>
+        CanReachCode && Selected switch { [] => FormControl, [var one] => one, _ => null } is { } control
+            ? (control, control.Control?.Name ?? Form?.Name ?? string.Empty)
+            : null;
+
+    // A control as it is named now: what was listed before a rename still means the control.
+    private DesignerControlName Current(DesignerControlName name)
+    {
+        for (var steps = 0; steps < renames.Count && Find(name) is null && renames.TryGetValue(name.Name, out var next); steps++)
+        {
+            name = name with { Name = next };
+        }
+
+        return name;
+    }
+
+    // The renamed control is the same control: selected still, and the property list's still.
+    private void Renamed(DesignerControlName from, DesignerControlName to)
+    {
+        renames.Remove(to.Name);
+        renames[from.Name] = to.Name;
+        DesignerControlName Named(DesignerControlName name) => name.Name == from.Name ? name with { Name = to.Name } : name;
+        DesignerControl Same(DesignerControl control) => control.Control is { } name ? control with { Control = Named(name) } : control;
+        Controls = [.. Controls.Select(Same)];
+        Selected = [.. Selected.Select(Same)];
+        PropertiesOf = [.. PropertiesOf.Select(Named)];
+    }
+
+    /// <summary>
+    /// Whether changing a property renames: the Name of one control or of the form, with a server that renames.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public bool Renames(DesignerProperty property) => property.Name == "Name" && CanReachCode && PropertiesOf.Count <= 1;
+
+    /// <summary>
+    /// Sets a property as the property list had it when the user began; a Name renames. False when the rename was refused.
+    /// </summary>
+    /// <param name="on">The form it was listed for: nothing is done once another is shown.</param>
+    /// <param name="controls">The controls it was listed for; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="value">The value, or null for the default.</param>
+    public async Task<bool> SetPropertyAsync(FormItem? on, IReadOnlyList<DesignerControlName> controls, DesignerProperty property, string? value)
+    {
+        if (on != Form)
+        {
+            return true;
+        }
+
+        if (Renames(property))
+        {
+            return await RenameAsync(controls is [var one] ? one : null, value ?? string.Empty);
+        }
+
+        await SetAsync(controls, property, value);
+        return true;
+    }
+
+    /// <summary>
+    /// Asks for a font and sets it.
+    /// </summary>
+    /// <param name="on">The form the property was listed for: nothing is set once another is shown.</param>
+    /// <param name="controls">The controls it was listed for; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="ask">Asks, from the font the property has; null when the user cancels.</param>
+    public async Task ChooseFontAsync(FormItem? on, IReadOnlyList<DesignerControlName> controls, DesignerProperty property,
+        Func<DesignerFont?, Task<DesignerFont?>> ask)
+    {
+        if (await ask(property.Font) is { } font && on == Form)
+        {
+            await SetFontAsync(controls, property, font);
+        }
+    }
+
+    /// <summary>
     /// Sets a font of controls, or of the form: the whole of it, of which the server writes what the document needs.
     /// </summary>
     /// <param name="controls">The controls, as <see cref="PropertiesOf"/> had them when the user began; none for the form.</param>
@@ -457,6 +535,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     private Task<bool> ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
     {
+        action = action with { Controls = [.. action.Controls.Select(Current)] };
         var answer = await server.DesignerEditAsync(new DesignerEditParams { Uri = new Uri(current.Path), Text = current.Text, Action = action }, token);
         if (answer.Problem is { } problem)
         {
@@ -645,6 +724,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         document = FormDocument.From(shown.DocumentPath, bytes);
         stamp = now;
         history.Clear();
+        renames.Clear();
         reading++;
         return true;
     }
@@ -784,6 +864,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         drawnBy = null;
         stamp = string.Empty;
         history.Clear();
+        renames.Clear();
         pages.Clear();
         Picture = null;
         Controls = [];

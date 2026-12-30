@@ -267,6 +267,8 @@ internal static class Strings
 
     public static string DesignerFontButton => Get(nameof(DesignerFontButton));
 
+    public static string DesignerCancel => Get(nameof(DesignerCancel));
+
     public static string DesignerFontTitle => Get(nameof(DesignerFontTitle));
 
     public static string DesignerFontName => Get(nameof(DesignerFontName));

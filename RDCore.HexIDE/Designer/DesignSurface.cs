@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -72,6 +73,13 @@ internal sealed class DesignSurface : Control
         Parent is Visual shownIn && new Rect(shownIn.Bounds.Size).Contains(e.GetPosition(shownIn)) ? PointOf(e) : null;
 
     /// <summary>
+    /// The control under the mouse a menu is asked for; null where there is none, or the menu is asked by the keyboard.
+    /// </summary>
+    /// <param name="e">The request.</param>
+    public DesignerControl? Under(ContextRequestedEventArgs e) =>
+        e.TryGetPosition(this, out var at) ? designer.ControlAt(at - new Point(Edge, Edge)) : null;
+
+    /// <summary>
     /// Shows the designer's form as it is now.
     /// </summary>
     public void Update()
@@ -129,6 +137,16 @@ internal sealed class DesignSurface : Control
         foreach (var control in designer.Selected.Where(control => control.IsShown))
         {
             context.DrawRectangle(Frame, FormDesignerViewModel.BoundsOf(control));
+        }
+
+        // Its own colours, so the numbers read over any form and in either theme.
+        foreach (var control in designer.TabStops)
+        {
+            var number = new FormattedText(control.TabIndex!.Value.ToString(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight, Typeface.Default, 11, Brushes.White);
+            var at = FormDesignerViewModel.BoundsOf(control).TopLeft;
+            context.DrawRectangle(Brushes.MediumBlue, null, new Rect(at, new Size(number.Width + 6, number.Height + 2)));
+            context.DrawText(number, at + new Vector(3, 1));
         }
 
         if (Pointer.Resizable is { } resizable)
