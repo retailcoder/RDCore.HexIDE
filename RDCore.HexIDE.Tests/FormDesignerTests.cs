@@ -824,6 +824,17 @@ public sealed class FormDesignerTests
         Assert.IsNull(FontChoice.Of(null, name, size, false, false, false, false));
 
     [TestMethod]
+    public void A_tool_s_icon_is_parsed_to_be_filled_by_the_nonzero_rule() =>
+        Assert.AreEqual("F1 M2 2H14V14Z", ToolIcon.Read("M2 2H14V14Z", data => data));
+
+    [TestMethod]
+    public void A_class_without_an_icon_or_with_one_that_does_not_parse_has_none()
+    {
+        Assert.IsNull(ToolIcon.Read("", data => data));
+        Assert.IsNull(ToolIcon.Read<string>("M2 2Q", _ => throw new InvalidDataException("not a path")));
+    }
+
+    [TestMethod]
     public void A_folded_group_is_kept_and_an_opened_one_is_no_longer()
     {
         IReadOnlyList<string> kept = [];

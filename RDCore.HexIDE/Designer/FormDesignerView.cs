@@ -1,7 +1,11 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -263,10 +267,12 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     {
         var button = new ToggleButton
         {
-            Content = offer.Label,
+            Content = ToolContent(offer),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
         };
+        // What is shown is a panel: the button's name is its class's label still.
+        AutomationProperties.SetName(button, offer.Label);
         ToolTip.SetTip(button, Strings.DesignerToolTip);
         button.Click += (_, _) =>
         {
@@ -302,6 +308,22 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             surface.InvalidateVisual();
         };
         return button;
+    }
+
+    // A class's icon and label. The icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin.
+    private static StackPanel ToolContent(DesignerClass offer)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Data = ToolIcon.Read(offer.Icon, StreamGeometry.Parse),
+            Width = ToolIcon.Size,
+            Height = ToolIcon.Size,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        var label = new TextBlock { Text = offer.Label, VerticalAlignment = VerticalAlignment.Center };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { icon, label } };
     }
 
     private static bool Snaps(PointerEventArgs e) => !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
