@@ -83,8 +83,9 @@ public sealed class RDCoreAddin : IAddin
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
         var formFiles = new FormFiles();
-        designer = new FormDesignerViewModel(host, () => server?.Designer, formFiles, projectType.Reload, projectType.Refresh);
-        // New Form, offered while the server makes forms: beside Port to RDForms, as a command, and in the designer's window.
+        designer = new FormDesignerViewModel(host, () => server?.Designer, formFiles, projectType.Reload, Task.Delay,
+            projectType.Refresh);
+        // New Form, offered while an RDCore project is open: beside Port to RDForms, as a command, and in the designer's window.
         newForm = new NewFormCommand(host, prompts, () => server.Designer, formFiles, projectType.Refresh, Task.Delay, async (module, made) =>
         {
             designerWindow?.Show();

@@ -1,5 +1,5 @@
+using System.Text;
 using HexIDE.Addins;
-using HexIDE.IDE;
 using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Client;
@@ -165,8 +165,8 @@ internal sealed partial class FormDesignerViewModel
 
                 if (saved)
                 {
-                    var (text, encoding, _) = Vb6TextFile.ReadDocument(bytes);
-                    FileChange[] made = [new(module.FilePath, bytes, Vb6TextFile.Encode(RefactorTextEdit.Apply(text, edits), encoding))];
+                    // The server doesn't say whether it read the file or HexIDE's window.
+                    FileChange[] made = [new(module.FilePath, bytes, EditModule(module.FilePath, bytes, edits, held, null))];
                     if (!await WriteAsync(made, token))
                     {
                         Say(Strings.DesignerCodeChanged);
@@ -174,6 +174,11 @@ internal sealed partial class FormDesignerViewModel
                     }
 
                     history.Did(made);
+                    if (!await HasRereadAsync([module.FilePath], listed: 1))
+                    {
+                        Say(Strings.DesignerCodeNotShown(shown.Name));
+                        return;
+                    }
                 }
                 else
                 {
@@ -195,6 +200,31 @@ internal sealed partial class FormDesignerViewModel
             Changed?.Invoke();
             await ReadEventsAsync(token);
         });
+    }
+
+    // The bytes of a saved module with the server's edits made. The server counted their places in its own text of the module: where that may not be
+    // the file's, nothing is changed. The text HexIDE holds is given when the server may have read that one, and the old name for a rename.
+    private static byte[] EditModule(string path, byte[] bytes, IReadOnlyList<RefactorTextEdit> edits, string? held, string? oldName)
+    {
+        try
+        {
+            var file = ProjectText.From(path, bytes);
+            if (edits.All(edit => (held is null || file.IsSamePlaceIn(held, edit))
+                && (oldName is null || edit.Range.Start == edit.Range.End || file.ReplacedBy(edit).Contains(oldName, StringComparison.OrdinalIgnoreCase))))
+            {
+                return file.With(edits).Bytes;
+            }
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A place the text hasn't.
+        }
+        catch (Exception ex) when (ex is DecoderFallbackException or EncoderFallbackException)
+        {
+            throw new RefusedException(Strings.DesignerCannotEncode(Path.GetFileName(path)));
+        }
+
+        throw new RefusedException(Strings.DesignerTextDiffers(Path.GetFileName(path)));
     }
 
     // Types a procedure into a module that has unsaved changes. Nothing that was typed is replaced: the edits may only add.
@@ -228,12 +258,15 @@ internal sealed partial class FormDesignerViewModel
         return reached;
     }
 
+    // The modules at these paths, in whichever open project has them.
+    private List<AddinFileInfo> Listed(IReadOnlyCollection<string> paths) =>
+        [.. host.Project.GetProjects().SelectMany(project => project.Files).Where(file => paths.Contains(file.FilePath, WorkspacePaths.Comparer))];
+
     // The names of the modules at these paths whose text HexIDE holds isn't their file's, in whichever open project has them.
     private async Task<IReadOnlyList<string>> UnsavedAsync(IReadOnlyCollection<string> paths)
     {
         var unsaved = new List<string>();
-        foreach (var file in host.Project.GetProjects().SelectMany(project => project.Files)
-            .Where(file => paths.Contains(file.FilePath, WorkspacePaths.Comparer)))
+        foreach (var file in Listed(paths))
         {
             if (!await modules.IsSavedAsync(file) && !unsaved.Contains(file.FileName))
             {
@@ -296,13 +329,15 @@ internal sealed partial class FormDesignerViewModel
                 byte[] after;
                 if (drawn)
                 {
-                    var read = FormDocument.From(path, held);
-                    after = read.With(RefactorTextEdit.Apply(read.Text, edits)).Bytes;
+                    after = ProjectText.From(path, held).With(edits).Bytes;
                 }
                 else
                 {
-                    var (text, encoding, _) = Vb6TextFile.ReadDocument(held);
-                    after = Vb6TextFile.Encode(RefactorTextEdit.Apply(text, edits), encoding);
+                    // A version means a window is open on the module: the server has the text HexIDE sent it.
+                    var sent = change.TextDocument.Version is null ? null
+                        : await modules.TextAsync(project.Files.First(file => WorkspacePaths.Comparer.Equals(file.FilePath, path)))
+                            ?? throw new RefusedException(Strings.DesignerCodeChanged);
+                    after = EditModule(path, held, edits, sent, renamed?.Name);
                 }
 
                 made[path] = new FileChange(path, earlier?.Before ?? held, after);

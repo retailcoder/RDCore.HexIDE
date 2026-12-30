@@ -1,8 +1,10 @@
 using System.Text;
 using Avalonia;
 using HexIDE.Addins;
+using HexIDE.IDE;
 using NSubstitute;
 using RDCore.HexIDE.Designer;
+using RDCore.HexIDE.Projects;
 using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
 using RDCore.SDK.Client;
@@ -34,6 +36,12 @@ public sealed class FormDesignerTests
     private readonly List<string> reloaded = [];
     private int refreshed;
     private RDCorePlatformClient? client;
+    private readonly AddinProjectInfo project = new("Work", Path.Combine(Root, ".rdproj"),
+    [
+        new AddinFileInfo("Main", Path.Combine(Root, "Main.bas"), AddinDocumentKind.Module, "Work"),
+        new AddinFileInfo("Boats", Module, AddinDocumentKind.Module, "Work"),
+        new AddinFileInfo("Crew", OtherModule, AddinDocumentKind.Module, "Work"),
+    ]);
 
     // The modules' files, and HexIDE: the text its windows hold where it isn't the file's.
     private const string Code = "Option Explicit\r\n\r\nPrivate Sub Form_Load()\r\nEnd Sub\r\n";
@@ -57,7 +65,16 @@ public sealed class FormDesignerTests
 
     private static string ModulePath(string name) => Path.Combine(Root, name == "Main" ? "Main.bas" : $"{name}.rdform");
 
-    private string Held(string name) => typed.TryGetValue(name, out var text) ? text : files.Text(ModulePath(name));
+    private string Held(string name) => typed.TryGetValue(name, out var text) ? text : Vb6TextFile.ReadDocument(files.Bytes(ModulePath(name))).Text;
+
+    // What HexIDE does once it is told to read modules again, and while the designer waits for that.
+    private Action rereads = () => { };
+    private Func<Task> waits = () => Task.CompletedTask;
+
+    private void Listed(bool boats) => host.Project.GetProjects().Returns([project with
+    {
+        Files = [.. project.Files.Where(file => boats || file.FileName != "Boats")],
+    }]);
 
     public FormDesignerTests()
     {
@@ -66,15 +83,14 @@ public sealed class FormDesignerTests
         client = new RDCorePlatformClient(channel);
         files.Put(Document, Boats);
         files.Put(OtherDocument, "<Button Name=\"crew\" Left=\"0\" Top=\"0\" Width=\"80\" Height=\"24\" />\n");
-        host.Project.GetProjects().Returns([new AddinProjectInfo("Work", Path.Combine(Root, ".rdproj"),
-        [
-            new AddinFileInfo("Main", Path.Combine(Root, "Main.bas"), AddinDocumentKind.Module, "Work"),
-            new AddinFileInfo("Boats", Module, AddinDocumentKind.Module, "Work"),
-            new AddinFileInfo("Crew", OtherModule, AddinDocumentKind.Module, "Work"),
-        ])]);
+        Listed(boats: true);
         Editor();
         Front(null);
-        designer = new FormDesignerViewModel(host, () => client, files, paths => reloaded.AddRange(paths), () => refreshed++);
+        designer = new FormDesignerViewModel(host, () => client, files, paths =>
+        {
+            reloaded.AddRange(paths);
+            rereads();
+        }, _ => waits(), () => refreshed++);
     }
 
     private void Front(string? path) => host.Editor.GetActiveDocument()
@@ -404,6 +420,117 @@ public sealed class FormDesignerTests
         Assert.AreEqual(Code + Written, files.Text(Module));
     }
 
+    // HexIDE drops the module and adds it again on later turns of its UI thread: until then it has the old text, then no module.
+    [TestMethod]
+    public async Task A_procedure_written_to_a_module_is_shown_once_HexIDE_holds_the_new_text()
+    {
+        await designer.OpenAsync();
+        server.Handler = Procedure();
+        rereads = () => typed["Boats"] = Code;
+        var looks = 0;
+        waits = () =>
+        {
+            looks++;
+            Listed(boats: looks != 1);
+            if (looks == 2)
+            {
+                typed.Clear();
+            }
+
+            return Task.CompletedTask;
+        };
+        List<string> shown = [];
+        host.Editor.TryNavigateTo("Boats", 7, 5, "Work").Returns(_ =>
+        {
+            shown.Add(host.Project.GetProjects()[0].Files.Any(file => file.FileName == "Boats") ? Held("Boats") : "no module");
+            return new AddinEditResult(true);
+        });
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        CollectionAssert.AreEqual(new[] { Code + Written }, shown);
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_look_at_the_projects_while_HexIDE_rereads_the_module_keeps_the_form_and_its_history()
+    {
+        await designer.OpenAsync();
+        server.Handler = Procedure();
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rereads = () =>
+        {
+            Listed(boats: false);
+            told.SetResult();
+        };
+        var goOn = new TaskCompletionSource();
+        waits = () => goOn.Task;
+
+        var going = designer.GoToHandlerAsync(Control("ok"));
+        await told.Task;
+        await designer.LookAsync();
+
+        Assert.AreEqual("Boats", designer.Form?.Name);
+        Listed(boats: true);
+        goOn.SetResult();
+        await going;
+        Assert.AreEqual(("Boats", ""), (designer.Form?.Name, designer.Status));
+        Assert.IsTrue(designer.CanUndo);
+    }
+
+    [TestMethod]
+    public async Task A_procedure_HexIDE_never_rereads_is_said_to_be_written_and_can_be_undone()
+    {
+        await designer.OpenAsync();
+        server.Handler = Procedure();
+        rereads = () => typed["Boats"] = Code;
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        Assert.AreEqual(Code + Written, files.Text(Module));
+        await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+        Assert.AreEqual(Strings.DesignerCodeNotShown("Boats"), designer.Status);
+        Assert.IsTrue(designer.CanUndo);
+    }
+
+    // UTF-8 without its mark, the last one, is what HexIDE reads otherwise than RDCore.
+    private static Encoding EncodingOf(string name) => name switch
+    {
+        "utf-8 with its mark" => new UTF8Encoding(true),
+        "utf-16" => new UnicodeEncoding(bigEndian: false, byteOrderMark: true),
+        "windows-1252" => CodePagesEncodingProvider.Instance.GetEncoding(1252)!,
+        _ => new UTF8Encoding(false),
+    };
+
+    private static byte[] BytesOf(string encoding, string text) => [.. EncodingOf(encoding).GetPreamble(), .. EncodingOf(encoding).GetBytes(text)];
+
+    [TestMethod]
+    [DataRow("utf-8")]
+    [DataRow("utf-8 with its mark")]
+    [DataRow("windows-1252")]
+    public async Task A_procedure_is_written_in_the_encoding_the_module_s_file_has(string encoding)
+    {
+        await designer.OpenAsync();
+        const string accents = "' créé\r\n\r\nPrivate Sub Form_Load()\r\nEnd Sub\r\n";
+        var procedure = Written.Replace("ok", "été");
+        files.Write(Module, BytesOf(encoding, accents));
+        var handler = Procedure();
+        server.Handler = handler with
+        {
+            Edit = new DesignerWorkspaceEdit
+            {
+                Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>
+                {
+                    [new Uri(Module).AbsoluteUri] = [new RefactorTextEdit { Range = new SourceRange(4, 0, 4, 0), NewText = procedure }],
+                },
+            },
+        };
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        CollectionAssert.AreEqual(BytesOf(encoding, accents + procedure), files.Bytes(Module), designer.Status);
+    }
+
     [TestMethod]
     public async Task A_module_with_unsaved_changes_gets_the_procedure_typed_in_and_its_file_is_left_alone()
     {
@@ -541,6 +668,93 @@ public sealed class FormDesignerTests
 
         Assert.AreEqual(Boats, files.Text(Document));
         StringAssert.StartsWith(files.Text(Module), "Private Sub ok_Click()");
+    }
+
+    private const string Line = "    MsgBox \"Créé par \" & ok.Caption\r\n";
+
+    // Renames ok to another name in that line of the module only, at the place the server gives.
+    private void RenamingAt(int column, string newName = "go", int? version = null) => server.Rename = new DesignerRenameResult
+    {
+        Select = new DesignerControlName { Name = newName },
+        Edit = new DesignerRenameEdit
+        {
+            DocumentChanges =
+            [
+                new DesignerDocumentChange
+                {
+                    TextDocument = new DesignerDocumentVersion { Uri = new Uri(Module), Version = version },
+                    Edits = [new RefactorTextEdit { Range = new SourceRange(1, column, 1, column + 2), NewText = newName }],
+                },
+            ],
+        },
+    };
+
+    private static string InSub(string line) => "Private Sub Form_Load()\r\n" + line + "End Sub\r\n";
+
+    [TestMethod]
+    [DataRow("utf-8", null, DisplayName = "UTF-8 without its mark, which HexIDE reads in the code page")]
+    [DataRow("utf-8 with its mark", null)]
+    [DataRow("utf-8 with its mark", 3, DisplayName = "UTF-8 with its mark, open in a window")]
+    [DataRow("windows-1252", null)]
+    [DataRow("windows-1252", 3, DisplayName = "windows-1252, open in a window")]
+    public async Task A_rename_after_an_accent_changes_the_name_and_not_another_byte(string encoding, int? version)
+    {
+        await designer.OpenAsync();
+        files.Write(Module, BytesOf(encoding, InSub(Line)));
+        RenamingAt(Line.IndexOf("ok.", StringComparison.Ordinal), version: version);
+
+        var renamed = await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go");
+
+        CollectionAssert.AreEqual(BytesOf(encoding, InSub(Line.Replace("ok.", "go."))), files.Bytes(Module), designer.Status);
+        Assert.IsTrue(renamed);
+    }
+
+    // A server that worked on another text than the file's gives places that aren't the name's.
+    [TestMethod]
+    [DataRow("utf-8", "ok", 2, 3, DisplayName = "UTF-8 without its mark, whose window HexIDE reads in the code page")]
+    [DataRow("utf-8", "ok.Tag & ok", 3, 3, DisplayName = "the same, where the place happens to hold the name")]
+    [DataRow("windows-1252", "ok", -1, null, DisplayName = "a code page RDCore was told of, in which two bytes are one character")]
+    [DataRow("windows-1252", "ok", 40, null, DisplayName = "a place the line hasn't")]
+    public async Task A_rename_the_server_worked_out_on_another_text_than_the_file_s_is_refused(string encoding, string name, int shift, int? version)
+    {
+        await designer.OpenAsync();
+        var line = Line.Replace("ok", name);
+        var module = BytesOf(encoding, InSub(line));
+        files.Write(Module, module);
+        RenamingAt(line.LastIndexOf("ok.Caption", StringComparison.Ordinal) + (name == "ok" ? shift : -"ok.Tag & ".Length), version: version);
+
+        Assert.IsFalse(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+
+        CollectionAssert.AreEqual(module, files.Bytes(Module));
+        Assert.AreEqual(Strings.DesignerTextDiffers("Boats.rdform"), designer.Status);
+        Assert.IsFalse(designer.CanUndo);
+    }
+
+    [TestMethod]
+    public async Task A_name_the_module_s_encoding_can_t_write_is_refused()
+    {
+        await designer.OpenAsync();
+        var module = BytesOf("windows-1252", InSub(Line));
+        files.Write(Module, module);
+        RenamingAt(Line.IndexOf("ok.", StringComparison.Ordinal), "Ящик");
+
+        Assert.IsFalse(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "Ящик"));
+
+        CollectionAssert.AreEqual(module, files.Bytes(Module));
+        Assert.AreEqual(Strings.DesignerCannotEncode("Boats.rdform"), designer.Status);
+    }
+
+    // Another HexIDE may read a module as RDCore does.
+    [TestMethod]
+    public async Task A_module_HexIDE_holds_as_RDCore_reads_it_has_no_unsaved_changes()
+    {
+        await designer.OpenAsync();
+        files.Put(Module, InSub(Line));
+        typed["Boats"] = InSub(Line);
+        RenamingAt(Line.IndexOf("ok.", StringComparison.Ordinal));
+        rereads = typed.Clear;
+
+        Assert.IsTrue(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"), designer.Status);
     }
 
     [TestMethod]
@@ -1074,10 +1288,10 @@ public sealed class FormDesignerTests
     [DataRow("FEFF003C0061003E", "3C613E", DisplayName = "UTF-16, high byte first")]
     public void A_document_is_written_back_in_its_own_encoding(string bytes, string text)
     {
-        var document = FormDocument.From(Document, Convert.FromHexString(bytes));
+        var document = ProjectText.From(Document, Convert.FromHexString(bytes));
 
         Assert.AreEqual(Encoding.UTF8.GetString(Convert.FromHexString(text)), document.Text);
-        Assert.AreEqual(bytes, Convert.ToHexString(document.With(document.Text).Bytes));
+        Assert.AreEqual(bytes, Convert.ToHexString(document.With([]).Bytes));
     }
 
     // The forms' files, whose stamps count their writes.

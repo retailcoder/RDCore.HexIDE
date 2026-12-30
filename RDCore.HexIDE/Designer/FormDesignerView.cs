@@ -443,12 +443,4 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
         public void Execute(object? parameter) => invoke();
     }
-
-    // What the user began on another form isn't this one's.
-    private Task SetAsync(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string? value) =>
-        form == designer.Form ? designer.SetAsync(of, property, value) : Task.CompletedTask;
-
-    // Only ever shown: an editor starts from the value itself.
-    private static string Label(DesignerProperty property) =>
-        property.Display ?? property.Choices.FirstOrDefault(choice => choice.Value == property.Value)?.Label ?? property.Value ?? string.Empty;
 }

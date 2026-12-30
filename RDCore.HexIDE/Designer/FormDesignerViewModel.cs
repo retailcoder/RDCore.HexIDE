@@ -47,15 +47,16 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The forms' files.</param>
 /// <param name="reload">Has HexIDE read modules that were written again.</param>
+/// <param name="delay">Waits, between two looks at what HexIDE has read again.</param>
 /// <param name="refreshProjects">Has HexIDE read the projects' files again.</param>
 internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files,
-    Action<IReadOnlySet<string>> reload, Action? refreshProjects = null) : IDisposable
+    Action<IReadOnlySet<string>> reload, Func<TimeSpan, Task> delay, Action? refreshProjects = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
     private readonly Dictionary<DesignerControlName, int> pages = [];
     private CancellationTokenSource form = new();
-    private FormDocument? document;
+    private ProjectText? document;
 
     // The file as the last look at it found it; empty makes the next look read it.
     private string stamp = string.Empty;
@@ -80,6 +81,10 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     private int selection;
     private readonly OpenModules modules = new(host, files.Read);
     private readonly Dictionary<string, string> renames = [];
+
+    // HexIDE rereads a module on later turns of its UI thread.
+    private const int Looks = 50;
+    private static readonly TimeSpan Between = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     /// Anything the window shows changed.
@@ -190,6 +195,13 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     /// </summary>
     public async Task LookAsync()
     {
+        // An action or an earlier look is under way: the next look is soon enough. While HexIDE rereads a module an action wrote, the project
+        // doesn't list it.
+        if (gate.CurrentCount == 0)
+        {
+            return;
+        }
+
         ReadForms();
         if (Form is not null && !Forms.Contains(Form))
         {
@@ -218,7 +230,6 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             return;
         }
 
-        // An action or an earlier look is under way: the next look is soon enough.
         if (!gate.Wait(0))
         {
             return;
@@ -566,7 +577,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             return null;
         }
 
-        FileChange[] made = [new(current.Path, current.Bytes, current.With(RefactorTextEdit.Apply(current.Text, answer.Edits)).Bytes)];
+        FileChange[] made = [new(current.Path, current.Bytes, current.With(answer.Edits).Bytes)];
         return new Change(made, answer.Select, () => history.Did(made));
     });
 
@@ -626,7 +637,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     }
 
     // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it.
-    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
+    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, ProjectText, CancellationToken, Task<Change?>> change)
     {
         if (Form is not { } shown || !CanEdit || client() is not { } server)
         {
@@ -720,10 +731,16 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
         if (written)
         {
-            var modules = changes.Select(change => change.Path).Where(path => !IsDocument(path)).ToHashSet(WorkspacePaths.Comparer);
-            if (modules.Count > 0)
+            var code = changes.Select(change => change.Path).Where(path => !IsDocument(path)).ToHashSet(WorkspacePaths.Comparer);
+            if (code.Count > 0)
             {
-                reload(modules);
+                var listed = Listed(code).Count;
+                reload(code);
+                for (var look = 0; look < Looks && !token.IsCancellationRequested && !await HasRereadAsync(code, listed); look++)
+                {
+                    await delay(Between);
+                }
+
                 // A window the reread closed brings another to the front: the designer stays on its form.
                 lastFront = Front()?.ModulePath ?? lastFront;
             }
@@ -734,11 +751,15 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         stamp = string.Empty;
         if (written && changes.FirstOrDefault(change => IsDocument(change.Path)) is { } drawn)
         {
-            document = FormDocument.From(drawn.Path, drawn.After!);
+            document = ProjectText.From(drawn.Path, drawn.After!);
         }
 
         return written;
     }
+
+    // Whether HexIDE lists modules that were written as often as it did, each with the text of its file.
+    private async Task<bool> HasRereadAsync(IReadOnlyCollection<string> code, int listed) =>
+        Listed(code).Count >= listed && (await UnsavedAsync(code)).Count == 0;
 
     // Whether a path is the document of the form shown, as against a module.
     private bool IsDocument(string path) => Form is { } shown && WorkspacePaths.Comparer.Equals(path, shown.DocumentPath);
@@ -779,7 +800,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             return false;
         }
 
-        document = FormDocument.From(shown.DocumentPath, bytes);
+        document = ProjectText.From(shown.DocumentPath, bytes);
         stamp = now;
         history.Clear();
         renames.Clear();

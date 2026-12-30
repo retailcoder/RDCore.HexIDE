@@ -1,3 +1,4 @@
+using System.Text;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using RDCore.SDK.Workspace;
@@ -67,10 +68,26 @@ internal sealed class OpenModules(IHexIdeHost host, Func<string, byte[]> read)
 
     /// <summary>
     /// Whether the text HexIDE holds of a module is its file's. What can't be compared, for HexIDE doesn't give its text or its file can't be read, isn't
-    /// known to be saved. A file is read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
+    /// known to be saved. A file is read as HexIDE reads a module, so the same bytes are the same text whatever their encoding, or as RDCore does, as
+    /// another HexIDE may.
     /// </summary>
     /// <param name="file">The module.</param>
     public async Task<bool> IsSavedAsync(AddinFileInfo file) =>
         await TextAsync(file) is { } held && ReadOrNull(file.FilePath) is { } bytes
-            && string.Equals(held.ReplaceLineEndings("\n"), Vb6TextFile.ReadDocument(bytes).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            && (IsSame(held, Vb6TextFile.ReadDocument(bytes).Text) || IsSame(held, AsRDCoreReads(file.FilePath, bytes)));
+
+    private static bool IsSame(string held, string? text) =>
+        string.Equals(held.ReplaceLineEndings("\n"), text?.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+    private static string? AsRDCoreReads(string path, byte[] bytes)
+    {
+        try
+        {
+            return ProjectText.From(path, bytes).Text;
+        }
+        catch (DecoderFallbackException)
+        {
+            return null;
+        }
+    }
 }
