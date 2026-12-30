@@ -129,7 +129,7 @@ internal sealed partial class FormDesignerViewModel
                 {
                     Uri = new Uri(document!.Path),
                     Text = document.Text,
-                    Control = control?.Control,
+                    Control = control?.Control is { } named ? Current(named) : null,
                     Event = eventName,
                 }, token);
             }

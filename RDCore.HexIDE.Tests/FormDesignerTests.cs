@@ -649,6 +649,118 @@ public sealed class FormDesignerTests
         Assert.AreEqual("go", server.Edited.Single().Action.Controls.Single().Name);
     }
 
+    // Renames a control in the document only: its Name and what names it as a container.
+    private DesignerRenameResult RenamingInDocument(string from, string to)
+    {
+        var lines = Boats.Split('\n');
+        var edits = lines.Index().SelectMany(line => new[] { $"Name=\"{from}\"", $"In=\"{from}\"" }
+            .Select(found => (At: line.Item.IndexOf(found, StringComparison.Ordinal), Found: found))
+            .Where(found => found.At >= 0)
+            .Select(found => new RefactorTextEdit
+            {
+                Range = new SourceRange(line.Index, found.At + found.Found.IndexOf('"') + 1, line.Index, found.At + found.Found.Length - 1),
+                NewText = to,
+            })).ToList();
+        return new DesignerRenameResult
+        {
+            Select = new DesignerControlName { Name = to },
+            Edit = new DesignerRenameEdit
+            {
+                DocumentChanges = [new DesignerDocumentChange { TextDocument = new DesignerDocumentVersion { Uri = new Uri(Document) }, Edits = edits }],
+            },
+        };
+    }
+
+    [TestMethod]
+    public async Task A_picture_asked_for_while_a_rename_is_under_way_leaves_the_renamed_control_selected()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        server.Rename = RenamingInDocument("ok", "go");
+        var answer = new TaskCompletionSource();
+        server.RenamesGoOn = answer.Task;
+
+        var renaming = designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go");
+        var scaling = designer.ScaleAsync(2);
+        await designer.LookAsync();
+        answer.SetResult();
+        await Task.WhenAll(renaming, scaling);
+
+        Assert.AreEqual("go", designer.Selected.Single().Control?.Name);
+        Assert.AreEqual("go", designer.PropertiesOf.Single().Name);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "moved while the rename is under way")]
+    [DataRow(true, DisplayName = "a drag that began before the rename's answer and ended after it")]
+    public async Task A_move_of_a_control_being_renamed_is_made_under_the_new_name(bool after)
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        server.Rename = RenamingInDocument("ok", "go");
+        var answer = new TaskCompletionSource();
+        server.RenamesGoOn = answer.Task;
+        var held = Control("ok");
+
+        var renaming = designer.RenameAsync(held.Control, "go");
+        if (after)
+        {
+            answer.SetResult();
+            await renaming;
+        }
+
+        var placing = designer.PlaceAsync([(held, new Rect(16, 8, 80, 24))]);
+        answer.TrySetResult();
+        await Task.WhenAll(renaming, placing);
+
+        Assert.AreEqual("go", server.Edited.Single().Action.Moves.Single().Control?.Name);
+        StringAssert.Contains(files.Text(Document), "Name=\"go\" Left=\"16\"");
+        Assert.AreEqual("go", designer.Selected.Single().Control?.Name);
+    }
+
+    [TestMethod]
+    public async Task A_control_added_to_or_a_handler_asked_of_a_control_being_renamed_names_it_as_it_is_then()
+    {
+        await designer.OpenAsync();
+        server.Rename = RenamingInDocument("fra", "box");
+        var answer = new TaskCompletionSource();
+        server.RenamesGoOn = answer.Task;
+        var held = Control("fra");
+
+        var renaming = designer.RenameAsync(held.Control, "box");
+        var adding = designer.AddAsync("Button", new Point(250, 100), null);
+        var handling = designer.GoToHandlerAsync(held);
+        answer.SetResult();
+        await Task.WhenAll(renaming, adding, handling);
+
+        Assert.AreEqual("box", server.Edited.Single().Action.Container?.Name);
+        Assert.AreEqual("box", server.HandlersAsked.Single().Control?.Name);
+    }
+
+    // The rename's own picture isn't drawn while another action waits.
+    [TestMethod]
+    public async Task What_is_inside_a_renamed_container_is_still_inside_it_and_its_page_is_kept_while_another_action_waits()
+    {
+        await designer.OpenAsync();
+        await designer.SelectPageAsync(Control("fra"), 2);
+        server.Rename = RenamingInDocument("fra", "box");
+        var answer = new TaskCompletionSource();
+        server.RenamesGoOn = answer.Task;
+        var edit = new TaskCompletionSource();
+        server.EditsGoOn = edit.Task;
+
+        var renaming = designer.RenameAsync(new DesignerControlName { Name = "fra" }, "box");
+        var placing = designer.PlaceAsync([(Control("ok"), new Rect(16, 8, 80, 24))]);
+        answer.SetResult();
+        await renaming;
+
+        Assert.AreEqual("box", Control("inner").Parent?.Name);
+        Assert.AreEqual(FormDesignerViewModel.InsideOf(Control("box")), designer.OriginOf(Control("inner")));
+        edit.SetResult();
+        await placing;
+        Assert.AreEqual(("box", 2), (server.Shown[^1].Pages.Single().Control?.Name, server.Shown[^1].Pages.Single().Page));
+    }
+
     [TestMethod]
     public async Task The_rename_box_names_the_control_selected_while_the_property_list_still_shows_another()
     {

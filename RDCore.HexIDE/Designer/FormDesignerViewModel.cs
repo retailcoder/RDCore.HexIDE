@@ -435,7 +435,8 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             ? (control, control.Control?.Name ?? Form?.Name ?? string.Empty)
             : null;
 
-    // A control as it is named now: what was listed before a rename still means the control.
+    // A control as it is named now: what was listed, drawn or held by a drag before a rename still means the control. Asked once the actions
+    // before have ended, as a rename under way is one of them.
     private DesignerControlName Current(DesignerControlName name)
     {
         for (var steps = 0; steps < renames.Count && Find(name) is null && renames.TryGetValue(name.Name, out var next); steps++)
@@ -452,7 +453,18 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         renames.Remove(to.Name);
         renames[from.Name] = to.Name;
         DesignerControlName Named(DesignerControlName name) => name.Name == from.Name ? name with { Name = to.Name } : name;
-        DesignerControl Same(DesignerControl control) => control.Control is { } name ? control with { Control = Named(name) } : control;
+        // What is inside it still is: the rename's picture isn't drawn while another action waits.
+        DesignerControl Same(DesignerControl control) => control with
+        {
+            Control = control.Control is { } name ? Named(name) : null,
+            Parent = control.Parent is { } parent ? Named(parent) : null,
+        };
+        foreach (var (name, page) in pages.Where(page => page.Key.Name == from.Name).ToList())
+        {
+            pages.Remove(name);
+            pages[Named(name)] = page;
+        }
+
         Controls = [.. Controls.Select(Same)];
         Selected = [.. Selected.Select(Same)];
         PropertiesOf = [.. PropertiesOf.Select(Named)];
@@ -535,7 +547,12 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     private Task<bool> ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
     {
-        action = action with { Controls = [.. action.Controls.Select(Current)] };
+        action = action with
+        {
+            Controls = [.. action.Controls.Select(Current)],
+            Moves = [.. action.Moves.Select(move => move.Control is { } moved ? move with { Control = Current(moved) } : move)],
+            Container = action.Container is { } container ? Current(container) : null,
+        };
         var answer = await server.DesignerEditAsync(new DesignerEditParams { Uri = new Uri(current.Path), Text = current.Text, Action = action }, token);
         if (answer.Problem is { } problem)
         {
