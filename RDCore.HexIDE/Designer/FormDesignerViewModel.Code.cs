@@ -245,6 +245,82 @@ internal sealed partial class FormDesignerViewModel
     }
 
     /// <summary>
+    /// Renames a control, or the form, with everything that names it, and saves every file the rename changes; whether it was. No module of the
+    /// project may have unsaved changes: the rename writes over the files it changes.
+    /// </summary>
+    /// <param name="control">The control; null for the form.</param>
+    /// <param name="newName">Its new name.</param>
+    public Task<bool> RenameAsync(DesignerControlName? control, string newName)
+    {
+        var shown = Form;
+        return ChangeAsync(async (server, current, token) =>
+        {
+            var open = host.Project.GetProjects();
+            if (open.FirstOrDefault(project => project.Files.Any(file => WorkspacePaths.Comparer.Equals(file.FilePath, shown!.ModulePath)))
+                is not { } project)
+            {
+                throw new RefusedException(Strings.DesignerNoForm);
+            }
+
+            if (await modules.UnsavedAsync(project, open) is { Count: > 0 } unsaved)
+            {
+                throw new RefusedException(Strings.DesignerSaveFirst(string.Join(", ", unsaved)));
+            }
+
+            // As the server is asked: a file that changes meanwhile isn't written.
+            var before = await Task.Run(() => project.Files.Select(file => file.FilePath).Distinct(WorkspacePaths.Comparer)
+                .ToDictionary(path => path, files.Read, WorkspacePaths.Comparer), token);
+            var answer = await server.DesignerRenameAsync(
+                new DesignerRenameParams { Uri = new Uri(current.Path), Text = current.Text, Control = control, NewName = newName }, token);
+            if (answer.Problem is { } problem)
+            {
+                throw new RefusedException(problem);
+            }
+
+            var made = new Dictionary<string, FileChange>(WorkspacePaths.Comparer);
+            foreach (var change in answer.Edit?.DocumentChanges ?? [])
+            {
+                // HexIDE has no edit that renames a file.
+                if (change.Kind is not null || change.TextDocument?.Uri is not { } uri || change.Edits is not { } edits)
+                {
+                    throw new RefusedException(Strings.DesignerCannotRenameFiles);
+                }
+
+                var path = uri.LocalPath;
+                var drawn = IsDocument(path);
+                var held = made.TryGetValue(path, out var earlier) ? earlier.After
+                    : drawn ? current.Bytes
+                    : before.TryGetValue(path, out var bytes) ? bytes
+                    : throw new RefusedException(Strings.DesignerCannotChange(Path.GetFileName(path)));
+                byte[] after;
+                if (drawn)
+                {
+                    var read = FormDocument.From(path, held);
+                    after = read.With(RefactorTextEdit.Apply(read.Text, edits)).Bytes;
+                }
+                else
+                {
+                    var (text, encoding, _) = Vb6TextFile.ReadDocument(held);
+                    after = Vb6TextFile.Encode(RefactorTextEdit.Apply(text, edits), encoding);
+                }
+
+                made[path] = new FileChange(path, earlier?.Before ?? held, after);
+            }
+
+            // Typed while the server was asked.
+            if (await modules.UnsavedAsync(project, host.Project.GetProjects()) is { Count: > 0 })
+            {
+                throw new RefusedException(Strings.DesignerCodeChanged);
+            }
+
+            FileChange[] written = [.. made.Values];
+            return written.Length == 0
+                ? null
+                : new Change(written, answer.Select is { } select ? [select] : [], () => history.Did(written));
+        });
+    }
+
+    /// <summary>
     /// Undoes this window's last action.
     /// </summary>
     public Task UndoAsync() => ChangeAsync(async (_, _, _) => history.CanUndo

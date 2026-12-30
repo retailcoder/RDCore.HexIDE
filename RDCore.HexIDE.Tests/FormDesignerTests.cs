@@ -499,6 +499,137 @@ public sealed class FormDesignerTests
         Assert.IsEmpty(designer.Events);
     }
 
+    // Renames ok to go: the document, and the procedure in the module.
+    private DesignerRenameResult Renaming(int? version = null)
+    {
+        files.Put(Module, "Private Sub ok_Click()\r\nEnd Sub\r\n");
+        static DesignerDocumentChange Change(string path, SourceRange range, string text, int? version) => new()
+        {
+            TextDocument = new DesignerDocumentVersion { Uri = new Uri(path), Version = version },
+            Edits = [new RefactorTextEdit { Range = range, NewText = text }],
+        };
+        return new DesignerRenameResult
+        {
+            Select = new DesignerControlName { Name = "go" },
+            Edit = new DesignerRenameEdit
+            {
+                DocumentChanges =
+                [
+                    Change(Document, new SourceRange(0, 14, 0, 16), "go", version),
+                    Change(Module, new SourceRange(0, 12, 0, 14), "go", version),
+                ],
+            },
+        };
+    }
+
+    [TestMethod]
+    public async Task A_rename_saves_every_file_it_changes_selects_the_new_name_and_is_undone_as_one_action()
+    {
+        await designer.OpenAsync();
+        server.Rename = Renaming();
+
+        Assert.IsTrue(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+
+        Assert.AreEqual(("ok", "go", Boats), (server.Renames[0].Control?.Name, server.Renames[0].NewName, server.Renames[0].Text));
+        StringAssert.Contains(files.Text(Document), "Name=\"go\"");
+        StringAssert.StartsWith(files.Text(Module), "Private Sub go_Click()");
+        CollectionAssert.AreEqual(new[] { Module }, reloaded);
+        Assert.AreEqual("go", designer.Selected.Single().Control?.Name);
+
+        await designer.UndoAsync();
+
+        Assert.AreEqual(Boats, files.Text(Document));
+        StringAssert.StartsWith(files.Text(Module), "Private Sub ok_Click()");
+    }
+
+    [TestMethod]
+    public async Task A_rename_is_not_asked_while_a_module_of_the_project_has_unsaved_changes()
+    {
+        await designer.OpenAsync();
+        server.Rename = Renaming();
+        typed["Main"] = Code + "' mine\r\n";
+
+        Assert.IsFalse(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+
+        Assert.IsEmpty(server.Renames);
+        Assert.AreEqual(Strings.DesignerSaveFirst("Main.bas"), designer.Status);
+    }
+
+    [TestMethod]
+    [DataRow("refused", DisplayName = "the server's refusal")]
+    [DataRow("files", DisplayName = "an edit that renames a file")]
+    [DataRow("typed", DisplayName = "typed while the server was asked")]
+    [DataRow("changed", DisplayName = "a module written while the server was asked")]
+    public async Task A_rename_that_can_t_be_made_whole_writes_nothing(string how)
+    {
+        await designer.OpenAsync();
+        server.Rename = Renaming();
+        var module = files.Text(Module);
+        switch (how)
+        {
+            case "refused":
+                server.Rename = new DesignerRenameResult { Problem = "go is taken" };
+                break;
+            case "files":
+                server.Rename = server.Rename with
+                {
+                    Edit = new DesignerRenameEdit
+                    {
+                        DocumentChanges = [.. server.Rename.Edit!.DocumentChanges,
+                            new DesignerDocumentChange { Kind = DesignerDocumentChange.RenameKind, OldUri = new Uri(Module), NewUri = new Uri(OtherModule) }],
+                    },
+                };
+                break;
+            case "typed":
+                server.Meanwhile = () => typed["Main"] = Code + "' mine\r\n";
+                break;
+            default:
+                server.Meanwhile = () => files.Put(Module, module += "' theirs\r\n");
+                break;
+        }
+
+        Assert.IsFalse(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+
+        Assert.AreEqual(Boats, files.Text(Document));
+        Assert.AreEqual(module, files.Text(Module));
+        Assert.IsEmpty(reloaded);
+        Assert.IsFalse(designer.CanUndo);
+        Assert.AreEqual(how switch { "refused" => "go is taken", "files" => Strings.DesignerCannotRenameFiles, _ => Strings.DesignerCodeChanged }, designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_rename_that_can_t_write_one_file_leaves_them_all_as_they_were()
+    {
+        await designer.OpenAsync();
+        server.Rename = Renaming();
+        var module = files.Text(Module);
+        files.Refuses = Module;
+
+        Assert.IsFalse(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+
+        Assert.AreEqual(Boats, files.Text(Document));
+        Assert.AreEqual(module, files.Text(Module));
+    }
+
+    [TestMethod]
+    public async Task A_rename_can_t_be_undone_once_its_code_changed_and_nothing_before_it_can()
+    {
+        await designer.OpenAsync();
+        await designer.AddAsync("Button", new Point(120, 70), null);
+        var added = files.Text(Document);
+        server.Rename = Renaming();
+        await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go");
+        var renamed = files.Text(Document);
+        typed["Boats"] = files.Text(Module) + "' mine\r\n";
+
+        await designer.UndoAsync();
+
+        Assert.AreEqual(renamed, files.Text(Document));
+        Assert.AreNotEqual(added, renamed);
+        Assert.AreEqual(Strings.DesignerCannotUndo, designer.Status);
+        Assert.IsFalse(designer.CanUndo);
+    }
+
     [TestMethod]
     public async Task A_font_is_set_whole_and_the_one_the_control_has_already_changes_nothing()
     {
