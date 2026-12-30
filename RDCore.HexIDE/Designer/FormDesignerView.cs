@@ -35,6 +35,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly DockPanel renaming = new() { IsVisible = false };
     private DesignerControl? renamed;
     private FormItem? renamedOn;
+    private (DesignerControlName? Control, IReadOnlyList<DesignerEvent> Events) listedEvents = (null, []);
     private readonly DesignSurface surface;
     private readonly ComboBox forms = new() { MinWidth = 140, Margin = new(2) };
     private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(2) };
@@ -306,8 +307,16 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     // The events of the control selected, or of the form: choosing one does what a double-click does.
     private void ShowEvents()
     {
-        eventList.Items.Clear();
         var control = designer.Selected is [var one] ? one : null;
+        events.IsEnabled = designer.Events.Count > 0;
+        // Left as it is while nothing differs: the menu may be open, the keyboard in it.
+        if (listedEvents.Control == control?.Control && listedEvents.Events.SequenceEqual(designer.Events))
+        {
+            return;
+        }
+
+        listedEvents = (control?.Control, designer.Events);
+        eventList.Items.Clear();
         foreach (var offered in designer.Events)
         {
             var item = new MenuItem
@@ -326,8 +335,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             item.Click += (_, _) => _ = designer.GoToHandlerAsync(control, offered.Name);
             eventList.Items.Add(item);
         }
-
-        events.IsEnabled = designer.Events.Count > 0;
     }
 
     private void Rename()
