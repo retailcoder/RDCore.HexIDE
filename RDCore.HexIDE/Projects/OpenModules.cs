@@ -65,9 +65,12 @@ internal sealed class OpenModules(IHexIdeHost host, Func<string, byte[]> read)
         }
     }
 
-    // What can't be compared, for HexIDE doesn't give its text or its file can't be read, isn't known to be saved.
-    // Read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
-    private async Task<bool> IsSavedAsync(AddinFileInfo file) =>
+    /// <summary>
+    /// Whether the text HexIDE holds of a module is its file's. What can't be compared, for HexIDE doesn't give its text or its file can't be read, isn't
+    /// known to be saved. A file is read as HexIDE reads a module, so the same bytes are the same text whatever their encoding.
+    /// </summary>
+    /// <param name="file">The module.</param>
+    public async Task<bool> IsSavedAsync(AddinFileInfo file) =>
         await TextAsync(file) is { } held && ReadOrNull(file.FilePath) is { } bytes
             && string.Equals(held.ReplaceLineEndings("\n"), Vb6TextFile.ReadDocument(bytes).Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
 }

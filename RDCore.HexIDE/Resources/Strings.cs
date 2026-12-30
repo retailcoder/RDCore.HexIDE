@@ -238,6 +238,51 @@ internal static class Strings
 
     public static string DesignerToolTip => Get(nameof(DesignerToolTip));
 
+    public static string DesignerCodeChanged => Get(nameof(DesignerCodeChanged));
+
+    // {0}: the module's name.
+    public static string DesignerCodeUnsaved(string module) => Format(nameof(DesignerCodeUnsaved), module);
+
+    // {0}: the files' names.
+    public static string DesignerSaveFirst(string files) => Format(nameof(DesignerSaveFirst), files);
+
+    public static string DesignerCannotRenameFiles => Get(nameof(DesignerCannotRenameFiles));
+
+    // {0}: the file's name.
+    public static string DesignerCannotChange(string file) => Format(nameof(DesignerCannotChange), file);
+
+    public static string DesignerCannotUndo => Get(nameof(DesignerCannotUndo));
+
+    public static string DesignerEvents => Get(nameof(DesignerEvents));
+
+    // {0}: the event's name.
+    public static string DesignerDefaultEvent(string name) => Format(nameof(DesignerDefaultEvent), name);
+
+    public static string DesignerRename => Get(nameof(DesignerRename));
+
+    // {0}: the control's or the form's name.
+    public static string DesignerNewName(string name) => Format(nameof(DesignerNewName), name);
+
+    public static string DesignerTabOrder => Get(nameof(DesignerTabOrder));
+
+    public static string DesignerFontButton => Get(nameof(DesignerFontButton));
+
+    public static string DesignerFontTitle => Get(nameof(DesignerFontTitle));
+
+    public static string DesignerFontName => Get(nameof(DesignerFontName));
+
+    public static string DesignerFontSize => Get(nameof(DesignerFontSize));
+
+    public static string DesignerFontBold => Get(nameof(DesignerFontBold));
+
+    public static string DesignerFontItalic => Get(nameof(DesignerFontItalic));
+
+    public static string DesignerFontUnderline => Get(nameof(DesignerFontUnderline));
+
+    public static string DesignerFontStrikethrough => Get(nameof(DesignerFontStrikethrough));
+
+    public static string DesignerFontSample => Get(nameof(DesignerFontSample));
+
     public static string TestsNotConnected => Get(nameof(TestsNotConnected));
 
     public static string TestsFinding => Get(nameof(TestsFinding));

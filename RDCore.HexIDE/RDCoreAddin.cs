@@ -79,7 +79,7 @@ public sealed class RDCoreAddin : IAddin
         portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
-        designer = new FormDesignerViewModel(host, () => server?.Designer, new FormFiles());
+        designer = new FormDesignerViewModel(host, () => server?.Designer, new FormFiles(), projectType.Reload);
         designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer));
         designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);

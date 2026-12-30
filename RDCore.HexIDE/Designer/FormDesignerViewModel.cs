@@ -46,7 +46,8 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="host">HexIDE: its projects and its code windows.</param>
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The forms' files.</param>
-internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files) : IDisposable
+internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files,
+    Action<IReadOnlySet<string>> reload) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
@@ -75,6 +76,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     public int Reading => reading;
 
     private int selection;
+    private readonly OpenModules modules = new(host, files.Read);
 
     /// <summary>
     /// Anything the window shows changed.
@@ -273,7 +275,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     {
         Selected = controls;
         Changed?.Invoke();
-        return ReadPropertiesAsync(form.Token);
+        return Task.WhenAll(ReadPropertiesAsync(form.Token), ReadEventsAsync(form.Token));
     }
 
     /// <summary>
@@ -424,85 +426,36 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         });
 
     /// <summary>
-    /// Undoes this window's last action.
+    /// Sets a font of controls, or of the form: the whole of it, of which the server writes what the document needs.
     /// </summary>
-    public Task UndoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
-        history.CanUndo ? new Change(history.Earlier, null, () => history.Undid(current.Text)) : null));
+    /// <param name="controls">The controls, as <see cref="PropertiesOf"/> had them when the user began; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="font">The font.</param>
+    public Task SetFontAsync(IReadOnlyList<DesignerControlName> controls, DesignerProperty property, DesignerFont font) => property.IsReadOnly || font == property.Font
+        ? Task.CompletedTask
+        : ActAsync(new DesignerAction { Kind = DesignerActionKind.Set, Controls = controls, Property = property.Name, Font = font });
 
     /// <summary>
-    /// Does the last undone action again.
+    /// Whether the picture shows the tab order.
     /// </summary>
-    public Task RedoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
-        history.CanRedo ? new Change(history.Later, null, () => history.Redid(current.Text)) : null));
-
-    /// <summary>
-    /// Shows the code that answers a control's usual event, or the form's, written first when there is none.
-    /// </summary>
-    /// <param name="control">The control; null for the form.</param>
-    public async Task GoToHandlerAsync(DesignerControl? control)
+    public bool ShowsTabOrder
     {
-        if (Form is not { } shown || !CanEdit || client() is not { } server)
+        get;
+        set
         {
-            return;
+            field = value;
+            Changed?.Invoke();
         }
-
-        await WithGateAsync(async token =>
-        {
-            if (await DropIfChangedAsync(shown, token))
-            {
-                return;
-            }
-
-            DesignerHandlerResult handler;
-            try
-            {
-                handler = await server.DesignerHandlerAsync(
-                    new DesignerHandlerParams { Uri = new Uri(document!.Path), Text = document.Text, Control = control?.Control }, token);
-            }
-            catch (RemoteMethodNotFoundException)
-            {
-                // A server may make changes and not know the event procedures: a double-click does nothing then.
-                return;
-            }
-
-            if (handler.Problem is { } problem)
-            {
-                Say(problem);
-                return;
-            }
-
-            foreach (var (uri, edits) in handler.Edit?.Changes ?? new Dictionary<string, IReadOnlyList<RefactorTextEdit>>())
-            {
-                if (!Uri.TryCreate(uri, UriKind.Absolute, out var changed) || ModuleAt(changed) is not { } module)
-                {
-                    Say(Strings.DesignerCannotOpenCode(shown.Name));
-                    return;
-                }
-
-                // HexIDE counts lines and columns from 1.
-                var applied = await host.Editor.TryApplyEdits(module.FileName, [.. edits.Select(edit => new AddinTextEdit(
-                    edit.Range.Start.Line + 1, edit.Range.Start.Character + 1, edit.Range.End.Line + 1, edit.Range.End.Character + 1, edit.NewText))],
-                    module.Project);
-                // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
-                await Task.Yield();
-                if (!applied.Succeeded)
-                {
-                    Say(Strings.DesignerCannotOpenCode(shown.Name));
-                    return;
-                }
-            }
-
-            if (handler.Uri is { } at && handler.Position is { } position)
-            {
-                var shownCode = ModuleAt(at) is { } module
-                    && (await host.Editor.TryNavigateTo(module.FileName, position.Line + 1, position.Character + 1, module.Project)).Succeeded;
-                await Task.Yield();
-                Say(shownCode ? string.Empty : Strings.DesignerCannotOpenCode(shown.Name));
-            }
-        });
     }
 
-    private Task ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
+    /// <summary>
+    /// The controls the Tab key stops at, each with its place in the order, while the tab order shows.
+    /// </summary>
+    public IReadOnlyList<DesignerControl> TabStops => ShowsTabOrder && CanReachCode
+        ? [.. Controls.Where(control => control is { IsShown: true, IsTabStop: true, TabIndex: not null })]
+        : [];
+
+    private Task<bool> ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
     {
         var answer = await server.DesignerEditAsync(new DesignerEditParams { Uri = new Uri(current.Path), Text = current.Text, Action = action }, token);
         if (answer.Problem is { } problem)
@@ -510,20 +463,25 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             throw new RefusedException(problem);
         }
 
-        return answer.Edits.Count == 0
-            ? null
-            : new Change(RefactorTextEdit.Apply(current.Text, answer.Edits), answer.Select, () => history.Did(current.Text));
+        if (answer.Edits.Count == 0)
+        {
+            return null;
+        }
+
+        FileChange[] made = [new(current.Path, current.Bytes, current.With(RefactorTextEdit.Apply(current.Text, answer.Edits)).Bytes)];
+        return new Change(made, answer.Select, () => history.Did(made));
     });
 
-    // A change of the form's text, saved at once. It is dropped when the file changed since the user saw it.
-    private async Task ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
+    // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it.
+    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
     {
         if (Form is not { } shown || !CanEdit || client() is not { } server)
         {
-            return;
+            return false;
         }
 
         var seen = reading;
+        var saved = false;
         actions++;
         try
         {
@@ -546,12 +504,17 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
                 {
                     if (await change(server, document!, token) is { } made)
                     {
-                        if (!await SaveAsync(document!.With(made.Text), token))
+                        if (!await WriteAsync(made.Files, token))
                         {
-                            await DropIfChangedAsync(shown, token);
+                            if (!await DropIfChangedAsync(shown, token))
+                            {
+                                Say(Strings.DesignerCodeChanged);
+                            }
+
                             return;
                         }
 
+                        saved = true;
                         made.Saved();
                         if (made.Select is { } select)
                         {
@@ -580,33 +543,68 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         {
             actions--;
         }
+
+        return saved;
     }
 
-    // Saves the document unless the file isn't what was read any more.
-    private async Task<bool> SaveAsync(FormDocument changed, CancellationToken token)
+    // Writes the files of an action, all of them or none; false when one isn't what the action was made on. HexIDE rereads the modules written.
+    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var read = document!;
-        var saved = await Task.Run(() =>
+        var written = await Task.Run(() =>
         {
-            if (!read.IsSameAs(files.Read(read.Path)))
+            if (!StillHold(changes))
             {
                 return false;
             }
 
-            files.Write(read.Path, changed.Bytes);
+            var done = new List<FileChange>();
+            try
+            {
+                foreach (var change in changes)
+                {
+                    files.Write(change.Path, change.After);
+                    done.Add(change);
+                }
+            }
+            catch
+            {
+                foreach (var change in done)
+                {
+                    files.Write(change.Path, change.Before);
+                }
+
+                throw;
+            }
+
             return true;
         }, CancellationToken.None);
-        // Another form may have been shown while the file was written: this one is saved, and is no longer this window's.
-        token.ThrowIfCancellationRequested();
-        stamp = string.Empty;
-        if (saved)
+        if (written)
         {
-            document = changed;
+            var modules = changes.Select(change => change.Path).Where(path => !IsDocument(path)).ToHashSet(WorkspacePaths.Comparer);
+            if (modules.Count > 0)
+            {
+                reload(modules);
+                // A window the reread closed brings another to the front: the designer stays on its form.
+                lastFront = Front()?.ModulePath ?? lastFront;
+            }
         }
 
-        return saved;
+        // Another form may have been shown while the files were written: they are saved, and are no longer this window's.
+        token.ThrowIfCancellationRequested();
+        stamp = string.Empty;
+        if (written && changes.FirstOrDefault(change => IsDocument(change.Path)) is { } drawn)
+        {
+            document = FormDocument.From(drawn.Path, drawn.After);
+        }
+
+        return written;
     }
+
+    private bool StillHold(IReadOnlyList<FileChange> changes) => changes.All(change => files.Read(change.Path).AsSpan().SequenceEqual(change.Before));
+
+    // Whether a path is the document of the form shown, as against a module.
+    private bool IsDocument(string path) => Form is { } shown && WorkspacePaths.Comparer.Equals(path, shown.DocumentPath);
 
     // The form is read and shown again when its file isn't what was read, and the action that found it so is dropped.
     private async Task<bool> DropIfChangedAsync(FormItem shown, CancellationToken token)
@@ -686,6 +684,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             ? Strings.DesignerError(answer.Errors[0].Range.Start.Line + 1, answer.Errors[0].Message)
             : string.Empty));
         await ReadPropertiesAsync(token);
+        await ReadEventsAsync(token);
     }
 
     // A server that doesn't know the toolbox makes no changes: the window shows the form, and that is all.
@@ -790,6 +789,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         Controls = [];
         Selected = [];
         Properties = [];
+        Events = [];
         Say(string.Empty);
     }
 
@@ -868,8 +868,8 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     /// <inheritdoc/>
     public void Dispose() => form.Cancel();
 
-    // A form's text once it changed, the controls to select then, and what the history does once it is saved.
-    private sealed record Change(string Text, IReadOnlyList<DesignerControlName>? Select, Action Saved);
+    // The files an action writes, the controls to select then, and what the history does once they are saved.
+    private sealed record Change(IReadOnlyList<FileChange> Files, IReadOnlyList<DesignerControlName>? Select, Action Saved);
 
     // The language server refused an action, and says why in the user's language.
     private sealed class RefusedException(string problem) : Exception(problem);

@@ -1,16 +1,29 @@
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
-/// The designer window's own Undo and Redo: the form's text before and after each finished action, as HexIDE's undo knows nothing of
-/// an add-in's window.
+/// A file an action of the designer writes: what it holds before the action and after it.
+/// </summary>
+/// <param name="Path">The file.</param>
+/// <param name="Before">Its bytes before.</param>
+/// <param name="After">Its bytes after.</param>
+internal sealed record FileChange(string Path, byte[] Before, byte[] After)
+{
+    /// <summary>
+    /// The change that takes this one back.
+    /// </summary>
+    public FileChange Reversed => new(Path, After, Before);
+}
+
+/// <summary>
+/// The designer window's own Undo and Redo: the files each finished action wrote, as HexIDE's undo knows nothing of an add-in's window.
 /// </summary>
 internal sealed class EditHistory
 {
     // A form can hold megabytes of pictures.
     private const int Longest = 100;
 
-    private readonly List<string> undo = [];
-    private readonly Stack<string> redo = new();
+    private readonly List<IReadOnlyList<FileChange>> undo = [];
+    private readonly Stack<IReadOnlyList<FileChange>> redo = new();
 
     /// <summary>
     /// Whether there is an action to undo.
@@ -23,44 +36,48 @@ internal sealed class EditHistory
     public bool CanRedo => redo.Count > 0;
 
     /// <summary>
-    /// The text the last action was made on.
+    /// The files of the last action.
     /// </summary>
-    public string Earlier => undo[^1];
+    public IReadOnlyList<FileChange> Earlier => undo[^1];
 
     /// <summary>
-    /// The text the last undone action made.
+    /// The files of the last undone action.
     /// </summary>
-    public string Later => redo.Peek();
+    public IReadOnlyList<FileChange> Later => redo.Peek();
 
     /// <summary>
     /// An action is saved: what was undone before it can't be done again.
     /// </summary>
-    /// <param name="before">The text it was made on.</param>
-    public void Did(string before)
+    /// <param name="action">The files it wrote.</param>
+    public void Did(IReadOnlyList<FileChange> action)
     {
         redo.Clear();
-        Push(before);
+        Push(action);
     }
 
     /// <summary>
-    /// <see cref="Earlier"/> is saved.
+    /// <see cref="Earlier"/> is taken back.
     /// </summary>
-    /// <param name="from">The text it replaced.</param>
-    public void Undid(string from)
+    public void Undid()
     {
+        redo.Push(undo[^1]);
         undo.RemoveAt(undo.Count - 1);
-        redo.Push(from);
     }
 
     /// <summary>
-    /// <see cref="Later"/> is saved.
+    /// <see cref="Later"/> is done again.
     /// </summary>
-    /// <param name="from">The text it replaced.</param>
-    public void Redid(string from)
-    {
-        redo.Pop();
-        Push(from);
-    }
+    public void Redid() => Push(redo.Pop());
+
+    /// <summary>
+    /// <see cref="Earlier"/> can't be taken back, and what came before it still can.
+    /// </summary>
+    public void ForgetEarlier() => undo.RemoveAt(undo.Count - 1);
+
+    /// <summary>
+    /// <see cref="Later"/> can't be done again.
+    /// </summary>
+    public void ForgetLater() => redo.Pop();
 
     /// <summary>
     /// Another program or another form changed the text: nothing earlier applies to it.
@@ -71,9 +88,9 @@ internal sealed class EditHistory
         redo.Clear();
     }
 
-    private void Push(string text)
+    private void Push(IReadOnlyList<FileChange> action)
     {
-        undo.Add(text);
+        undo.Add(action);
         if (undo.Count > Longest)
         {
             undo.RemoveAt(0);

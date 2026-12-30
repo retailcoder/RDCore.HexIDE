@@ -46,7 +46,38 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     /// </summary>
     public Task ShowsGoOn { get; set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// Whether it reaches the code: the events, the procedures and rename.
+    /// </summary>
+    public bool Code { get; set; } = true;
+
     public DesignerHandlerResult Handler { get; set; } = new();
+
+    /// <summary>
+    /// The events of whatever it is asked about.
+    /// </summary>
+    public IReadOnlyList<DesignerEvent> Events { get; set; } = [];
+
+    /// <summary>
+    /// What it answers a rename with.
+    /// </summary>
+    public DesignerRenameResult Rename { get; set; } = new();
+
+    /// <summary>
+    /// What happens while it works out a procedure or a rename.
+    /// </summary>
+    public Action Meanwhile { get; set; } = () => { };
+
+    public List<DesignerHandlerParams> HandlersAsked { get; } = [];
+
+    public List<DesignerEventsParams> EventsAsked { get; } = [];
+
+    public List<DesignerRenameParams> Renames { get; } = [];
+
+    /// <summary>
+    /// The tab order and whether the Tab key stops, by control.
+    /// </summary>
+    public Dictionary<string, (int Index, bool Stops)> Stops { get; set; } = [];
 
     public List<DesignerShowParams> Shown { get; } = [];
 
@@ -99,8 +130,17 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 var edit = Edited[^1];
                 await EditsGoOn.WaitAsync(cancellationToken);
                 return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : Edit(edit));
-            case RDCorePlatformProtocol.DesignerHandler when Edits:
+            case RDCorePlatformProtocol.DesignerHandler when Edits && Code:
+                HandlersAsked.Add(Read<DesignerHandlerParams>(parameters));
+                Meanwhile();
                 return Write(Handler);
+            case RDCorePlatformProtocol.DesignerEvents when Code:
+                EventsAsked.Add(Read<DesignerEventsParams>(parameters));
+                return Write(new DesignerEventsResult { Events = Events });
+            case RDCorePlatformProtocol.DesignerRename when Code:
+                Renames.Add(Read<DesignerRenameParams>(parameters));
+                Meanwhile();
+                return Write(Rename);
             default:
                 throw await UnknownAsync(method);
         }
@@ -122,7 +162,9 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                     IsContainer = true,
                     CanResize = true,
                 },
-                .. Element().Matches(request.Text).Select(ControlOf),
+                .. Element().Matches(request.Text).Select(ControlOf).Select(control => Stops.TryGetValue(control.Control!.Name, out var stop)
+                    ? control with { TabIndex = stop.Index, IsTabStop = stop.Stops }
+                    : control),
             ],
         };
 

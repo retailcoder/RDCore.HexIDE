@@ -31,7 +31,32 @@ public sealed class FormDesignerTests
     private readonly IHexIdeHost host = Substitute.For<IHexIdeHost>();
     private readonly MemoryFiles files = new();
     private readonly FormDesignerViewModel designer;
+    private readonly List<string> reloaded = [];
     private RDCorePlatformClient? client;
+
+    // The modules' files, and HexIDE: the text its windows hold where it isn't the file's.
+    private const string Code = "Option Explicit\r\n\r\nPrivate Sub Form_Load()\r\nEnd Sub\r\n";
+    private readonly Dictionary<string, string> typed = [];
+
+    private void Editor()
+    {
+        foreach (var module in new[] { "Main", "Boats", "Crew" })
+        {
+            files.Put(ModulePath(module), Code);
+        }
+
+        host.Editor.TryGetDocument(Arg.Any<string>(), Arg.Any<string?>()).Returns(call =>
+        {
+            var name = call.ArgAt<string>(0);
+            return new AddinDocumentResult(new AddinDocument(name, ModulePath(name), Held(name), AddinDocumentKind.Module, "Work"));
+        });
+        host.Editor.TryNavigateTo(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>()).Returns(new AddinEditResult(true));
+        host.Editor.TryApplyEdits(Arg.Any<string>(), Arg.Any<IReadOnlyList<AddinTextEdit>>(), Arg.Any<string?>()).Returns(new AddinEditResult(true));
+    }
+
+    private static string ModulePath(string name) => Path.Combine(Root, name == "Main" ? "Main.bas" : $"{name}.rdform");
+
+    private string Held(string name) => typed.TryGetValue(name, out var text) ? text : files.Text(ModulePath(name));
 
     public FormDesignerTests()
     {
@@ -46,8 +71,9 @@ public sealed class FormDesignerTests
             new AddinFileInfo("Boats", Module, AddinDocumentKind.Module, "Work"),
             new AddinFileInfo("Crew", OtherModule, AddinDocumentKind.Module, "Work"),
         ])]);
+        Editor();
         Front(null);
-        designer = new FormDesignerViewModel(host, () => client, files);
+        designer = new FormDesignerViewModel(host, () => client, files, paths => reloaded.AddRange(paths));
     }
 
     private void Front(string? path) => host.Editor.GetActiveDocument()
@@ -339,44 +365,164 @@ public sealed class FormDesignerTests
         CollectionAssert.AreEqual(new[] { "fra", "ok" }, designer.Movable.Select(control => control.Control?.Name).ToArray());
     }
 
+    // The procedure the server writes after the module's last one, and where the caret goes then.
+    private const string Written = "\r\nPrivate Sub ok_Click()\r\n    \r\nEnd Sub\r\n";
+
+    private static DesignerHandlerResult Procedure(string module = "Boats") => new()
+    {
+        Uri = new Uri(ModulePath(module)),
+        Position = new SourcePosition(6, 4),
+        Edit = new DesignerWorkspaceEdit
+        {
+            Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>
+            {
+                [new Uri(ModulePath(module)).AbsoluteUri] = [new RefactorTextEdit { Range = new SourceRange(4, 0, 4, 0), NewText = Written }],
+            },
+        },
+    };
+
     [TestMethod]
-    public async Task A_handler_is_written_in_the_form_s_module_and_shown_counted_from_1()
+    public async Task A_procedure_in_a_saved_module_is_written_to_its_file_which_HexIDE_rereads_and_shown_and_Undo_takes_it_out()
     {
         await designer.OpenAsync();
-        IReadOnlyList<AddinTextEdit>? written = null;
-        host.Editor.TryApplyEdits("Boats", Arg.Do<IReadOnlyList<AddinTextEdit>>(edits => written = edits), "Work").Returns(new AddinEditResult(true));
-        host.Editor.TryNavigateTo("Boats", 6, 5, "Work").Returns(new AddinEditResult(true));
-        server.Handler = new DesignerHandlerResult
-        {
-            Uri = new Uri(Module),
-            Position = new SourcePosition(5, 4),
-            Edit = new DesignerWorkspaceEdit
-            {
-                Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>
-                {
-                    [new Uri(Module).AbsoluteUri] = [new RefactorTextEdit { Range = new SourceRange(4, 0, 4, 0), NewText = "Private Sub ok_Click()" }],
-                },
-            },
-        };
+        server.Handler = Procedure();
+
+        await designer.GoToHandlerAsync(Control("ok"), "Change");
+
+        Assert.AreEqual(("ok", "Change"), (server.HandlersAsked.Single().Control?.Name, server.HandlersAsked.Single().Event));
+        Assert.AreEqual(Code + Written, files.Text(Module));
+        CollectionAssert.AreEqual(new[] { Module }, reloaded);
+        await host.Editor.Received(1).TryNavigateTo("Boats", 7, 5, "Work");
+        await host.Editor.DidNotReceiveWithAnyArgs().TryApplyEdits(default!, default!, default);
+        Assert.AreEqual("", designer.Status);
+
+        await designer.UndoAsync();
+        Assert.AreEqual(Code, files.Text(Module));
+        Assert.AreEqual(Boats, files.Text(Document));
+        await designer.RedoAsync();
+        Assert.AreEqual(Code + Written, files.Text(Module));
+    }
+
+    [TestMethod]
+    public async Task A_module_with_unsaved_changes_gets_the_procedure_typed_in_and_its_file_is_left_alone()
+    {
+        await designer.OpenAsync();
+        typed["Boats"] = Code.Replace("Explicit", "Explicit\r\n' mine");
+        server.Handler = Procedure();
 
         await designer.GoToHandlerAsync(Control("ok"));
 
-        Assert.AreEqual(new AddinTextEdit(5, 1, 5, 1, "Private Sub ok_Click()"), written?.Single());
-        await host.Editor.Received(1).TryNavigateTo("Boats", 6, 5, "Work");
-        Assert.AreEqual("", designer.Status);
+        await host.Editor.Received(1).TryApplyEdits("Boats",
+            Arg.Is<IReadOnlyList<AddinTextEdit>>(edits => edits.Single() == new AddinTextEdit(5, 1, 5, 1, Written)), "Work");
+        Assert.AreEqual(Code, files.Text(Module));
+        Assert.IsEmpty(reloaded);
+        Assert.AreEqual(Strings.DesignerCodeUnsaved("Boats"), designer.Status);
+        Assert.IsFalse(designer.CanUndo, "HexIDE's own undo has it");
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "typed while the server was asked")]
+    [DataRow(false, DisplayName = "an edit that would replace typed text")]
+    public async Task Nothing_typed_is_written_over(bool meanwhile)
+    {
+        await designer.OpenAsync();
+        typed["Boats"] = Code + "' mine\r\n";
+        server.Handler = Procedure();
+        if (meanwhile)
+        {
+            server.Meanwhile = () => typed["Boats"] += "' more\r\n";
+        }
+        else
+        {
+            var replaces = new RefactorTextEdit { Range = new SourceRange(0, 0, 1, 0), NewText = Written };
+            server.Handler = server.Handler with
+            {
+                Edit = new DesignerWorkspaceEdit
+                {
+                    Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>> { [new Uri(Module).AbsoluteUri] = [replaces] },
+                },
+            };
+        }
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        await host.Editor.DidNotReceiveWithAnyArgs().TryApplyEdits(default!, default!, default);
+        Assert.AreEqual(Code, files.Text(Module));
+        Assert.AreEqual(Strings.DesignerCodeChanged, designer.Status);
+    }
+
+    [TestMethod]
+    public async Task A_procedure_that_was_edited_since_can_t_be_undone_and_the_form_s_earlier_actions_still_can()
+    {
+        await designer.OpenAsync();
+        await designer.AddAsync("Button", new Point(120, 70), null);
+        server.Handler = Procedure();
+        await designer.GoToHandlerAsync(Control("ok"));
+        files.Put(Module, Code + "' theirs\r\n");
+
+        await designer.UndoAsync();
+
+        Assert.AreEqual(Code + "' theirs\r\n", files.Text(Module));
+        Assert.AreEqual(Strings.DesignerCannotUndo, designer.Status);
+        await designer.UndoAsync();
+        Assert.AreEqual(Boats, files.Text(Document));
     }
 
     [TestMethod]
     public async Task A_double_click_does_nothing_when_the_server_does_not_know_the_event_procedures()
     {
+        server.Code = false;
         await designer.OpenAsync();
-        server.Failures[RDCorePlatformProtocol.DesignerHandler] = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerHandler);
 
         await designer.GoToHandlerAsync(Control("ok"));
 
         Assert.AreEqual("", designer.Status);
         Assert.IsTrue(designer.CanEdit);
+        Assert.IsFalse(designer.CanReachCode);
+        Assert.IsEmpty(designer.Events);
         await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+    }
+
+    [TestMethod]
+    public async Task The_events_are_those_of_the_one_control_selected_or_of_the_form_and_several_selected_have_none()
+    {
+        server.Events = [new DesignerEvent { Name = "Click", IsDefault = true }];
+        await designer.OpenAsync();
+        Assert.IsTrue(designer.CanReachCode);
+        Assert.IsNull(server.EventsAsked[^1].Control);
+
+        await designer.SelectAsync([Control("ok")]);
+        Assert.AreEqual("ok", server.EventsAsked[^1].Control?.Name);
+        Assert.HasCount(1, designer.Events);
+
+        await designer.SelectAsync([Control("ok"), Control("fra")]);
+        Assert.IsEmpty(designer.Events);
+    }
+
+    [TestMethod]
+    public async Task A_font_is_set_whole_and_the_one_the_control_has_already_changes_nothing()
+    {
+        await designer.OpenAsync();
+        var font = new DesignerFont { Name = "Arial", Size = 8.25, Weight = 400 };
+        var property = new DesignerProperty { Name = "Font", Editor = DesignerEditor.Font, Font = font };
+
+        await designer.SetFontAsync([], property, font);
+        Assert.IsEmpty(server.Edited);
+
+        await designer.SetFontAsync([], property, font with { Weight = 700, IsBold = true });
+        Assert.AreEqual(("Font", 700, null), (server.Edited.Single().Action.Property, server.Edited.Single().Action.Font?.Weight, server.Edited.Single().Action.Value));
+    }
+
+    [TestMethod]
+    public async Task The_tab_order_shows_the_controls_the_Tab_key_stops_at_while_it_is_on()
+    {
+        server.Stops = new() { ["ok"] = (0, true), ["fra"] = (1, false), ["inner"] = (2, true) };
+        await designer.OpenAsync();
+        Assert.IsEmpty(designer.TabStops);
+
+        designer.ShowsTabOrder = true;
+
+        CollectionAssert.AreEqual(new[] { "ok", "inner" }, designer.TabStops.Select(control => control.Control?.Name).ToArray());
     }
 
     [TestMethod]
@@ -611,8 +757,15 @@ public sealed class FormDesignerTests
 
         public byte[] Read(string path) => contents.TryGetValue(path, out var bytes) ? bytes : throw new FileNotFoundException("no file", path);
 
+        public string? Refuses { get; set; }
+
         public void Write(string path, byte[] bytes)
         {
+            if (path == Refuses)
+            {
+                throw new IOException("the disk is full");
+            }
+
             contents[path] = bytes;
             writes[path] = writes.GetValueOrDefault(path) + 1;
         }

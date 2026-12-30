@@ -1,0 +1,282 @@
+using HexIDE.Addins;
+using HexIDE.IDE;
+using RDCore.HexIDE.Projects;
+using RDCore.HexIDE.Resources;
+using RDCore.SDK.Client;
+using RDCore.SDK.Platform.Protocol;
+using RDCore.SDK.Workspace;
+using StreamJsonRpc;
+
+namespace RDCore.HexIDE.Designer;
+
+// What reaches the code: the events of a control and their procedures, rename, and Undo and Redo, which may have code to take back.
+internal sealed partial class FormDesignerViewModel
+{
+    // The client whose server answers the events, and the one whose server doesn't: a server of version 3 answers them, the procedures and rename.
+    private RDCorePlatformClient? reachesCode;
+    private RDCorePlatformClient? noCode;
+    private int eventsAsked;
+
+    /// <summary>
+    /// The events of the control selected, or of the form; none while several controls are.
+    /// </summary>
+    public IReadOnlyList<DesignerEvent> Events { get; private set; } = [];
+
+    /// <summary>
+    /// Whether the language server reaches the code: the events, their procedures, rename and the tab order.
+    /// </summary>
+    public bool CanReachCode => document is not null && client() is { } server && server == reachesCode;
+
+    /// <summary>
+    /// Reads the events again: a procedure may have been written or removed since, which HexIDE doesn't say.
+    /// </summary>
+    public Task RefreshEventsAsync() => ReadEventsAsync(form.Token);
+
+    private async Task ReadEventsAsync(CancellationToken token)
+    {
+        var asked = ++eventsAsked;
+        if (document is not { } current || client() is not { } server || server == noCode)
+        {
+            return;
+        }
+
+        if (Selected.Count > 1)
+        {
+            Events = [];
+            Changed?.Invoke();
+            return;
+        }
+
+        try
+        {
+            var answer = await server.DesignerEventsAsync(
+                new DesignerEventsParams { Uri = new Uri(current.Path), Text = current.Text, Control = Selected is [var one] ? one.Control : null }, token);
+            // Another selection, or another text, was asked for meanwhile.
+            if (asked == eventsAsked && !token.IsCancellationRequested)
+            {
+                reachesCode = server;
+                Events = answer.Events;
+                if (answer.Problem is { } problem)
+                {
+                    Status = problem;
+                }
+
+                Changed?.Invoke();
+            }
+        }
+        catch (RemoteMethodNotFoundException)
+        {
+            noCode = server;
+            Events = [];
+            Changed?.Invoke();
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            Say(ReasonOf(ex));
+        }
+        catch (OperationCanceledException)
+        {
+            // Another form is shown.
+        }
+    }
+
+    /// <summary>
+    /// Shows the procedure that handles an event of a control, or of the form, written first when there is none. A module HexIDE has no unsaved
+    /// changes to is saved with it; one that has some keeps them, and the procedure is unsaved with them.
+    /// </summary>
+    /// <param name="control">The control; null for the form.</param>
+    /// <param name="eventName">The event; null for the usual one of the control's class.</param>
+    public async Task GoToHandlerAsync(DesignerControl? control, string? eventName = null)
+    {
+        if (Form is not { } shown || !CanEdit || client() is not { } server)
+        {
+            return;
+        }
+
+        await WithGateAsync(async token =>
+        {
+            if (await DropIfChangedAsync(shown, token))
+            {
+                return;
+            }
+
+            if (ModuleAt(new Uri(shown.ModulePath)) is not { } module)
+            {
+                Say(Strings.DesignerCannotOpenCode(shown.Name));
+                return;
+            }
+
+            var saved = (await UnsavedAsync([module.FilePath])).Count == 0;
+            // The server reads a module as an open window has it, and one without a window from its file.
+            if (!saved && !await NavigateAsync(module, 1, 1))
+            {
+                Say(Strings.DesignerCannotOpenCode(shown.Name));
+                return;
+            }
+
+            var held = await modules.TextAsync(module);
+            if (held is null)
+            {
+                Say(Strings.DesignerCannotOpenCode(shown.Name));
+                return;
+            }
+
+            var bytes = await Task.Run(() => files.Read(module.FilePath), token);
+            DesignerHandlerResult handler;
+            try
+            {
+                handler = await server.DesignerHandlerAsync(new DesignerHandlerParams
+                {
+                    Uri = new Uri(document!.Path),
+                    Text = document.Text,
+                    Control = control?.Control,
+                    Event = eventName,
+                }, token);
+            }
+            catch (RemoteMethodNotFoundException)
+            {
+                // A server may make changes and not know the event procedures: a double-click does nothing then.
+                return;
+            }
+
+            if (handler.Problem is { } problem)
+            {
+                Say(problem);
+                return;
+            }
+
+            var unsaved = false;
+            if (handler.Edit?.Changes is { Count: > 0 } changes)
+            {
+                if (changes.Count != 1 || !Uri.TryCreate(changes.Keys.Single(), UriKind.Absolute, out var changed)
+                    || !WorkspacePaths.Comparer.Equals(changed.LocalPath, module.FilePath))
+                {
+                    Say(Strings.DesignerCannotOpenCode(shown.Name));
+                    return;
+                }
+
+                var edits = changes.Values.Single();
+                // What was typed since the server was asked isn't in what it answers.
+                if (await modules.TextAsync(module) != held)
+                {
+                    Say(Strings.DesignerCodeChanged);
+                    return;
+                }
+
+                if (saved)
+                {
+                    var (text, encoding, _) = Vb6TextFile.ReadDocument(bytes);
+                    FileChange[] made = [new(module.FilePath, bytes, Vb6TextFile.Encode(RefactorTextEdit.Apply(text, edits), encoding))];
+                    if (!await WriteAsync(made, token))
+                    {
+                        Say(Strings.DesignerCodeChanged);
+                        return;
+                    }
+
+                    history.Did(made);
+                }
+                else
+                {
+                    if (!await TypeAsync(module, held, edits))
+                    {
+                        return;
+                    }
+
+                    unsaved = true;
+                }
+            }
+
+            if (handler.Position is { } position)
+            {
+                var shownCode = await NavigateAsync(module, position.Line + 1, position.Character + 1);
+                Say(!shownCode ? Strings.DesignerCannotOpenCode(shown.Name) : unsaved ? Strings.DesignerCodeUnsaved(module.FileName) : string.Empty);
+            }
+
+            Changed?.Invoke();
+            await ReadEventsAsync(token);
+        });
+    }
+
+    // Types a procedure into a module that has unsaved changes. Nothing that was typed is replaced: the edits may only add.
+    private async Task<bool> TypeAsync(AddinFileInfo module, string held, IReadOnlyList<RefactorTextEdit> edits)
+    {
+        static string Ink(string text) => string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
+        if (Ink(RefactorTextEdit.Apply(held, [.. edits.Select(edit => new RefactorTextEdit { Range = edit.Range, NewText = string.Empty })])) != Ink(held))
+        {
+            Say(Strings.DesignerCodeChanged);
+            return false;
+        }
+
+        // HexIDE counts lines and columns from 1.
+        var applied = await host.Editor.TryApplyEdits(module.FileName, [.. edits.Select(edit => new AddinTextEdit(
+            edit.Range.Start.Line + 1, edit.Range.Start.Character + 1, edit.Range.End.Line + 1, edit.Range.End.Character + 1, edit.NewText))],
+            module.Project);
+        // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
+        await Task.Yield();
+        if (!applied.Succeeded)
+        {
+            Say(Strings.DesignerCannotOpenCode(module.FileName));
+        }
+
+        return applied.Succeeded;
+    }
+
+    private async Task<bool> NavigateAsync(AddinFileInfo module, int line, int column)
+    {
+        var reached = (await host.Editor.TryNavigateTo(module.FileName, line, column, module.Project)).Succeeded;
+        await Task.Yield();
+        return reached;
+    }
+
+    // The names of the modules at these paths whose text HexIDE holds isn't their file's, in whichever open project has them.
+    private async Task<IReadOnlyList<string>> UnsavedAsync(IReadOnlyCollection<string> paths)
+    {
+        var unsaved = new List<string>();
+        foreach (var file in host.Project.GetProjects().SelectMany(project => project.Files)
+            .Where(file => paths.Contains(file.FilePath, WorkspacePaths.Comparer)))
+        {
+            if (!await modules.IsSavedAsync(file) && !unsaved.Contains(file.FileName))
+            {
+                unsaved.Add(file.FileName);
+            }
+        }
+
+        return unsaved;
+    }
+
+    /// <summary>
+    /// Undoes this window's last action.
+    /// </summary>
+    public Task UndoAsync() => ChangeAsync(async (_, _, _) => history.CanUndo
+        ? await ReplayAsync(history.Earlier, [.. history.Earlier.Select(change => change.Reversed)], history.Undid, history.ForgetEarlier)
+        : null);
+
+    /// <summary>
+    /// Does the last undone action again.
+    /// </summary>
+    public Task RedoAsync() => ChangeAsync(async (_, _, _) => history.CanRedo
+        ? await ReplayAsync(history.Later, history.Later, history.Redid, history.ForgetLater)
+        : null);
+
+    // An action of the history, taken back or done again, while the files are still what it left.
+    private async Task<Change?> ReplayAsync(IReadOnlyList<FileChange> action, IReadOnlyList<FileChange> writes, Action replayed, Action forget)
+    {
+        var code = action.Select(change => change.Path).Where(path => !IsDocument(path)).ToList();
+        if ((await UnsavedAsync(code)).Count > 0 || !await Task.Run(() => StillHold(writes)))
+        {
+            // The code is the user's now. An action that changed the form too has nothing earlier that applies to it.
+            if (action.Any(change => IsDocument(change.Path)))
+            {
+                history.Clear();
+            }
+            else
+            {
+                forget();
+            }
+
+            throw new RefusedException(Strings.DesignerCannotUndo);
+        }
+
+        return new Change(writes, null, replayed);
+    }
+}
