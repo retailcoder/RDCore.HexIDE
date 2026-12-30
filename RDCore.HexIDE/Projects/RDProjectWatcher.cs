@@ -545,6 +545,17 @@ internal sealed class RDCoreProjectType(IUserPrompts prompts, TimeProvider? time
         }
     }
 
+    /// <summary>
+    /// Has HexIDE told now what the projects' files say, without waiting for the file system's report.
+    /// </summary>
+    public void Refresh()
+    {
+        foreach (var watcher in watchers.Keys)
+        {
+            watcher.Reread();
+        }
+    }
+
     /// <summary>The projects being followed.</summary>
     public int Watching => watchers.Count;
 

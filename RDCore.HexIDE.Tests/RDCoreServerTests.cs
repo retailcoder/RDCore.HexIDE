@@ -3,6 +3,7 @@ using System.Text.Json;
 using HexIDE.Addins;
 using HexIDE.Lsp;
 using NSubstitute;
+using RDCore.HexIDE.Designer;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
@@ -12,6 +13,7 @@ using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Semantics.Refactoring;
 using RDCore.UnitTesting.Protocol;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -165,6 +167,41 @@ public sealed class RDCoreServerTests : IDisposable
         Assert.IsNull(server.Connection);
     }
 
+    // The server answers the designer's version with initialize, which an add-in doesn't see: it has the request for a new form, or it hasn't.
+    [TestMethod]
+    [DataRow("answers", true)]
+    [DataRow("refuses", true)]
+    [DataRow("lacks", false)]
+    public async Task New_Form_is_in_the_Add_Ins_menu_and_the_commands_while_the_server_of_an_open_project_makes_forms(string newForm, bool offered)
+    {
+        using var server = Server(BuiltPlatform());
+        var item = Substitute.For<IDisposable>();
+        var command = Substitute.For<IDisposable>();
+        AddinTitle? title = null;
+        host.Menus.Add("AddIns", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(item);
+        host.RegisterCommand(NewFormMenu.CommandId, Arg.Any<AddinTitle>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Any<Func<bool>?>()).Returns(command);
+        using var menu = new NewFormMenu(host, server, () => { }, change => change());
+        await server.ProjectLoadedAsync(ProjectFile());
+        var unknown = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerNewForm);
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        connection.IsRunning.Returns(true);
+        if (newForm != "answers")
+        {
+            connection.RequestAsync(RDCorePlatformProtocol.DesignerNewForm, Arg.Any<JsonElement?>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromException<JsonElement?>(newForm == "lacks" ? unknown : new RemoteInvocationException("no folder", -32000, errorData: null)));
+        }
+
+        Assert.IsNull(title, "nothing is offered before the server has answered");
+        await registered!.AfterStart!(connection, TestContext.CancellationToken);
+
+        Assert.AreEqual(offered, server.MakesForms);
+        Assert.AreEqual(offered ? ("New Form...", "Nouveau formulaire...") : default, (title?.Text, title?.Translations?["fr"]));
+        server.ProjectUnloaded(ProjectFile());
+        Assert.IsFalse(server.MakesForms);
+        item.Received(offered ? 1 : 0).Dispose();
+        command.Received(offered ? 1 : 0).Dispose();
+    }
+
     [TestMethod]
     public async Task After_each_start_the_add_in_says_hello_to_the_platform_over_HexIDE_s_connection()
     {
@@ -185,8 +222,15 @@ public sealed class RDCoreServerTests : IDisposable
         using var server = Server(BuiltPlatform());
         await server.ProjectLoadedAsync(ProjectFile());
         JsonElement? hello = null;
-        connection.RequestAsync(RDCorePlatformProtocol.PlatformInitialize, Arg.Do<JsonElement?>(sent => hello = sent?.Clone()), default, default)
-            .ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(call =>
+        {
+            if (call.ArgAt<string>(0) == RDCorePlatformProtocol.PlatformInitialize)
+            {
+                hello = call.ArgAt<JsonElement?>(1)?.Clone();
+            }
+
+            return JsonDocument.Parse("{}").RootElement;
+        });
         JsonElement? stored = null;
         connection.SetSettingsAsync(Arg.Do<JsonElement>(settings => stored = settings.Clone()), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 

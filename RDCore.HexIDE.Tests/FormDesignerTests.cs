@@ -32,6 +32,7 @@ public sealed class FormDesignerTests
     private readonly MemoryFiles files = new();
     private readonly FormDesignerViewModel designer;
     private readonly List<string> reloaded = [];
+    private int refreshed;
     private RDCorePlatformClient? client;
 
     // The modules' files, and HexIDE: the text its windows hold where it isn't the file's.
@@ -73,7 +74,7 @@ public sealed class FormDesignerTests
         ])]);
         Editor();
         Front(null);
-        designer = new FormDesignerViewModel(host, () => client, files, paths => reloaded.AddRange(paths));
+        designer = new FormDesignerViewModel(host, () => client, files, paths => reloaded.AddRange(paths), () => refreshed++);
     }
 
     private void Front(string? path) => host.Editor.GetActiveDocument()
@@ -1080,7 +1081,92 @@ public sealed class FormDesignerTests
     }
 
     // The forms' files, whose stamps count their writes.
-    private sealed class MemoryFiles : IFormFiles
+    private static readonly string NewModule = Path.Combine(Root, "Form1.rdform");
+    private static readonly string NewDocument = Path.Combine(Root, "Form1.xaml");
+
+    // Form1's files as New Form has just created them, listed by HexIDE beside the others.
+    private async Task<FileChange[]> OpenNewFormAsync()
+    {
+        files.Put(NewModule, Code);
+        files.Put(NewDocument, "<!-- new -->\n");
+        var project = host.Project.GetProjects()[0];
+        host.Project.GetProjects().Returns([project with { Files = [.. project.Files, new AddinFileInfo("Form1", NewModule, AddinDocumentKind.Module, "Work")] }]);
+        FileChange[] made = [new(NewModule, null, files.Bytes(NewModule)), new(NewDocument, null, files.Bytes(NewDocument))];
+        Front(Module);
+        await designer.OpenNewAsync(NewModule, made);
+        return made;
+    }
+
+    [TestMethod]
+    public async Task A_new_form_is_shown_and_Undo_deletes_both_its_files_tells_the_server_and_leaves_the_form()
+    {
+        await OpenNewFormAsync();
+        await designer.LookAsync();
+        Assert.AreEqual("Form1", designer.Form?.Name, "the code in front doesn't take the window from the new form");
+        await designer.AddAsync("Button", new Point(1, 1), null);
+
+        await designer.UndoAsync();
+        Assert.IsTrue(files.Exists(NewDocument), "the first Undo takes the button back");
+        Assert.IsEmpty(server.FilesReported);
+        await designer.UndoAsync();
+
+        Assert.IsFalse(files.Exists(NewModule) || files.Exists(NewDocument));
+        CollectionAssert.AreEqual(new[] { new Uri(NewModule), new Uri(NewDocument) }, server.FilesReported.Single().Deleted.ToArray());
+        Assert.IsEmpty(server.FilesReported.Single().Created);
+        Assert.IsNull(designer.Form);
+        Assert.AreEqual(1, refreshed);
+        Assert.IsEmpty(reloaded, "a deleted module isn't read again");
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    [DataRow("document")]
+    [DataRow("module")]
+    [DataRow("typed")]
+    public async Task A_new_form_that_changed_since_is_not_deleted_by_Undo(string changed)
+    {
+        await OpenNewFormAsync();
+        switch (changed)
+        {
+            case "document":
+                files.Put(NewDocument, "<!-- mine -->\n");
+                break;
+            case "module":
+                files.Put(NewModule, Code + "' mine\r\n");
+                break;
+            default:
+                typed["Form1"] = Code + "' mine\r\n";
+                break;
+        }
+
+        await designer.UndoAsync();
+
+        Assert.IsTrue(files.Exists(NewModule) && files.Exists(NewDocument));
+        Assert.IsEmpty(server.FilesReported);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task An_undone_new_form_that_the_project_still_lists_says_so(bool fails)
+    {
+        await OpenNewFormAsync();
+        if (fails)
+        {
+            server.Failures[RDCorePlatformProtocol.DesignerFiles] = new InvalidOperationException("gone");
+        }
+        else
+        {
+            server.FilesProblem = "the project is read-only";
+        }
+
+        await designer.UndoAsync();
+
+        Assert.IsFalse(files.Exists(NewDocument));
+        Assert.AreEqual(Strings.NewFormStillListed(fails ? Strings.DesignerNotConnected : "the project is read-only"), designer.Status);
+    }
+
+    internal sealed class MemoryFiles : IFormFiles
     {
         private readonly Dictionary<string, byte[]> contents = [];
         private readonly Dictionary<string, int> writes = [];
@@ -1105,6 +1191,22 @@ public sealed class FormDesignerTests
             contents[path] = bytes;
             writes[path] = writes.GetValueOrDefault(path) + 1;
         }
+
+        public void Create(string path, byte[] bytes)
+        {
+            if (contents.ContainsKey(path))
+            {
+                throw new IOException("the file is there");
+            }
+
+            Write(path, bytes);
+        }
+
+        public void Delete(string path) => contents.Remove(path);
+
+        public bool Exists(string path) => contents.ContainsKey(path);
+
+        public byte[] Bytes(string path) => contents[path];
 
         public ManualResetEventSlim GoOn { get; } = new(true);
 

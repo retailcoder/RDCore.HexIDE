@@ -27,6 +27,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
     private readonly FoldedGroups folds;
+    private readonly Func<bool> makesForms;
+    private readonly Button newFormButton;
     private readonly Button events = new() { Content = Strings.DesignerEvents, Margin = new(2) };
     private readonly ToggleButton tabOrder = new() { Content = Strings.DesignerTabOrder, Margin = new(2) };
     private readonly MenuFlyout eventList = new();
@@ -58,8 +60,13 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     /// </summary>
     /// <param name="designer">The designer it shows.</param>
     /// <param name="folds">The folded groups.</param>
-    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds)
+    /// <param name="makesForms">Whether the server makes new forms.</param>
+    /// <param name="newForm">The New Form command.</param>
+    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, Func<bool> makesForms, Action newForm)
     {
+        this.makesForms = makesForms;
+        newFormButton = new Button { Content = Strings.NewFormMenuText, Margin = new(2), IsVisible = makesForms() };
+        newFormButton.Click += (_, _) => newForm();
         this.designer = designer;
         this.folds = folds;
         surface = new DesignSurface(designer);
@@ -87,7 +94,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, pages, undo, redo, delete, tabOrder } };
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, pages, undo, redo, delete, tabOrder } };
         var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { controls, events } };
         Grid.SetColumn(events, 1);
         var over = new StackPanel { Children = { lists, renaming } };
@@ -140,6 +147,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         {
             return;
         }
+
+        // The server may have started, or gone, since the last look.
+        newFormButton.IsVisible = makesForms();
 
         try
         {

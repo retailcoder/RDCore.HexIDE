@@ -4,14 +4,79 @@ namespace RDCore.HexIDE.Designer;
 /// A file an action of the designer writes: what it holds before the action and after it.
 /// </summary>
 /// <param name="Path">The file.</param>
-/// <param name="Before">Its bytes before.</param>
-/// <param name="After">Its bytes after.</param>
-internal sealed record FileChange(string Path, byte[] Before, byte[] After)
+/// <param name="Before">Its bytes before; null when there is no file before it.</param>
+/// <param name="After">Its bytes after; null when the action deletes it.</param>
+internal sealed record FileChange(string Path, byte[]? Before, byte[]? After)
 {
     /// <summary>
     /// The change that takes this one back.
     /// </summary>
     public FileChange Reversed => new(Path, After, Before);
+}
+
+/// <summary>
+/// Writes the files of one action, all of them or none.
+/// </summary>
+internal static class FileChanges
+{
+    /// <summary>
+    /// Writes, creates and deletes; false, with nothing touched, when a file isn't what the action was made on.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <param name="changes">What the action does to each.</param>
+    public static bool Write(IFormFiles files, IReadOnlyList<FileChange> changes)
+    {
+        if (!StillHold(files, changes))
+        {
+            return false;
+        }
+
+        var done = new List<FileChange>();
+        try
+        {
+            foreach (var change in changes)
+            {
+                Apply(files, change);
+                done.Add(change);
+            }
+        }
+        catch
+        {
+            foreach (var change in done)
+            {
+                Apply(files, change.Reversed);
+            }
+
+            throw;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether every file is still what the action was made on: its bytes before, or no file at all.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <param name="changes">What the action does to each.</param>
+    public static bool StillHold(IFormFiles files, IReadOnlyList<FileChange> changes) => changes.All(change => change.Before is { } before
+        ? files.Exists(change.Path) && files.Read(change.Path).AsSpan().SequenceEqual(before)
+        : !files.Exists(change.Path));
+
+    private static void Apply(IFormFiles files, FileChange change)
+    {
+        if (change.After is not { } after)
+        {
+            files.Delete(change.Path);
+        }
+        else if (change.Before is null)
+        {
+            files.Create(change.Path, after);
+        }
+        else
+        {
+            files.Write(change.Path, after);
+        }
+    }
 }
 
 /// <summary>

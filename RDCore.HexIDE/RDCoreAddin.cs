@@ -40,6 +40,9 @@ public sealed class RDCoreAddin : IAddin
     /// </summary>
     internal const string FormDesignerId = "rdcore.formDesigner";
 
+    private NewFormCommand? newForm;
+    private NewFormMenu? newFormMenu;
+
     private TestExplorerViewModel? tests;
     private IDisposable? testsView;
     private IToolWindowHandle? testExplorer;
@@ -79,7 +82,16 @@ public sealed class RDCoreAddin : IAddin
         portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
-        designer = new FormDesignerViewModel(host, () => server?.Designer, new FormFiles(), projectType.Reload);
+        var formFiles = new FormFiles();
+        designer = new FormDesignerViewModel(host, () => server?.Designer, formFiles, projectType.Reload, projectType.Refresh);
+        // New Form, offered while the server makes forms: beside Port to RDForms, as a command, and in the designer's window.
+        newForm = new NewFormCommand(host, prompts, () => server.Designer, formFiles, projectType.Refresh, Task.Delay, async (module, made) =>
+        {
+            designerWindow?.Show();
+            await designer.OpenNewAsync(module, made);
+        });
+        Action makeForm = () => Observe(newForm.RunAsync());
+        newFormMenu = new NewFormMenu(host, server, makeForm, change => Dispatcher.UIThread.Post(change));
         var folds = new FoldedGroups(settings.FoldedGroups ?? [], groups =>
         {
             try
@@ -92,7 +104,8 @@ public sealed class RDCoreAddin : IAddin
                 Failures.Record(ex);
             }
         });
-        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer, folds));
+        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer, folds,
+            () => server?.MakesForms is true, makeForm));
         designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
 
@@ -144,6 +157,7 @@ public sealed class RDCoreAddin : IAddin
             host.Events.ProjectLoaded -= OnProjectLoaded;
             host.Events.ProjectUnloaded -= OnProjectUnloaded;
         }
+        newFormMenu?.Dispose();
         designerCommand?.Dispose();
         designerMenu?.Dispose();
         designerWindow?.Dispose();

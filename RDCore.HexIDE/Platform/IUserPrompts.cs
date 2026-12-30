@@ -69,6 +69,15 @@ internal interface IUserPrompts
     /// <param name="output">What <c>rdc</c> wrote, which the user can copy from; empty when there is none.</param>
     void ShowPortResult(string message, string output);
 
+    /// <summary>
+    /// Asks for a name, with one proposed. The box stays open, with what was typed, while <paramref name="accept"/> gives a sentence.
+    /// </summary>
+    /// <param name="title">The box's title.</param>
+    /// <param name="question">What is asked.</param>
+    /// <param name="proposed">The name proposed.</param>
+    /// <param name="accept">Takes the name, or says why not. The box can't be closed while it runs. It doesn't throw.</param>
+    Task AskNameAsync(string title, string question, string proposed, Func<string, Task<string?>> accept);
+
     /// <summary>Shows how an installation of <paramref name="release"/> goes, until it is disposed.</summary>
     /// <param name="release">The release being installed.</param>
     IInstallView ShowInstall(PlatformRelease release);

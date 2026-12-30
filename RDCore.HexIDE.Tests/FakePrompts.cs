@@ -70,6 +70,41 @@ internal sealed class Prompts : IUserPrompts
         public void Dispose() => prompts.PortsShown--;
     }
 
+    /// <summary>
+    /// The names the user types, in order; the box is closed once there are none left.
+    /// </summary>
+    public Queue<string> Names { get; } = [];
+
+    /// <summary>
+    /// The boxes that asked for a name.
+    /// </summary>
+    public List<(string Title, string Question, string Proposed)> NameAsked { get; } = [];
+
+    /// <summary>
+    /// What the box showed beside a name it kept open for.
+    /// </summary>
+    public List<string> NameRefused { get; } = [];
+
+    /// <summary>
+    /// What the box waits for before the user types.
+    /// </summary>
+    public Task Typing { get; set; } = Task.CompletedTask;
+
+    public async Task AskNameAsync(string title, string question, string proposed, Func<string, Task<string?>> accept)
+    {
+        NameAsked.Add((title, question, proposed));
+        await Typing;
+        while (Names.TryDequeue(out var name))
+        {
+            if (await accept(name) is not { } refused)
+            {
+                return;
+            }
+
+            NameRefused.Add(refused);
+        }
+    }
+
     public async Task<PlatformAnswer> ConfirmDownloadAsync(PlatformRelease release, string target, bool canLocate)
     {
         Asked.Add(release);

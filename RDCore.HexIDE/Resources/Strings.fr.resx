@@ -411,4 +411,31 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerCancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
+  <data name="NewFormMenu" xml:space="preserve">
+    <value>Nouveau formulaire...</value>
+  </data>
+  <data name="NewFormTitle" xml:space="preserve">
+    <value>Nouveau formulaire</value>
+  </data>
+  <data name="NewFormPrompt" xml:space="preserve">
+    <value>Nom du nouveau formulaire, dans {0}</value>
+  </data>
+  <data name="NewFormNoProject" xml:space="preserve">
+    <value>Ouvrez un projet RDCore pour y créer un formulaire.</value>
+  </data>
+  <data name="NewFormFileExists" xml:space="preserve">
+    <value>Un fichier de ce nom est déjà dans le dossier.</value>
+  </data>
+  <data name="NewFormNotMade" xml:space="preserve">
+    <value>Les fichiers du formulaire n’ont pas été créés : {0}</value>
+  </data>
+  <data name="NewFormNotListed" xml:space="preserve">
+    <value>Les fichiers du formulaire sont dans le dossier, mais le projet ne liste pas le formulaire : {0}</value>
+  </data>
+  <data name="NewFormNotShown" xml:space="preserve">
+    <value>{0} est créé et le projet le liste, mais HexIDE ne l’affiche pas encore. Ouvrez le concepteur RDForms quand il sera dans la fenêtre Projet.</value>
+  </data>
+  <data name="NewFormStillListed" xml:space="preserve">
+    <value>Les fichiers du formulaire sont supprimés, mais le projet liste encore le formulaire : {0}</value>
+  </data>
 </root>

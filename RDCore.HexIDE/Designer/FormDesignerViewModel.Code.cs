@@ -289,7 +289,7 @@ internal sealed partial class FormDesignerViewModel
 
                 var path = uri.LocalPath;
                 var drawn = IsDocument(path);
-                var held = made.TryGetValue(path, out var earlier) ? earlier.After
+                var held = made.TryGetValue(path, out var earlier) ? earlier.After!
                     : drawn ? current.Bytes
                     : before.TryGetValue(path, out var bytes) ? bytes
                     : throw new RefusedException(Strings.DesignerCannotChange(Path.GetFileName(path)));
@@ -331,22 +331,23 @@ internal sealed partial class FormDesignerViewModel
     /// <summary>
     /// Undoes this window's last action.
     /// </summary>
-    public Task UndoAsync() => ChangeAsync(async (_, _, _) => history.CanUndo
-        ? await ReplayAsync(history.Earlier, [.. history.Earlier.Select(change => change.Reversed)], history.Undid, history.ForgetEarlier)
+    public Task UndoAsync() => ChangeAsync(async (server, _, _) => history.CanUndo
+        ? await ReplayAsync(server, history.Earlier, [.. history.Earlier.Select(change => change.Reversed)], history.Undid, history.ForgetEarlier)
         : null);
 
     /// <summary>
     /// Does the last undone action again.
     /// </summary>
-    public Task RedoAsync() => ChangeAsync(async (_, _, _) => history.CanRedo
-        ? await ReplayAsync(history.Later, history.Later, history.Redid, history.ForgetLater)
+    public Task RedoAsync() => ChangeAsync(async (server, _, _) => history.CanRedo
+        ? await ReplayAsync(server, history.Later, history.Later, history.Redid, history.ForgetLater)
         : null);
 
     // An action of the history, taken back or done again, while the files are still what it left.
-    private async Task<Change?> ReplayAsync(IReadOnlyList<FileChange> action, IReadOnlyList<FileChange> writes, Action replayed, Action forget)
+    private async Task<Change?> ReplayAsync(RDCorePlatformClient server, IReadOnlyList<FileChange> action, IReadOnlyList<FileChange> writes,
+        Action replayed, Action forget)
     {
         var code = action.Select(change => change.Path).Where(path => !IsDocument(path)).ToList();
-        if ((await UnsavedAsync(code)).Count > 0 || !await Task.Run(() => StillHold(writes)))
+        if ((await UnsavedAsync(code)).Count > 0 || !await Task.Run(() => FileChanges.StillHold(files, writes)))
         {
             // The code is the user's now. An action that changed the form too has nothing earlier that applies to it.
             if (action.Any(change => IsDocument(change.Path)))
@@ -361,6 +362,8 @@ internal sealed partial class FormDesignerViewModel
             throw new RefusedException(Strings.DesignerCannotUndo);
         }
 
-        return new Change(writes, null, replayed);
+        var deleted = writes.Where(change => change.After is null).Select(change => change.Path).ToList();
+        var shown = Form!;
+        return new Change(writes, null, replayed) { Deleted = deleted.Count == 0 ? null : () => ForgetFormAsync(server, shown, deleted) };
     }
 }

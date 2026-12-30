@@ -61,6 +61,30 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     /// </summary>
     public bool Code { get; set; } = true;
 
+    /// <summary>
+    /// Whether it makes new forms: the designer's version 3.
+    /// </summary>
+    public bool Forms { get; set; } = true;
+
+    /// <summary>
+    /// The names it refuses a new form, each with why.
+    /// </summary>
+    public Dictionary<string, string> Taken { get; } = [];
+
+    /// <summary>
+    /// The text of a new form's module.
+    /// </summary>
+    public string ModuleText { get; set; } = "Attribute VB_Name = \"Form1\"\r\n";
+
+    /// <summary>
+    /// Why it can't list the files it is told of.
+    /// </summary>
+    public string? FilesProblem { get; set; }
+
+    public List<DesignerNewFormParams> NewForms { get; } = [];
+
+    public List<DesignerFilesParams> FilesReported { get; } = [];
+
     public DesignerHandlerResult Handler { get; set; } = new();
 
     /// <summary>
@@ -153,9 +177,40 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 await RenamesGoOn.WaitAsync(cancellationToken);
                 Meanwhile();
                 return Write(Rename);
+            case RDCorePlatformProtocol.DesignerNewForm when Forms:
+                NewForms.Add(Read<DesignerNewFormParams>(parameters));
+                return Write(NewForm(NewForms[^1]));
+            case RDCorePlatformProtocol.DesignerFiles when Forms:
+                FilesReported.Add(Read<DesignerFilesParams>(parameters));
+                return Write(new DesignerFilesResult { Problem = FilesProblem });
             default:
                 throw await UnknownAsync(method);
         }
+    }
+
+    private DesignerNewFormResult NewForm(DesignerNewFormParams request)
+    {
+        if (request.Name is not { } name)
+        {
+            return new DesignerNewFormResult { Name = "Form1" };
+        }
+
+        if (Taken.TryGetValue(name, out var why))
+        {
+            return new DesignerNewFormResult { Name = name, Problem = why };
+        }
+
+        var document = new Uri(request.Folder!, $"{name}.xaml");
+        return new DesignerNewFormResult
+        {
+            Name = name,
+            Files =
+            [
+                new DesignerNewFile { Uri = new Uri(request.Folder!, $"{name}.rdform"), Text = ModuleText },
+                new DesignerNewFile { Uri = document, Text = "<!-- new -->\n" },
+            ],
+            Open = document,
+        };
     }
 
     private DesignerShowResult Show(DesignerShowParams request) => Problem is { } problem

@@ -411,4 +411,31 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="NewFormMenu" xml:space="preserve">
+    <value>New Form...</value>
+  </data>
+  <data name="NewFormTitle" xml:space="preserve">
+    <value>New Form</value>
+  </data>
+  <data name="NewFormPrompt" xml:space="preserve">
+    <value>Name of the new form, in {0}</value>
+  </data>
+  <data name="NewFormNoProject" xml:space="preserve">
+    <value>Open an RDCore project to make a form in it.</value>
+  </data>
+  <data name="NewFormFileExists" xml:space="preserve">
+    <value>A file of that name is in the folder already.</value>
+  </data>
+  <data name="NewFormNotMade" xml:space="preserve">
+    <value>The form’s files weren’t made: {0}</value>
+  </data>
+  <data name="NewFormNotListed" xml:space="preserve">
+    <value>The form’s files are in the folder, but the project doesn’t list the form: {0}</value>
+  </data>
+  <data name="NewFormNotShown" xml:space="preserve">
+    <value>{0} is made and the project lists it, but HexIDE doesn’t show it yet. Open the RDForms designer once it is in the Project window.</value>
+  </data>
+  <data name="NewFormStillListed" xml:space="preserve">
+    <value>The form’s files are deleted, but the project still lists the form: {0}</value>
+  </data>
 </root>

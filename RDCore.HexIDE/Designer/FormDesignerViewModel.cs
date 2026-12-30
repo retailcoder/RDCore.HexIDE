@@ -46,8 +46,10 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="host">HexIDE: its projects and its code windows.</param>
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The forms' files.</param>
+/// <param name="reload">Has HexIDE read modules that were written again.</param>
+/// <param name="refreshProjects">Has HexIDE read the projects' files again.</param>
 internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files,
-    Action<IReadOnlySet<string>> reload) : IDisposable
+    Action<IReadOnlySet<string>> reload, Action? refreshProjects = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
@@ -568,6 +570,61 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         return new Change(made, answer.Select, () => history.Did(made));
     });
 
+    /// <summary>
+    /// Shows a form that was just made, with its making as the first action of its history, so Undo deletes it.
+    /// </summary>
+    /// <param name="modulePath">The new form's module, which an open project lists.</param>
+    /// <param name="made">The files that were created.</param>
+    public async Task OpenNewAsync(string modulePath, IReadOnlyList<FileChange> made)
+    {
+        ReadForms();
+        if (Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, modulePath)) is not { } created)
+        {
+            return;
+        }
+
+        // The code that is in front now doesn't take the window from the new form.
+        lastFront = Front()?.ModulePath ?? lastFront;
+        await ShowAsync(created);
+        await WithGateAsync(async token =>
+        {
+            if (Form == created)
+            {
+                // Read first: reading a form for the first time starts its history over.
+                await ReadIfChangedAsync(created, token);
+                history.Did(made);
+                Changed?.Invoke();
+            }
+        });
+    }
+
+    // Tells the language server that an Undo deleted a new form's files, and leaves the form.
+    private async Task ForgetFormAsync(RDCorePlatformClient server, FormItem shown, IReadOnlyList<string> deleted)
+    {
+        string? problem;
+        try
+        {
+            problem = (await server.DesignerFilesAsync(
+                new DesignerFilesParams { Deleted = [.. deleted.Select(path => new Uri(path))] }, CancellationToken.None)).Problem;
+        }
+        catch (Exception ex)
+        {
+            problem = ReasonOf(ex);
+        }
+
+        refreshProjects?.Invoke();
+        if (Form == shown)
+        {
+            Reset(null);
+            lastFront = Front()?.ModulePath ?? lastFront;
+        }
+
+        if (problem is not null)
+        {
+            Say(Strings.NewFormStillListed(problem));
+        }
+    }
+
     // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it.
     private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
     {
@@ -600,7 +657,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
                 {
                     if (await change(server, document!, token) is { } made)
                     {
-                        if (!await WriteAsync(made.Files, token))
+                        if (!await WriteAsync(made.Files, token, made.Deleted))
                         {
                             if (!await DropIfChangedAsync(shown, token))
                             {
@@ -611,6 +668,12 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
                         }
 
                         saved = true;
+                        // The form is gone, with its history.
+                        if (made.Deleted is not null)
+                        {
+                            return;
+                        }
+
                         made.Saved();
                         if (made.Select is { } select)
                         {
@@ -644,37 +707,17 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     }
 
     // Writes the files of an action, all of them or none; false when one isn't what the action was made on. HexIDE rereads the modules written.
-    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token)
+    // An action that deletes runs what tells of it, whatever has been shown meanwhile.
+    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token, Func<Task>? deleted = null)
     {
         token.ThrowIfCancellationRequested();
-        var written = await Task.Run(() =>
+        var written = await Task.Run(() => FileChanges.Write(files, changes), CancellationToken.None);
+        if (written && deleted is not null)
         {
-            if (!StillHold(changes))
-            {
-                return false;
-            }
-
-            var done = new List<FileChange>();
-            try
-            {
-                foreach (var change in changes)
-                {
-                    files.Write(change.Path, change.After);
-                    done.Add(change);
-                }
-            }
-            catch
-            {
-                foreach (var change in done)
-                {
-                    files.Write(change.Path, change.Before);
-                }
-
-                throw;
-            }
-
+            await deleted();
             return true;
-        }, CancellationToken.None);
+        }
+
         if (written)
         {
             var modules = changes.Select(change => change.Path).Where(path => !IsDocument(path)).ToHashSet(WorkspacePaths.Comparer);
@@ -691,13 +734,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         stamp = string.Empty;
         if (written && changes.FirstOrDefault(change => IsDocument(change.Path)) is { } drawn)
         {
-            document = FormDocument.From(drawn.Path, drawn.After);
+            document = FormDocument.From(drawn.Path, drawn.After!);
         }
 
         return written;
     }
-
-    private bool StillHold(IReadOnlyList<FileChange> changes) => changes.All(change => files.Read(change.Path).AsSpan().SequenceEqual(change.Before));
 
     // Whether a path is the document of the form shown, as against a module.
     private bool IsDocument(string path) => Form is { } shown && WorkspacePaths.Comparer.Equals(path, shown.DocumentPath);
@@ -951,7 +992,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         Changed?.Invoke();
     }
 
-    private static string ReasonOf(Exception failure) => failure switch
+    internal static string ReasonOf(Exception failure) => failure switch
     {
         RefusedException => failure.Message,
         RemoteMethodNotFoundException => Strings.DesignerNotSupported,
@@ -967,7 +1008,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public void Dispose() => form.Cancel();
 
     // The files an action writes, the controls to select then, and what the history does once they are saved.
-    private sealed record Change(IReadOnlyList<FileChange> Files, IReadOnlyList<DesignerControlName>? Select, Action Saved);
+    private sealed record Change(IReadOnlyList<FileChange> Files, IReadOnlyList<DesignerControlName>? Select, Action Saved)
+    {
+        // Set when the action deletes the form: what tells of it, in place of Saved and the new picture.
+        public Func<Task>? Deleted { get; init; }
+    }
 
     // The language server refused an action, and says why in the user's language.
     private sealed class RefusedException(string problem) : Exception(problem);

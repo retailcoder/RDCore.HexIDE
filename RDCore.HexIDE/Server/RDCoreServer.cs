@@ -5,7 +5,9 @@ using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Testing;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Server;
 
@@ -44,6 +46,16 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     /// The form designer's requests on the connection while the server runs; null otherwise.
     /// </summary>
     public RDCorePlatformClient? Designer => connection is { IsRunning: true } ? designer : null;
+
+    /// <summary>
+    /// Whether the server of the open RDCore project has said it makes new forms: the designer's version 3. It says so by having the request.
+    /// </summary>
+    public bool MakesForms { get; private set; }
+
+    /// <summary>
+    /// <see cref="MakesForms"/> changed. Raised on any thread.
+    /// </summary>
+    public event Action? MakesFormsChanged;
 
     /// <summary>
     /// The unit testing extension's test protocol on the connection while the server runs; null otherwise.
@@ -123,6 +135,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
                     channel.Connect(current);
                     await client.InitializeAsync(CoreServerComponent.LanguageServer,
                         new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token);
+                    // Not awaited: HexIDE's start of the server doesn't wait for it.
+                    _ = AskWhetherItMakesFormsAsync(client, projectPath);
                 },
                 MessagePrefix = "rdcore/",
                 ServerMethods = channel.ServerMethods,
@@ -141,6 +155,47 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             // Anything else is the add-in's own failure, such as an assembly its package doesn't carry: HexIDE was never asked.
             ReleaseLease();
             await prompts.TellAsync(Strings.ServerNotSetUp(Failures.Describe(ex)));
+        }
+    }
+
+    // HexIDE gives an add-in no answer to initialize, where the designer's version is: a proposed name, which writes nothing, is asked for.
+    private async Task AskWhetherItMakesFormsAsync(RDCorePlatformClient client, string projectPath)
+    {
+        bool makes;
+        try
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(projectPath)) + Path.DirectorySeparatorChar;
+            await client.DesignerNewFormAsync(new DesignerNewFormParams { Folder = new Uri(folder) }, CancellationToken.None);
+            makes = true;
+        }
+        catch (RemoteInvocationException)
+        {
+            // It has the request, and couldn't answer this one.
+            makes = true;
+        }
+        catch (RemoteMethodNotFoundException)
+        {
+            makes = false;
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+            return;
+        }
+
+        // Taken out meanwhile.
+        if (client == designer)
+        {
+            SetMakesForms(makes);
+        }
+    }
+
+    private void SetMakesForms(bool makes)
+    {
+        if (MakesForms != makes)
+        {
+            MakesForms = makes;
+            MakesFormsChanged?.Invoke();
         }
     }
 
@@ -218,6 +273,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         connection?.Dispose();
         connection = null;
         designer = null;
+        SetMakesForms(false);
         tests?.Dispose();
         tests = null;
         ReleaseLease();

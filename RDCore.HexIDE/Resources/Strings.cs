@@ -198,6 +198,31 @@ internal static class Strings
     // {0}: the form's file name.
     public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
 
+    public static AddinTitle NewFormMenu => Title(nameof(NewFormMenu));
+
+    public static string NewFormMenuText => Get(nameof(NewFormMenu));
+
+    public static string NewFormTitle => Get(nameof(NewFormTitle));
+
+    // {0}: the folder.
+    public static string NewFormPrompt(string folder) => Format(nameof(NewFormPrompt), folder);
+
+    public static string NewFormNoProject => Get(nameof(NewFormNoProject));
+
+    public static string NewFormFileExists => Get(nameof(NewFormFileExists));
+
+    // {0}: why.
+    public static string NewFormNotMade(string reason) => Format(nameof(NewFormNotMade), reason);
+
+    // {0}: why.
+    public static string NewFormNotListed(string reason) => Format(nameof(NewFormNotListed), reason);
+
+    // {0}: the form's name.
+    public static string NewFormNotShown(string name) => Format(nameof(NewFormNotShown), name);
+
+    // {0}: why.
+    public static string NewFormStillListed(string reason) => Format(nameof(NewFormStillListed), reason);
+
     public static AddinTitle DesignerTitle => Title(nameof(DesignerTitle));
 
     public static string DesignerForms => Get(nameof(DesignerForms));

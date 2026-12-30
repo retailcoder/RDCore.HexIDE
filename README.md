@@ -22,6 +22,8 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 
 Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo**, which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
 
+**Add-Ins → New Form...** makes an empty RDForms form in the folder of the module in front, or else in the project's folder, under the name it proposes or one you type, and opens it in the designer. It is also a HexIDE command, and a button in the designer. It is offered once RDCore's language server has started for the project and says it makes forms. **Undo** in the designer deletes the two new files, as long as nothing else has changed them.
+
 **Add-Ins → RDCore → Test Explorer** lists the unit tests of the open RDCore workspace, runs all of them, the ones that failed or the ones you pick, and goes to the line where a test failed. A result turns grey once the code has changed since its run. A run needs every file saved, and names those that aren't. The Test Explorer needs RDCore's unit testing extension, which you build from source: see [RDCore.UnitTesting](https://github.com/rubberduck-vba/RDCore.UnitTesting).
 
 The platform itself, the RD-VBA runtime included, lives in the [RDCore](https://github.com/rubberduck-vba/RDCore) repository and runs as separate processes.
@@ -59,8 +61,8 @@ The package's signed manifest names what the add-in does through HexIDE:
 | `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
 | `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
 | `program.run` | It offers RDCore's debugger to F5. When you start a run, or run tests in the Test Explorer, RDCore runs your project's code on your computer. |
-| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. It can also add an event procedure to the form's code, when RDCore supplies one, which RDCore 0.7.2 doesn't. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
-| `ui.contribute` | It adds **Port to RDForms**, the **RDForms Designer** and the **Test Explorer** to the **Add-Ins** menu, and the windows of the designer and the Test Explorer. |
+| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. **New Form** creates a form's two files, which the designer's **Undo** deletes. It can also add an event procedure to the form's code, when RDCore supplies one, which RDCore 0.7.2 doesn't. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
+| `ui.contribute` | It adds **Port to RDForms**, **New Form**, the **RDForms Designer** and the **Test Explorer** to the **Add-Ins** menu, and the windows of the designer and the Test Explorer. |
 
 HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.
 
