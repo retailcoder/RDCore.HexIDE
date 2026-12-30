@@ -6,25 +6,29 @@ using RDCore.HexIDE.Server;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
 /// New Form: makes an empty RDForms form in an open RDCore project. The language server names it and writes its files' text; the add-in creates
-/// the files, both or neither and never over one, reports them to the server for the project to list them, and opens the designer.
+/// the files, both or neither and never over one, reports them to the server for the project to list them, and opens the designer. A server that
+/// doesn't run yet is started by opening a module, as HexIDE starts one with the first document it serves.
 /// </summary>
 /// <param name="host">HexIDE: its projects and its code windows.</param>
 /// <param name="prompts">What the user is asked and told.</param>
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The files.</param>
 /// <param name="refresh">Has HexIDE told what the projects' files say now.</param>
-/// <param name="delay">Waits, between two looks for the form in HexIDE's project.</param>
+/// <param name="delay">Waits, between two looks for the server, or for the form in HexIDE's project.</param>
 /// <param name="open">Opens the designer on a form's module, with the files that were created.</param>
 internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Func<RDCorePlatformClient?> client, IFormFiles files,
     Action refresh, Func<TimeSpan, Task> delay, Func<string, IReadOnlyList<FileChange>, Task> open)
 {
     // HexIDE applies what it is told on a later turn of its UI thread.
     private const int Looks = 50;
+    // A server starts in seconds, or doesn't.
+    private const int LooksForServer = 300;
     private static readonly TimeSpan Between = TimeSpan.FromMilliseconds(100);
 
     private bool active;
@@ -52,15 +56,14 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
 
     private async Task MakeAsync()
     {
-        if (Where() is not var (folder, shownFolder))
+        if (Where() is not var (project, folder, shownFolder))
         {
             await prompts.TellAsync(Strings.NewFormNoProject);
             return;
         }
 
-        if (client() is not { } server)
+        if ((client() ?? await StartServerAsync(project)) is not { } server)
         {
-            await prompts.TellAsync(Strings.DesignerNotConnected);
             return;
         }
 
@@ -75,7 +78,8 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
         }
         catch (Exception ex)
         {
-            await prompts.TellAsync(Strings.NewFormNotMade(FormDesignerViewModel.ReasonOf(ex)));
+            await prompts.TellAsync(ex is RemoteMethodNotFoundException
+                ? Strings.NewFormNotSupported : Strings.NewFormNotMade(FormDesignerViewModel.ReasonOf(ex)));
             return;
         }
 
@@ -149,6 +153,40 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
         await prompts.TellAsync(Strings.NewFormNotShown(formName));
     }
 
+    // The server, once HexIDE has started it; null, and the user is told, when it can't be.
+    private async Task<RDCorePlatformClient?> StartServerAsync(AddinProjectInfo project)
+    {
+        // With a module in front, HexIDE has started the server already, or is starting it.
+        if (host.Editor.GetActiveDocument() is not { } front || !IsModule(front.FilePath))
+        {
+            if (project.Files.FirstOrDefault(file => IsModule(file.FilePath)) is not { } module)
+            {
+                await prompts.TellAsync(Strings.NewFormNoModule(project.ProjectName));
+                return null;
+            }
+
+            await host.Editor.TryNavigateTo(module.FileName, 1, 1, module.Project);
+            // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
+            await Task.Yield();
+        }
+
+        for (var look = 0; look < LooksForServer; look++)
+        {
+            if (client() is { } started)
+            {
+                return started;
+            }
+
+            await delay(Between);
+        }
+
+        await prompts.TellAsync(Strings.NewFormNotStarted);
+        return null;
+    }
+
+    // Whether HexIDE gives the server a file, and starts it with the first one.
+    private static bool IsModule(string path) => RDCoreServer.ModuleExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
     // UTF-8, as the platform reads a module. HexIDE reads a file without a byte order mark in the system's code page, so a text that isn't ASCII
     // gets the mark.
     private static byte[] Encode(string text)
@@ -161,7 +199,7 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
         .Any(file => WorkspacePaths.Comparer.Equals(file.FilePath, module));
 
     // The folder of the module in front, when an RDCore project has it; else that of the startup project, or of the first RDCore one.
-    private (string Folder, string Shown)? Where()
+    private (AddinProjectInfo Project, string Folder, string Shown)? Where()
     {
         var projects = host.Project.GetProjects().Where(project => RDCoreServer.IsRDCoreProject(project.ProjectPath)).ToList();
         var front = host.Editor.GetActiveDocument()?.FilePath;
@@ -177,6 +215,6 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
         var root = Path.GetDirectoryName(Path.GetFullPath(chosen.ProjectPath))!;
         var folder = holds is null ? root : Path.GetDirectoryName(Path.GetFullPath(front!))!;
         var relative = Path.GetRelativePath(root, folder);
-        return (folder, relative == "." ? chosen.ProjectName : Path.Combine(chosen.ProjectName, relative));
+        return (chosen, folder, relative == "." ? chosen.ProjectName : Path.Combine(chosen.ProjectName, relative));
     }
 }

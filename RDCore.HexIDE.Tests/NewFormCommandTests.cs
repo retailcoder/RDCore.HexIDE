@@ -36,6 +36,9 @@ public sealed class NewFormCommandTests
     private int listedAfter = 1;
     private int refreshed;
 
+    // What happens while the command waits.
+    private Action waits = () => { };
+
     public NewFormCommandTests()
     {
         var channel = new ConnectionChannel();
@@ -54,6 +57,7 @@ public sealed class NewFormCommandTests
         }, time =>
         {
             waited.Add(time);
+            waits();
             return Task.CompletedTask;
         }, (module, made) =>
         {
@@ -118,6 +122,66 @@ public sealed class NewFormCommandTests
 
         CollectionAssert.AreEqual(new[] { Strings.NewFormNoProject }, prompts.Told);
         Assert.IsEmpty(server.NewForms);
+    }
+
+    // HexIDE starts a language server with the first module it opens.
+    [TestMethod]
+    [DataRow(false, DisplayName = "no module is open")]
+    [DataRow(true, DisplayName = "a module is open, and the server is starting")]
+    public async Task Without_a_server_a_module_is_opened_which_starts_it_and_the_form_is_made_where_it_was_asked_for(bool open)
+    {
+        var running = client;
+        client = null;
+        var old = new AddinDocument("Old", Front, "", AddinDocumentKind.Module, "Fleet");
+        host.Editor.GetActiveDocument().Returns(open ? old : null);
+        host.Editor.TryNavigateTo("Old", 1, 1, "Fleet").Returns(_ =>
+        {
+            host.Editor.GetActiveDocument().Returns(old);
+            return new AddinEditResult(true);
+        });
+        waits = () => client = waited.Count == 3 ? running : client;
+
+        await command.RunAsync();
+
+        await host.Editor.Received(open ? 0 : 1).TryNavigateTo("Old", 1, 1, "Fleet");
+        Assert.AreEqual(Folder(open ? Sub : Root), server.NewForms[0].Folder);
+        Assert.IsTrue(files.Exists(Path.Combine(open ? Sub : Root, "Form1.rdform")));
+    }
+
+    [TestMethod]
+    public async Task A_server_that_never_starts_is_said()
+    {
+        client = null;
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { Strings.NewFormNotStarted }, prompts.Told);
+        Assert.IsEmpty(prompts.NameAsked);
+    }
+
+    [TestMethod]
+    public async Task In_a_project_without_a_module_it_says_how_to_start_the_server()
+    {
+        client = null;
+        host.Project.GetProjects().Returns([project with
+        {
+            Files = [new AddinFileInfo("README.md", Path.Combine(Root, "README.md"), AddinDocumentKind.Module, "Fleet")],
+        }]);
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { Strings.NewFormNoModule("Fleet") }, prompts.Told);
+        Assert.IsEmpty(waited);
+    }
+
+    [TestMethod]
+    public async Task A_server_without_the_request_is_said_to_need_the_version_that_has_it()
+    {
+        server.Failures[RDCorePlatformProtocol.DesignerNewForm] = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerNewForm);
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { Strings.NewFormNotSupported }, prompts.Told);
     }
 
     [TestMethod]

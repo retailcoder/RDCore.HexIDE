@@ -438,4 +438,22 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="NewFormStillListed" xml:space="preserve">
     <value>Les fichiers du formulaire sont supprimés, mais le projet liste encore le formulaire : {0}</value>
   </data>
+  <data name="DesignerCodeNotShown" xml:space="preserve">
+    <value>La procédure est écrite et enregistrée, mais HexIDE ne l’affiche pas encore. Ouvrez le code de {0} pour la voir.</value>
+  </data>
+  <data name="DesignerTextDiffers" xml:space="preserve">
+    <value>Rien n’a été modifié : le serveur de langage a travaillé sur un autre texte de {0} que celui du fichier. Si la fenêtre du module est ouverte, fermez-la. Puis réessayez.</value>
+  </data>
+  <data name="DesignerCannotEncode" xml:space="preserve">
+    <value>Rien n’a été modifié : l’encodage du fichier ne permet pas d’écrire le nouveau texte de {0}. Enregistrez le fichier en UTF-8, puis réessayez.</value>
+  </data>
+  <data name="NewFormNotSupported" xml:space="preserve">
+    <value>La commande Nouveau formulaire exige RDCore 0.7.3 ou une version ultérieure.</value>
+  </data>
+  <data name="NewFormNoModule" xml:space="preserve">
+    <value>{0} n’a pas encore de module, et HexIDE démarre le serveur de langage de RDCore avec le premier module d’un projet. Choisissez Outils &gt; Serveurs de langage, redémarrez RDCore, puis choisissez de nouveau Nouveau formulaire.</value>
+  </data>
+  <data name="NewFormNotStarted" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n’a pas démarré : aucun formulaire n’a été créé. Choisissez Outils &gt; Serveurs de langage pour voir pourquoi.</value>
+  </data>
 </root>

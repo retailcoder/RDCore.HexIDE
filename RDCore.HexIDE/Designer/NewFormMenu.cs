@@ -9,8 +9,8 @@ namespace RDCore.HexIDE.Designer;
 /// is offered; HexIDE's menu items can't be hidden, so they are added and taken out. An add-in can put nothing in the Project window or the File menu.
 /// </summary>
 /// <remarks>
-/// It is offered while the language server makes forms (<see cref="RDCoreServer.MakesForms"/>): while an RDCore project is open whose server
-/// has answered the designer's version 3.
+/// It is offered while an RDCore project is open (<see cref="RDCoreServer.MakesForms"/>), whether its server has started or not, unless the server
+/// is too old to make forms.
 /// </remarks>
 internal sealed class NewFormMenu : IDisposable
 {

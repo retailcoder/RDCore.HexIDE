@@ -209,6 +209,13 @@ internal static class Strings
 
     public static string NewFormNoProject => Get(nameof(NewFormNoProject));
 
+    public static string NewFormNotSupported => Get(nameof(NewFormNotSupported));
+
+    // {0}: the project's name.
+    public static string NewFormNoModule(string project) => Format(nameof(NewFormNoModule), project);
+
+    public static string NewFormNotStarted => Get(nameof(NewFormNotStarted));
+
     public static string NewFormFileExists => Get(nameof(NewFormFileExists));
 
     // {0}: why.
@@ -264,6 +271,15 @@ internal static class Strings
     public static string DesignerToolTip => Get(nameof(DesignerToolTip));
 
     public static string DesignerCodeChanged => Get(nameof(DesignerCodeChanged));
+
+    // {0}: the form's name.
+    public static string DesignerCodeNotShown(string form) => Format(nameof(DesignerCodeNotShown), form);
+
+    // {0}: the module's file name.
+    public static string DesignerTextDiffers(string file) => Format(nameof(DesignerTextDiffers), file);
+
+    // {0}: the module's file name.
+    public static string DesignerCannotEncode(string file) => Format(nameof(DesignerCannotEncode), file);
 
     // {0}: the module's name.
     public static string DesignerCodeUnsaved(string module) => Format(nameof(DesignerCodeUnsaved), module);

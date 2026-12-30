@@ -43,12 +43,13 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     public IAddinServerConnection? Connection => connection;
 
     /// <summary>
-    /// The form designer's requests on the connection while the server runs; null otherwise.
+    /// The form designer's requests on the connection while the server runs and knows the add-in; null otherwise.
     /// </summary>
     public RDCorePlatformClient? Designer => connection is { IsRunning: true } ? designer : null;
 
     /// <summary>
-    /// Whether the server of the open RDCore project has said it makes new forms: the designer's version 3. It says so by having the request.
+    /// Whether an RDCore project is open whose server can make new forms. One that hasn't started is taken to, as HexIDE starts it with the first
+    /// module opened; one that has started and lacks the request, which came with RDCore 0.7.3, doesn't.
     /// </summary>
     public bool MakesForms { get; private set; }
 
@@ -74,6 +75,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             return Task.CompletedTask;
         }
 
+        SetMakesForms(true);
         return RegisterAsync(projectPath);
     }
 
@@ -123,7 +125,6 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             var client = new RDCorePlatformClient(channel);
             // Answered from the start, as the handshake says the add-in expects it.
             client.OnListSettingValue(new SettingsLists(() => connection).ApplyAsync);
-            designer = client;
             tests = new TestClient(channel);
             var commands = new ClientCommands(() => connection);
             connection = host.RegisterLanguageServer(new AddinLanguageServer(Entry(launch))
@@ -135,6 +136,13 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
                     channel.Connect(current);
                     await client.InitializeAsync(CoreServerComponent.LanguageServer,
                         new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token);
+                    // HexIDE says the server runs before it gives the add-in the connection.
+                    if (attempt.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    designer = client;
                     // Not awaited: HexIDE's start of the server doesn't wait for it.
                     _ = AskWhetherItMakesFormsAsync(client, projectPath);
                 },

@@ -167,12 +167,13 @@ public sealed class RDCoreServerTests : IDisposable
         Assert.IsNull(server.Connection);
     }
 
-    // The server answers the designer's version with initialize, which an add-in doesn't see: it has the request for a new form, or it hasn't.
+    // No server runs before a module is opened. The one that starts answers the designer's version with initialize, which an add-in doesn't see: it
+    // has the request for a new form, or it hasn't.
     [TestMethod]
     [DataRow("answers", true)]
     [DataRow("refuses", true)]
     [DataRow("lacks", false)]
-    public async Task New_Form_is_in_the_Add_Ins_menu_and_the_commands_while_the_server_of_an_open_project_makes_forms(string newForm, bool offered)
+    public async Task New_Form_is_in_the_Add_Ins_menu_and_the_commands_while_a_project_is_open_unless_its_server_lacks_it(string newForm, bool offered)
     {
         using var server = Server(BuiltPlatform());
         var item = Substitute.For<IDisposable>();
@@ -191,15 +192,17 @@ public sealed class RDCoreServerTests : IDisposable
                 .Returns(Task.FromException<JsonElement?>(newForm == "lacks" ? unknown : new RemoteInvocationException("no folder", -32000, errorData: null)));
         }
 
-        Assert.IsNull(title, "nothing is offered before the server has answered");
+        Assert.AreEqual(("New Form...", "Nouveau formulaire..."), (title?.Text, title?.Translations?["fr"]), "before the server has started");
+        Assert.IsNull(server.Designer, "HexIDE says the server runs before the add-in has its connection");
         await registered!.AfterStart!(connection, TestContext.CancellationToken);
 
+        Assert.IsNotNull(server.Designer);
         Assert.AreEqual(offered, server.MakesForms);
-        Assert.AreEqual(offered ? ("New Form...", "Nouveau formulaire...") : default, (title?.Text, title?.Translations?["fr"]));
+        item.Received(offered ? 0 : 1).Dispose();
         server.ProjectUnloaded(ProjectFile());
         Assert.IsFalse(server.MakesForms);
-        item.Received(offered ? 1 : 0).Dispose();
-        command.Received(offered ? 1 : 0).Dispose();
+        item.Received(1).Dispose();
+        command.Received(1).Dispose();
     }
 
     [TestMethod]
