@@ -253,7 +253,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>RDCore's language server isn't running. It starts when you open the code of a module of the project.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
-    <value>The RDForms Designer needs RDCore 0.7.2 or later.</value>
+    <value>The RDForms Designer needs RDCore 0.8.0 or later.</value>
   </data>
   <data name="DesignerNoDocument" xml:space="preserve">
     <value>The form's .xaml file isn't beside its module.</value>
@@ -448,7 +448,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>Nothing was changed: the file’s encoding can’t write the new text of {0}. Save the file as UTF-8, then try again.</value>
   </data>
   <data name="NewFormNotSupported" xml:space="preserve">
-    <value>New Form needs RDCore 0.7.3 or later.</value>
+    <value>New Form needs RDCore 0.8.0 or later.</value>
   </data>
   <data name="NewFormNoModule" xml:space="preserve">
     <value>{0} has no module yet, and HexIDE starts RDCore’s language server with a project’s first module. Choose Tools &gt; Language Servers, restart RDCore, then choose New Form again.</value>

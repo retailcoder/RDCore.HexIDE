@@ -605,6 +605,37 @@ public sealed class FormDesignerTests
         Assert.HasCount(2, server.HandlersAsked);
     }
 
+    // HexIDE tells the server of the typed procedure a moment later: an answer of the version before it would type the procedure again.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the server is told while it is waited for")]
+    [DataRow(false, DisplayName = "the server isn't told")]
+    public async Task An_answer_of_the_module_before_the_procedure_was_typed_isn_t_applied_and_is_asked_for_once_more(bool told)
+    {
+        await designer.OpenAsync();
+        typed["Boats"] = Code + "' mine\r\n";
+        server.Handler = Procedure() with { Version = 4 };
+        await designer.GoToHandlerAsync(Control("ok"));
+        waits = () =>
+        {
+            if (told)
+            {
+                server.Handler = server.Handler with { Version = 5, Edit = null };
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        Assert.HasCount(3, server.HandlersAsked);
+        await host.Editor.Received(1).TryApplyEdits("Boats", Arg.Any<IReadOnlyList<AddinTextEdit>>(), "Work");
+        Assert.AreEqual(told ? "" : Strings.DesignerCodeChanged, designer.Status);
+
+        // The next is taken as it comes: a module opened again has the same numbers again.
+        await designer.GoToHandlerAsync(Control("ok"));
+        Assert.HasCount(4, server.HandlersAsked);
+    }
+
     [TestMethod]
     public async Task A_module_with_unsaved_changes_gets_the_procedure_typed_in_and_its_file_is_left_alone()
     {

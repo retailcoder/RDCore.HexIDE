@@ -253,7 +253,7 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Le serveur de langage de RDCore n'est pas en cours d'exécution. Il démarre quand vous ouvrez le code d'un module du projet.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
-    <value>Le concepteur RDForms exige RDCore 0.7.2 ou une version ultérieure.</value>
+    <value>Le concepteur RDForms exige RDCore 0.8.0 ou une version ultérieure.</value>
   </data>
   <data name="DesignerNoDocument" xml:space="preserve">
     <value>Le fichier .xaml du formulaire n'est pas à côté de son module.</value>
@@ -448,7 +448,7 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Rien n’a été modifié : l’encodage du fichier ne permet pas d’écrire le nouveau texte de {0}. Enregistrez le fichier en UTF-8, puis réessayez.</value>
   </data>
   <data name="NewFormNotSupported" xml:space="preserve">
-    <value>La commande Nouveau formulaire exige RDCore 0.7.3 ou une version ultérieure.</value>
+    <value>La commande Nouveau formulaire exige RDCore 0.8.0 ou une version ultérieure.</value>
   </data>
   <data name="NewFormNoModule" xml:space="preserve">
     <value>{0} n’a pas encore de module, et HexIDE démarre le serveur de langage de RDCore avec le premier module d’un projet. Choisissez Outils &gt; Serveurs de langage, redémarrez RDCore, puis choisissez de nouveau Nouveau formulaire.</value>

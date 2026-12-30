@@ -35,7 +35,7 @@ internal sealed class PortFormCommand : IDisposable
     /// The oldest RDCore whose <c>rdc port</c> is run, which is the oldest one the add-in is for: it has the RDForms designer that opens
     /// the ported form. A prerelease of this version is recent enough.
     /// </summary>
-    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.7.2");
+    internal static readonly PlatformVersion LowestRDCore = PlatformVersion.Parse("0.8.0");
 
     /// <summary>
     /// The longest <c>rdc port</c> may run.

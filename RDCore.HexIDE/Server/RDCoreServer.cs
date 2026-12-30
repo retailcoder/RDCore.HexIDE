@@ -70,7 +70,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
 
     /// <summary>
     /// Whether an RDCore project is open whose server can make new forms. One that hasn't started is taken to, as HexIDE starts it with the first
-    /// module opened; one that has started and lacks the request, which came with RDCore 0.7.3, doesn't.
+    /// module opened; one that has started and lacks the request doesn't.
     /// </summary>
     public bool MakesForms { get; private set; }
 

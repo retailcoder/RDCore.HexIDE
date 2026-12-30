@@ -21,6 +21,13 @@ internal sealed partial class FormDesignerViewModel
     private (FormItem Form, DesignerControlName? Control, string? Event)? handling;
     private string? notDone;
 
+    // The module the last procedure was typed into, and the version of it the server had then. HexIDE gives an add-in no version of a document: that
+    // one is known to be past, as typing makes another.
+    private (string Path, int Version)? typedInto;
+
+    // HexIDE tells the server of what was typed 300 ms later.
+    private static readonly TimeSpan UntilTold = TimeSpan.FromMilliseconds(600);
+
     /// <summary>
     /// The events of the control selected, or of the form; none while several controls are.
     /// </summary>
@@ -151,29 +158,52 @@ internal sealed partial class FormDesignerViewModel
                 return;
             }
 
-            var held = await modules.TextAsync(module);
-            if (held is null)
-            {
-                Say(Strings.DesignerCannotOpenCode(shown.Name));
-                return;
-            }
-
-            var bytes = await Task.Run(() => files.Read(module.FilePath), token);
+            string? held;
+            byte[] bytes;
             DesignerHandlerResult handler;
-            try
+            for (var again = false; ; again = true)
             {
-                handler = await server.DesignerHandlerAsync(new DesignerHandlerParams
+                held = await modules.TextAsync(module);
+                if (held is null)
                 {
-                    Uri = new Uri(document!.Path),
-                    Text = document.Text,
-                    Control = control?.Control is { } named ? Current(named) : null,
-                    Event = eventName,
-                }, token);
-            }
-            catch (RemoteMethodNotFoundException)
-            {
-                // A server may make changes and not know the event procedures: a double-click does nothing then.
-                return;
+                    Say(Strings.DesignerCannotOpenCode(shown.Name));
+                    return;
+                }
+
+                bytes = await Task.Run(() => files.Read(module.FilePath), token);
+                try
+                {
+                    handler = await server.DesignerHandlerAsync(new DesignerHandlerParams
+                    {
+                        Uri = new Uri(document!.Path),
+                        Text = document.Text,
+                        Control = control?.Control is { } named ? Current(named) : null,
+                        Event = eventName,
+                    }, token);
+                }
+                catch (RemoteMethodNotFoundException)
+                {
+                    // A server may make changes and not know the event procedures: a double-click does nothing then.
+                    return;
+                }
+
+                if (handler.Version is not { } version || typedInto is not { } past || past.Version != version
+                    || !WorkspacePaths.Comparer.Equals(past.Path, module.FilePath))
+                {
+                    break;
+                }
+
+                // The answer is of the module as it was before the last procedure was typed.
+                if (again)
+                {
+                    // A module closed and opened again counts from the start: the next double-click is taken as it comes.
+                    typedInto = null;
+                    Say(Strings.DesignerCodeChanged);
+                    return;
+                }
+
+                await delay(UntilTold);
+                token.ThrowIfCancellationRequested();
             }
 
             if (handler.Problem is { } problem)
@@ -211,6 +241,8 @@ internal sealed partial class FormDesignerViewModel
                     }
 
                     history.Did(made);
+                    // HexIDE opens the module again for the server, which counts its versions from the start.
+                    typedInto = null;
                     if (!await HasRereadAsync([module.FilePath], listed: 1))
                     {
                         Say(Strings.DesignerCodeNotShown(shown.Name));
@@ -224,6 +256,7 @@ internal sealed partial class FormDesignerViewModel
                         return;
                     }
 
+                    typedInto = handler.Version is { } before ? (module.FilePath, before) : null;
                     unsaved = true;
                 }
             }
