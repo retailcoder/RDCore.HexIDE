@@ -456,4 +456,13 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="NewFormNotStarted" xml:space="preserve">
     <value>RDCore’s language server didn’t start, so no form was made. Choose Tools &gt; Language Servers to see why.</value>
   </data>
+  <data name="NewFormNoServer" xml:space="preserve">
+    <value>RDCore’s language server isn’t set up, so no form was made. Restart HexIDE to set it up.</value>
+  </data>
+  <data name="NewFormStarting" xml:space="preserve">
+    <value>Starting RDCore for the new form…</value>
+  </data>
+  <data name="DesignerCodeBusy" xml:space="preserve">
+    <value>Nothing was done for {0}: the procedure asked for before wasn’t shown yet. Try again once it is.</value>
+  </data>
 </root>

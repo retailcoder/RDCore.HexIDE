@@ -456,4 +456,13 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="NewFormNotStarted" xml:space="preserve">
     <value>Le serveur de langage de RDCore n’a pas démarré : aucun formulaire n’a été créé. Choisissez Outils &gt; Serveurs de langage pour voir pourquoi.</value>
   </data>
+  <data name="NewFormNoServer" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n’est pas configuré : aucun formulaire n’a été créé. Redémarrez HexIDE pour le configurer.</value>
+  </data>
+  <data name="NewFormStarting" xml:space="preserve">
+    <value>Démarrage de RDCore pour le nouveau formulaire…</value>
+  </data>
+  <data name="DesignerCodeBusy" xml:space="preserve">
+    <value>Rien n’a été fait pour {0} : la procédure demandée avant n’était pas encore affichée. Réessayez ensuite.</value>
+  </data>
 </root>

@@ -205,9 +205,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             filling = false;
         }
 
-        status.Text = designer.Status.Length > 0
+        status.Text = designer.UnderWay is { } underWay ? underWay : designer.Status.Length > 0
             ? designer.Status
-            : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
+            :designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
         undo.IsVisible = redo.IsVisible = delete.IsVisible = tools.IsVisible = designer.CanEdit;
         events.IsVisible = tabOrder.IsVisible = designer.CanReachCode;
         ShowEvents();

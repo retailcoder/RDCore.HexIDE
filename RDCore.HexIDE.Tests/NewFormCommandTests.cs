@@ -39,6 +39,11 @@ public sealed class NewFormCommandTests
     // What happens while the command waits.
     private Action waits = () => { };
 
+    private ServerOutlook outlook;
+
+    // What the designer's window was told is under way, in order.
+    private readonly List<string?> statuses = [];
+
     public NewFormCommandTests()
     {
         var channel = new ConnectionChannel();
@@ -63,7 +68,7 @@ public sealed class NewFormCommandTests
         {
             opened.Add((module, made));
             return Task.CompletedTask;
-        });
+        }, () => outlook, statuses.Add);
     }
 
     private static Uri Folder(string path) => new(path + Path.DirectorySeparatorChar);
@@ -146,6 +151,7 @@ public sealed class NewFormCommandTests
         await host.Editor.Received(open ? 0 : 1).TryNavigateTo("Old", 1, 1, "Fleet");
         Assert.AreEqual(Folder(open ? Sub : Root), server.NewForms[0].Folder);
         Assert.IsTrue(files.Exists(Path.Combine(open ? Sub : Root, "Form1.rdform")));
+        CollectionAssert.AreEqual(new[] { Strings.NewFormStarting, null }, statuses);
     }
 
     [TestMethod]
@@ -157,6 +163,50 @@ public sealed class NewFormCommandTests
 
         CollectionAssert.AreEqual(new[] { Strings.NewFormNotStarted }, prompts.Told);
         Assert.IsEmpty(prompts.NameAsked);
+        CollectionAssert.AreEqual(new[] { Strings.NewFormStarting, null }, statuses);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "it was never set up")]
+    [DataRow(true, DisplayName = "its start failed")]
+    public async Task A_server_known_not_to_come_is_said_at_once(bool registered)
+    {
+        client = null;
+        outlook = registered ? ServerOutlook.FailedToStart : ServerOutlook.NotSetUp;
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { registered ? Strings.NewFormNotStarted : Strings.NewFormNoServer }, prompts.Told);
+        Assert.IsEmpty(waited);
+        Assert.IsEmpty(statuses);
+        await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+    }
+
+    [TestMethod]
+    public async Task A_start_that_fails_while_it_is_waited_for_ends_the_wait()
+    {
+        client = null;
+        waits = () => outlook = waited.Count == 2 ? ServerOutlook.FailedToStart : outlook;
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { Strings.NewFormNotStarted }, prompts.Told);
+        Assert.HasCount(2, waited);
+        CollectionAssert.AreEqual(new[] { Strings.NewFormStarting, null }, statuses);
+    }
+
+    [TestMethod]
+    public async Task A_project_closed_while_the_server_is_waited_for_ends_the_wait_without_a_word()
+    {
+        client = null;
+        waits = () => host.Project.GetProjects().Returns([]);
+
+        await command.RunAsync();
+
+        Assert.IsEmpty(prompts.Told);
+        Assert.HasCount(1, waited);
+        CollectionAssert.AreEqual(new[] { Strings.NewFormStarting, null }, statuses);
+        Assert.IsEmpty(server.NewForms);
     }
 
     [TestMethod]

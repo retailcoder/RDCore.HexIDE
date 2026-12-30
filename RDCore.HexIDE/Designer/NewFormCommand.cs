@@ -22,8 +22,11 @@ namespace RDCore.HexIDE.Designer;
 /// <param name="refresh">Has HexIDE told what the projects' files say now.</param>
 /// <param name="delay">Waits, between two looks for the server, or for the form in HexIDE's project.</param>
 /// <param name="open">Opens the designer on a form's module, with the files that were created.</param>
+/// <param name="outlook">Whether the language server is still to be expected.</param>
+/// <param name="status">Says in the designer's window what is under way; null once nothing is.</param>
 internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Func<RDCorePlatformClient?> client, IFormFiles files,
-    Action refresh, Func<TimeSpan, Task> delay, Func<string, IReadOnlyList<FileChange>, Task> open)
+    Action refresh, Func<TimeSpan, Task> delay, Func<string, IReadOnlyList<FileChange>, Task> open,
+    Func<ServerOutlook> outlook, Action<string?> status)
 {
     // HexIDE applies what it is told on a later turn of its UI thread.
     private const int Looks = 50;
@@ -153,10 +156,17 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
         await prompts.TellAsync(Strings.NewFormNotShown(formName));
     }
 
-    // The server, once HexIDE has started it; null, and the user is told, when it can't be.
+    // The server, once HexIDE has started it; null when it can't be, and the user is told unless the project was closed.
     private async Task<RDCorePlatformClient?> StartServerAsync(AddinProjectInfo project)
     {
+        if (WhyNoServer() is { } failed)
+        {
+            await prompts.TellAsync(failed);
+            return null;
+        }
+
         // With a module in front, HexIDE has started the server already, or is starting it.
+        AddinFileInfo? toOpen = null;
         if (host.Editor.GetActiveDocument() is not { } front || !IsModule(front.FilePath))
         {
             if (project.Files.FirstOrDefault(file => IsModule(file.FilePath)) is not { } module)
@@ -165,24 +175,69 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
                 return null;
             }
 
-            await host.Editor.TryNavigateTo(module.FileName, 1, 1, module.Project);
+            toOpen = module;
+        }
+
+        RDCorePlatformClient? server;
+        string? why;
+        status(Strings.NewFormStarting);
+        try
+        {
+            (server, why) = await WaitForServerAsync(project, toOpen);
+        }
+        finally
+        {
+            status(null);
+        }
+
+        if (why is not null)
+        {
+            await prompts.TellAsync(why);
+        }
+
+        return server;
+    }
+
+    // Opens the module that starts the server, when there is one to open, and waits for the server. Neither a server nor why: the project was closed.
+    private async Task<(RDCorePlatformClient? Server, string? Why)> WaitForServerAsync(AddinProjectInfo project, AddinFileInfo? toOpen)
+    {
+        if (toOpen is not null)
+        {
+            await host.Editor.TryNavigateTo(toOpen.FileName, 1, 1, toOpen.Project);
             // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
             await Task.Yield();
         }
 
         for (var look = 0; look < LooksForServer; look++)
         {
+            if (!host.Project.GetProjects().Any(open => WorkspacePaths.Comparer.Equals(open.ProjectPath, project.ProjectPath)))
+            {
+                return (null, null);
+            }
+
             if (client() is { } started)
             {
-                return started;
+                return (started, null);
+            }
+
+            if (WhyNoServer() is { } failed)
+            {
+                return (null, failed);
             }
 
             await delay(Between);
         }
 
-        await prompts.TellAsync(Strings.NewFormNotStarted);
-        return null;
+        return (null, Strings.NewFormNotStarted);
     }
+
+    // Why no server is coming; null while one may.
+    private string? WhyNoServer() => outlook() switch
+    {
+        ServerOutlook.NotSetUp => Strings.NewFormNoServer,
+        ServerOutlook.FailedToStart => Strings.NewFormNotStarted,
+        _ => null,
+    };
 
     // Whether HexIDE gives the server a file, and starts it with the first one.
     private static bool IsModule(string path) => RDCoreServer.ModuleExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);

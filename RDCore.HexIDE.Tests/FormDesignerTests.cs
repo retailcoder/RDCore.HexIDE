@@ -531,6 +531,80 @@ public sealed class FormDesignerTests
         CollectionAssert.AreEqual(BytesOf(encoding, accents + procedure), files.Bytes(Module), designer.Status);
     }
 
+    // Without its mark, HexIDE reads the accent as two characters: a window open on the module gives the server a longer last line than the file has.
+    [TestMethod]
+    [DataRow(false, DisplayName = "the server read the file")]
+    [DataRow(true, DisplayName = "the server read HexIDE's window")]
+    public async Task A_first_procedure_goes_after_an_accented_last_line_of_a_UTF_8_module_without_a_mark(bool window)
+    {
+        await designer.OpenAsync();
+        const string code = "Option Explicit\r\nPrivate prénom As String";
+        files.Write(Module, BytesOf("utf-8", code + "\r\n"));
+        var column = (window ? Held("Boats").Split("\r\n")[1] : "Private prénom As String").Length;
+        server.Handler = Inserting(new SourcePosition(1, column), "\r\n" + Written);
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        CollectionAssert.AreEqual(BytesOf("utf-8", code + "\r\n" + Written + "\r\n"), files.Bytes(Module), designer.Status);
+        await host.Editor.Received(1).TryNavigateTo("Boats", 7, 5, "Work");
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    public async Task An_insertion_elsewhere_on_an_accented_last_line_isn_t_moved_to_its_end()
+    {
+        await designer.OpenAsync();
+        var bytes = BytesOf("utf-8", "Option Explicit\r\nPrivate prénom As String");
+        files.Write(Module, bytes);
+        server.Handler = Inserting(new SourcePosition(1, "Private prénom".Length), "\r\n" + Written);
+
+        await designer.GoToHandlerAsync(Control("ok"));
+
+        CollectionAssert.AreEqual(bytes, files.Bytes(Module));
+        Assert.AreEqual(Strings.DesignerTextDiffers("Boats.rdform"), designer.Status);
+    }
+
+    private static DesignerHandlerResult Inserting(SourcePosition at, string text) => Procedure() with
+    {
+        Edit = new DesignerWorkspaceEdit
+        {
+            Changes = new Dictionary<string, IReadOnlyList<RefactorTextEdit>>
+            {
+                [new Uri(Module).AbsoluteUri] = [new RefactorTextEdit { Range = new SourceRange(at, at), NewText = text }],
+            },
+        },
+    };
+
+    // HexIDE tells the server of what was typed a moment later: until then the server answers as before. Its answer here is the same each time.
+    [TestMethod]
+    [DataRow("ok", DisplayName = "the same control again")]
+    [DataRow("fra", DisplayName = "another control")]
+    public async Task A_procedure_asked_for_before_the_answer_to_the_first_is_typed_once_and_another_control_s_is_said_not_done(string second)
+    {
+        await designer.OpenAsync();
+        typed["Boats"] = Code + "' mine\r\n";
+        server.Handler = Procedure();
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.HandlersGoOn = answer.Task;
+
+        var first = designer.GoToHandlerAsync(Control("ok"));
+        var again = designer.GoToHandlerAsync(Control(second));
+        var meanwhile = designer.Status;
+        answer.SetResult();
+        await Task.WhenAll(first, again);
+
+        Assert.HasCount(1, server.HandlersAsked);
+        await host.Editor.Received(1).TryApplyEdits("Boats", Arg.Any<IReadOnlyList<AddinTextEdit>>(), "Work");
+        var other = second == "ok" ? null : Strings.DesignerCodeBusy(second);
+        Assert.AreEqual(other ?? "", meanwhile);
+        var unsaved = Strings.DesignerCodeUnsaved("Boats");
+        Assert.AreEqual(other is null ? unsaved : $"{unsaved} {other}", designer.Status);
+
+        // Once it is answered, the next is taken again.
+        await designer.GoToHandlerAsync(Control(second));
+        Assert.HasCount(2, server.HandlersAsked);
+    }
+
     [TestMethod]
     public async Task A_module_with_unsaved_changes_gets_the_procedure_typed_in_and_its_file_is_left_alone()
     {

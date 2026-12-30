@@ -90,6 +90,15 @@ public sealed class RDCoreAddin : IAddin
         {
             designerWindow?.Show();
             await designer.OpenNewAsync(module, made);
+        }, () => server.Outlook, underWay =>
+        {
+            // The command may be chosen from the menu, with the designer's window closed: it is shown, to say why nothing happens yet.
+            if (underWay is not null)
+            {
+                designerWindow?.Show();
+            }
+
+            designer.UnderWay = underWay;
         });
         Action makeForm = () => Observe(newForm.RunAsync());
         newFormMenu = new NewFormMenu(host, server, makeForm, change => Dispatcher.UIThread.Post(change));

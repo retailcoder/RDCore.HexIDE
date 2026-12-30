@@ -42,6 +42,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public Task EditsGoOn { get; set; } = Task.CompletedTask;
 
     /// <summary>
+    /// What it waits for before it answers where a procedure is.
+    /// </summary>
+    public Task HandlersGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
     /// What it waits for before it answers a picture.
     /// </summary>
     public Task ShowsGoOn { get; set; } = Task.CompletedTask;
@@ -167,6 +172,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : Edit(edit));
             case RDCorePlatformProtocol.DesignerHandler when Edits && Code:
                 HandlersAsked.Add(Read<DesignerHandlerParams>(parameters));
+                await HandlersGoOn.WaitAsync(cancellationToken);
                 Meanwhile();
                 return Write(Handler);
             case RDCorePlatformProtocol.DesignerEvents when Code:

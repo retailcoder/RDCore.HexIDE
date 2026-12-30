@@ -1,4 +1,5 @@
 using System.Text;
+using RDCore.SDK.Model.Source;
 using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
 
@@ -55,6 +56,23 @@ internal sealed record ProjectText(string Path, string Text, Encoding Encoding, 
     /// <exception cref="ArgumentOutOfRangeException">One of the two hasn't the place.</exception>
     public bool IsSamePlaceIn(string other, RefactorTextEdit edit) =>
         LinesOf(Text)[edit.Range.End.Line][..edit.Range.End.Character] == LinesOf(other)[edit.Range.End.Line][..edit.Range.End.Character];
+
+    /// <summary>
+    /// An insertion at the end of the last line that isn't blank, where another reading of this file or this one has that end, put at this one's;
+    /// null for any other edit. The column differs between the two where the line has an accent, the place doesn't.
+    /// </summary>
+    /// <param name="other">The other text.</param>
+    /// <param name="edit">The edit.</param>
+    public RefactorTextEdit? AtEndOfCode(string other, RefactorTextEdit edit)
+    {
+        var (lines, others) = (LinesOf(Text), LinesOf(other));
+        var last = lines.FindLastIndex(line => !string.IsNullOrWhiteSpace(line));
+        var at = edit.Range.Start;
+        return edit.Range.End == at && last >= 0 && at.Line == last && others.FindLastIndex(line => !string.IsNullOrWhiteSpace(line)) == last
+            && (at.Character == lines[last].Length || at.Character == others[last].Length)
+                ? new RefactorTextEdit { Range = new SourceRange(last, lines[last].Length, last, lines[last].Length), NewText = edit.NewText }
+                : null;
+    }
 
     /// <summary>
     /// What an edit replaces on the line it starts on.

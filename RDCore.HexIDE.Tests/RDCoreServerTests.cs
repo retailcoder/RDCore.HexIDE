@@ -338,6 +338,32 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(1, prompts.Told.Count);
         host.DidNotReceiveWithAnyArgs().RegisterLanguageServer(default!);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
+    }
+
+    // What New Form says at once, rather than wait for a server that isn't coming.
+    [TestMethod]
+    public async Task A_start_that_fails_is_noted_until_one_succeeds()
+    {
+        var root = BuiltPlatform();
+        using var server = Server(root);
+        await server.ProjectLoadedAsync(ProjectFile());
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
+
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(Task.FromException<JsonElement?>(new IOException("gone")));
+        await Assert.ThrowsAsync<Exception>(() => registered!.AfterStart!(connection, TestContext.CancellationToken));
+        Assert.AreEqual(ServerOutlook.FailedToStart, server.Outlook, "the hello failed");
+
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        await registered!.AfterStart!(connection, TestContext.CancellationToken);
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
+
+        Directory.Delete(Path.Combine(root, "RDCore.LanguageServer"), recursive: true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => registered!.BeforeLaunch!(TestContext.CancellationToken));
+        Assert.AreEqual(ServerOutlook.FailedToStart, server.Outlook, "the gate before the launch failed");
+
+        server.ProjectUnloaded(ProjectFile());
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
     }
 
     [TestMethod]
@@ -418,6 +444,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(1, prompts.Asked.Count);
         host.DidNotReceiveWithAnyArgs().RegisterLanguageServer(default!);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     [TestMethod]
@@ -430,6 +457,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(Strings.ServerNotRegistered("the id is taken"), prompts.Told.Single());
         Assert.IsNull(server.Connection);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     [TestMethod]
@@ -442,6 +470,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(Strings.ServerNotSetUp(Strings.AddinIncomplete("OmniSharp.Extensions.LanguageProtocol")), prompts.Told.Single());
         Assert.IsNull(server.Connection);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     // Only Windows keeps a file that is open from being deleted, which is how this sees the lease.

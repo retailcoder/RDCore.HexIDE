@@ -137,6 +137,19 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public string Status { get; private set; } = string.Empty;
 
     /// <summary>
+    /// What is under way, which the window shows in place of <see cref="Status"/> until it is over; null when nothing is.
+    /// </summary>
+    public string? UnderWay
+    {
+        get;
+        set
+        {
+            field = value;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// Whether the language server makes changes too, or only shows the form.
     /// </summary>
     public bool CanEdit => document is not null && client() is { } server && server == toolboxOf;

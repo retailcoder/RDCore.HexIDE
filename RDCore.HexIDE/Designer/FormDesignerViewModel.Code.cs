@@ -17,6 +17,10 @@ internal sealed partial class FormDesignerViewModel
     private RDCorePlatformClient? noCode;
     private int eventsAsked;
 
+    // The procedure asked for, until it is answered, and the name of the control another was asked for meanwhile.
+    private (FormItem Form, DesignerControlName? Control, string? Event)? handling;
+    private string? notDone;
+
     /// <summary>
     /// The events of the control selected, or of the form; none while several controls are.
     /// </summary>
@@ -93,7 +97,40 @@ internal sealed partial class FormDesignerViewModel
             return;
         }
 
-        await WithGateAsync(async token =>
+        // HexIDE tells the server of what was typed a moment later: asked again before the answer, the server would write the same procedure again.
+        var asked = (shown, control?.Control, eventName);
+        if (handling is { } busy)
+        {
+            if (busy != asked)
+            {
+                notDone = control?.Control?.Name ?? shown.Name;
+                Say(Strings.DesignerCodeBusy(notDone));
+            }
+
+            return;
+        }
+
+        handling = asked;
+        try
+        {
+            await HandleAsync(shown, server, control, eventName);
+        }
+        finally
+        {
+            handling = null;
+            // What the first one had to say took the place of the word about the second: both are said.
+            if (notDone is { } name && Form == shown)
+            {
+                var busyWord = Strings.DesignerCodeBusy(name);
+                Say(Status.Length == 0 || Status == busyWord ? busyWord : $"{Status} {busyWord}");
+            }
+
+            notDone = null;
+        }
+    }
+
+    private Task HandleAsync(FormItem shown, RDCorePlatformClient server, DesignerControl? control, string? eventName) =>
+        WithGateAsync(async token =>
         {
             if (await DropIfChangedAsync(shown, token))
             {
@@ -200,7 +237,6 @@ internal sealed partial class FormDesignerViewModel
             Changed?.Invoke();
             await ReadEventsAsync(token);
         });
-    }
 
     // The bytes of a saved module with the server's edits made. The server counted their places in its own text of the module: where that may not be
     // the file's, nothing is changed. The text HexIDE holds is given when the server may have read that one, and the old name for a rename.
@@ -209,6 +245,12 @@ internal sealed partial class FormDesignerViewModel
         try
         {
             var file = ProjectText.From(path, bytes);
+            // A module's first procedure goes after its last line, whose column an accent makes longer in HexIDE's reading than in the file's.
+            if (held is not null && oldName is null && edits is [var only] && file.AtEndOfCode(held, only) is { } atEnd)
+            {
+                return file.With([atEnd]).Bytes;
+            }
+
             if (edits.All(edit => (held is null || file.IsSamePlaceIn(held, edit))
                 && (oldName is null || edit.Range.Start == edit.Range.End || file.ReplacedBy(edit).Contains(oldName, StringComparison.OrdinalIgnoreCase))))
             {

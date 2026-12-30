@@ -12,6 +12,22 @@ using StreamJsonRpc;
 namespace RDCore.HexIDE.Server;
 
 /// <summary>
+/// Whether RDCore's language server, when it isn't running, is still to be expected. HexIDE tells an add-in of no start that fails: this is what the
+/// add-in sees of one.
+/// </summary>
+internal enum ServerOutlook
+{
+    /// <summary>It runs, or may yet: it is being set up, or starts with the first module opened.</summary>
+    Coming,
+
+    /// <summary>It was never registered in HexIDE: the platform was declined or can't be used.</summary>
+    NotSetUp,
+
+    /// <summary>Its last start failed, before its process was launched or in the add-in's hello. HexIDE doesn't start it again by itself.</summary>
+    FailedToStart,
+}
+
+/// <summary>
 /// RDCore's language server in HexIDE, registered only while an RDCore project (<c>.rdproj</c>) is open: when the first one
 /// opens, and taken out when the last one closes. HexIDE's own client keeps the connection; the add-in says hello on it
 /// (<c>rdcore/platform/initialize</c>) after each start, and runs the commands RDCore's code actions and code lenses send for the
@@ -46,6 +62,11 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     /// The form designer's requests on the connection while the server runs and knows the add-in; null otherwise.
     /// </summary>
     public RDCorePlatformClient? Designer => connection is { IsRunning: true } ? designer : null;
+
+    /// <summary>
+    /// Whether the server, when it isn't running, is still to be expected. A process HexIDE fails to launch isn't seen.
+    /// </summary>
+    public ServerOutlook Outlook { get; private set; }
 
     /// <summary>
     /// Whether an RDCore project is open whose server can make new forms. One that hasn't started is taken to, as HexIDE starts it with the first
@@ -93,10 +114,17 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private async Task RegisterAsync(string projectPath)
     {
         var attempt = registering = new CancellationTokenSource();
+        Outlook = ServerOutlook.Coming;
         var choice = await platform.GetAsync(attempt.Token);
         // Closed while the platform was found or installed: there is nothing to register for.
-        if (choice is null || attempt.IsCancellationRequested || openProjects.Count == 0)
+        if (attempt.IsCancellationRequested || openProjects.Count == 0)
         {
+            return;
+        }
+
+        if (choice is null)
+        {
+            Outlook = ServerOutlook.NotSetUp;
             return;
         }
 
@@ -115,6 +143,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         {
             ReleaseLease();
             Failures.Record(ex);
+            Outlook = ServerOutlook.NotSetUp;
             await prompts.TellAsync(Strings.PlatformRootUnusable(choice.Root, Failures.Unusable(ex)));
             return;
         }
@@ -134,8 +163,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
                 AfterStart = async (current, token) =>
                 {
                     channel.Connect(current);
-                    await client.InitializeAsync(CoreServerComponent.LanguageServer,
-                        new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token);
+                    await NotingFailureAsync(() => client.InitializeAsync(CoreServerComponent.LanguageServer,
+                        new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token));
                     // HexIDE says the server runs before it gives the add-in the connection.
                     if (attempt.IsCancellationRequested)
                     {
@@ -155,12 +184,14 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             // The entry was refused, or another server has the id: HexIDE's Language Servers window says which too.
+            Outlook = ServerOutlook.NotSetUp;
             ReleaseLease();
             await prompts.TellAsync(Strings.ServerNotRegistered(ex.Message));
         }
         catch (Exception ex)
         {
             // Anything else is the add-in's own failure, such as an assembly its package doesn't carry: HexIDE was never asked.
+            Outlook = ServerOutlook.NotSetUp;
             ReleaseLease();
             await prompts.TellAsync(Strings.ServerNotSetUp(Failures.Describe(ex)));
         }
@@ -209,7 +240,25 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
 
     // A version that isn't whole any more is deployed again without the lease, which would keep its folder from being
     // replaced: nothing runs from it before this start. It is held again once it is back, while the server is still registered.
-    private async Task BeforeLaunchAsync(PlatformChoice choice, CancellationToken cancellationToken)
+    private Task BeforeLaunchAsync(PlatformChoice choice, CancellationToken cancellationToken) =>
+        NotingFailureAsync(() => DeployAgainAsync(choice, cancellationToken));
+
+    // A step of a start. One that fails is the start's failure; one that is called off isn't.
+    private async Task NotingFailureAsync(Func<Task> step)
+    {
+        Outlook = ServerOutlook.Coming;
+        try
+        {
+            await step();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Outlook = ServerOutlook.FailedToStart;
+            throw;
+        }
+    }
+
+    private async Task DeployAgainAsync(PlatformChoice choice, CancellationToken cancellationToken)
     {
         if (SharedPlatformRoot.IsWhole(choice.Root))
         {
@@ -281,6 +330,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         connection?.Dispose();
         connection = null;
         designer = null;
+        Outlook = ServerOutlook.Coming;
         SetMakesForms(false);
         tests?.Dispose();
         tests = null;

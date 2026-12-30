@@ -216,6 +216,10 @@ internal static class Strings
 
     public static string NewFormNotStarted => Get(nameof(NewFormNotStarted));
 
+    public static string NewFormNoServer => Get(nameof(NewFormNoServer));
+
+    public static string NewFormStarting => Get(nameof(NewFormStarting));
+
     public static string NewFormFileExists => Get(nameof(NewFormFileExists));
 
     // {0}: why.
@@ -271,6 +275,9 @@ internal static class Strings
     public static string DesignerToolTip => Get(nameof(DesignerToolTip));
 
     public static string DesignerCodeChanged => Get(nameof(DesignerCodeChanged));
+
+    // {0}: the control's name, or the form's.
+    public static string DesignerCodeBusy(string name) => Format(nameof(DesignerCodeBusy), name);
 
     // {0}: the form's name.
     public static string DesignerCodeNotShown(string form) => Format(nameof(DesignerCodeNotShown), form);
