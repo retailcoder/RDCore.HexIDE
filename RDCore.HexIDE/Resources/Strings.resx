@@ -465,4 +465,31 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerCodeBusy" xml:space="preserve">
     <value>Nothing was done for {0}: the procedure asked for before wasn’t shown yet. Try again once it is.</value>
   </data>
+  <data name="DesignerByCategory" xml:space="preserve">
+    <value>By category</value>
+  </data>
+  <data name="DesignerAToZ" xml:space="preserve">
+    <value>A to Z</value>
+  </data>
+  <data name="DesignerEventsOfOne" xml:space="preserve">
+    <value>Several controls are selected. Select one to see its events.</value>
+  </data>
+  <data name="DesignerEventIsDefault" xml:space="preserve">
+    <value>default event</value>
+  </data>
+  <data name="DesignerEventIsHandled" xml:space="preserve">
+    <value>has a procedure</value>
+  </data>
+  <data name="DesignerGoToEvent" xml:space="preserve">
+    <value>Go to the procedure of {0}</value>
+  </data>
+  <data name="DesignerWriteEvent" xml:space="preserve">
+    <value>Write a procedure for {0}</value>
+  </data>
+  <data name="DesignerToolboxBorder" xml:space="preserve">
+    <value>Width of the toolbox</value>
+  </data>
+  <data name="DesignerPropertiesBorder" xml:space="preserve">
+    <value>Width of the Properties panel</value>
+  </data>
 </root>

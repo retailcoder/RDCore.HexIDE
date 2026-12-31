@@ -465,4 +465,31 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerCodeBusy" xml:space="preserve">
     <value>Rien n’a été fait pour {0} : la procédure demandée avant n’était pas encore affichée. Réessayez ensuite.</value>
   </data>
+  <data name="DesignerByCategory" xml:space="preserve">
+    <value>Par catégorie</value>
+  </data>
+  <data name="DesignerAToZ" xml:space="preserve">
+    <value>De A à Z</value>
+  </data>
+  <data name="DesignerEventsOfOne" xml:space="preserve">
+    <value>Plusieurs contrôles sont sélectionnés. Sélectionnez-en un seul pour voir ses événements.</value>
+  </data>
+  <data name="DesignerEventIsDefault" xml:space="preserve">
+    <value>événement par défaut</value>
+  </data>
+  <data name="DesignerEventIsHandled" xml:space="preserve">
+    <value>a une procédure</value>
+  </data>
+  <data name="DesignerGoToEvent" xml:space="preserve">
+    <value>Aller à la procédure de {0}</value>
+  </data>
+  <data name="DesignerWriteEvent" xml:space="preserve">
+    <value>Écrire une procédure pour {0}</value>
+  </data>
+  <data name="DesignerToolboxBorder" xml:space="preserve">
+    <value>Largeur de la boîte à outils</value>
+  </data>
+  <data name="DesignerPropertiesBorder" xml:space="preserve">
+    <value>Largeur du panneau des propriétés</value>
+  </data>
 </root>

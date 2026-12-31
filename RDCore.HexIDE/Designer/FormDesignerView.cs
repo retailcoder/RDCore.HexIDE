@@ -19,9 +19,9 @@ using RDCore.SDK.Platform.Protocol;
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
-/// The form designer's window: the project's forms to pick from, the picture of the one shown, a list of its controls, the pages of the
-/// selected one, and the properties of the selection. With a language server that makes changes, a toolbox, Undo, Redo and Delete too, and
-/// the properties can be edited.
+/// The form designer's window: the project's forms to pick from, the picture of the one shown, the pages of the control selected, and at the
+/// right a list of the controls with the properties and the events of the selection. With a language server that makes changes, a toolbox, Undo,
+/// Redo and Delete too, and the properties can be edited.
 /// </summary>
 internal sealed class FormDesignerView : DockPanel, IDisposable
 {
@@ -33,28 +33,28 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly FoldedGroups folds;
     private readonly Func<bool> makesForms;
     private readonly Button newFormButton;
-    private readonly Button events = new() { Content = Strings.DesignerEvents, Margin = new(2) };
     private readonly ToggleButton tabOrder = new() { Content = Strings.DesignerTabOrder, Margin = new(2) };
-    private readonly MenuFlyout eventList = new();
     private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
     private readonly TextBox newName = new() { MinWidth = 160, Margin = new(2) };
     private readonly DockPanel renaming = new() { IsVisible = false };
     private DesignerControl? renamed;
     private FormItem? renamedOn;
-    private (DesignerControlName? Control, IReadOnlyList<DesignerEvent> Events) listedEvents = (null, []);
     private readonly DesignSurface surface;
     private readonly ComboBox forms = new() { MinWidth = 140, Margin = new(2) };
     private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(2) };
     private readonly ComboBox pages = new() { MinWidth = 80, Margin = new(2) };
-    private readonly PropertyList properties;
+    private readonly PropertiesPanel properties;
+    private readonly PanelLayout layout;
+    private readonly SidePanels panels;
     private readonly TextBlock status = new() { Margin = new(6, 2), TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel toolbox = new() { Margin = new(2) };
+    private readonly StackPanel toolbox = new();
     private readonly ScrollViewer tools;
     private readonly Button undo;
     private readonly Button redo;
     private readonly Button delete;
     private readonly Dictionary<string, ToggleButton> classes = [];
     private IReadOnlyList<DesignerClass> offered = [];
+    private bool names;
 
     // The lists are being filled: what they select then isn't the user's choice.
     private bool filling;
@@ -64,18 +64,27 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     /// </summary>
     /// <param name="designer">The designer it shows.</param>
     /// <param name="folds">The folded groups.</param>
+    /// <param name="layout">The widths of the panels and the tab shown.</param>
     /// <param name="makesForms">Whether the server makes new forms.</param>
     /// <param name="newForm">The New Form command.</param>
-    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, Func<bool> makesForms, Action newForm)
+    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, PanelLayout layout, Func<bool> makesForms, Action newForm)
     {
         this.makesForms = makesForms;
         newFormButton = new Button { Content = Strings.NewFormMenuText, Margin = new(2), IsVisible = makesForms() };
         newFormButton.Click += (_, _) => newForm();
         this.designer = designer;
         this.folds = folds;
+        this.layout = layout;
+        names = layout.ShowsNames;
         surface = new DesignSurface(designer);
-        properties = new PropertyList(designer, folds);
-        controls.ItemTemplate = new FuncDataTemplate<DesignerControl>((control, _) => new TextBlock { Text = control is null ? "" : NameOf(control) });
+        properties = new PropertiesPanel(designer, folds, layout, controls);
+        controls.ItemTemplate = new FuncDataTemplate<DesignerControl>((control, _) =>
+        {
+            var text = new TextBlock { Text = control is null ? "" : NameOf(control), TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(text, text.Text);
+            return text;
+        });
+        AutomationProperties.SetName(controls, Strings.DesignerControls);
         ToolTip.SetTip(forms, Strings.DesignerForms);
         ToolTip.SetTip(controls, Strings.DesignerControls);
         ToolTip.SetTip(pages, Strings.DesignerPages);
@@ -88,8 +97,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         redo = Command(Strings.DesignerRedo, () => designer.RedoAsync());
         delete = Command(Strings.DesignerDelete, () => designer.DeleteAsync());
         surface.ToolUsed += ShowTool;
-        eventList.Opening += (_, _) => _ = designer.RefreshEventsAsync();
-        events.Flyout = eventList;
         tabOrder.IsCheckedChanged += (_, _) => designer.ShowsTabOrder = tabOrder.IsChecked is true;
         surface.ContextRequested += OnContextRequested;
         newName.KeyDown += OnNewNameKey;
@@ -99,18 +106,16 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
         var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, pages, undo, redo, delete, tabOrder } };
-        var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { controls, events } };
-        Grid.SetColumn(events, 1);
-        var over = new StackPanel { Children = { lists, renaming } };
-        DockPanel.SetDock(over, Dock.Top);
+        DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
         {
-            Children = { over, new ScrollViewer { Content = surface, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } },
+            Children = { renaming, new ScrollViewer { Content = surface, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } },
         };
-        var body = Body(tools, middle, new GridSplitter { ResizeDirection = GridResizeDirection.Columns }, new ScrollViewer { Content = properties });
+        panels = new SidePanels(layout, tools, middle, properties);
+        panels.Sizing += ShowNames;
         SetDock(bar, Dock.Top);
         SetDock(status, Dock.Bottom);
-        Children.AddRange([bar, status, body]);
+        Children.AddRange([bar, status, panels]);
 
         look = new DispatcherTimer(LookEvery, DispatcherPriority.Background, (_, _) => Look()) { IsEnabled = false };
         AttachedToVisualTree += (_, _) =>
@@ -121,17 +126,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         DetachedFromVisualTree += (_, _) => look.Stop();
         designer.Changed += Show;
         Show();
-    }
-
-    /// <summary>
-    /// The toolbox, the form and its properties beside each other, with a splitter before the properties.
-    /// </summary>
-    internal static Grid Body(Control tools, Control form, Control splitter, Control properties)
-    {
-        Grid.SetColumn(form, 1);
-        Grid.SetColumn(splitter, 2);
-        Grid.SetColumn(properties, 3);
-        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,4,220"), Children = { tools, form, splitter, properties } };
     }
 
     /// <inheritdoc/>
@@ -203,10 +197,14 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
         status.Text = designer.UnderWay is { } underWay ? underWay : designer.Status.Length > 0
             ? designer.Status
-            :designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
-        undo.IsVisible = redo.IsVisible = delete.IsVisible = tools.IsVisible = designer.CanEdit;
-        events.IsVisible = tabOrder.IsVisible = designer.CanReachCode;
-        ShowEvents();
+            : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
+        undo.IsVisible = redo.IsVisible = delete.IsVisible = designer.CanEdit;
+        if (tools.IsVisible != designer.CanEdit)
+        {
+            panels.ShowToolbox(designer.CanEdit);
+        }
+
+        tabOrder.IsVisible = designer.CanReachCode;
         if (renaming.IsVisible && (designer.Form != renamedOn || !designer.CanReachCode))
         {
             renaming.IsVisible = false;
@@ -243,10 +241,34 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         return button;
     }
 
+    // The toolbox crossed the width from which it shows names.
+    private void ShowNames()
+    {
+        if (names != layout.ShowsNames)
+        {
+            names = layout.ShowsNames;
+            ShowToolbox();
+        }
+    }
+
     private void ShowToolbox()
     {
+        // A scroll bar would hide half of an icon: the wheel and the keyboard still scroll.
+        tools.VerticalScrollBarVisibility = names ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
         toolbox.Children.Clear();
         classes.Clear();
+        if (!names)
+        {
+            // Without room for a group's heading, every tool shows: nothing could open a folded group.
+            foreach (var offer in offered)
+            {
+                toolbox.Children.Add(classes[offer.ClassName] = Tool(offer));
+            }
+
+            ShowTool();
+            return;
+        }
+
         foreach (var group in offered.GroupBy(offer => offer.Group))
         {
             var classesOf = new FoldingGroup(folds, "toolbox/" + group.Key, group.Key);
@@ -256,6 +278,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
                 classesOf.Rows.Children.Add(classes[offer.ClassName] = Tool(offer));
             }
         }
+
+        ShowTool();
     }
 
     // A class of the toolbox: a click has the next press on the form draw it, and it can be dragged onto the form.
@@ -263,13 +287,14 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     {
         var button = new ToggleButton
         {
-            Content = ToolContent(offer),
+            Content = ToolContent(offer, names),
+            Padding = new(names ? 6 : 0, 4),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = names ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
         };
         // What is shown is a panel: the button's name is its class's label still.
         AutomationProperties.SetName(button, offer.Label);
-        ToolTip.SetTip(button, Strings.DesignerToolTip);
+        ToolTip.SetTip(button, $"{offer.Label}\n{Strings.DesignerToolTip}");
         button.Click += (_, _) =>
         {
             surface.Pointer.Tool = button.IsChecked is true ? offer.ClassName : null;
@@ -306,8 +331,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         return button;
     }
 
-    // A class's icon and label. The icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin.
-    private static StackPanel ToolContent(DesignerClass offer)
+    // A class's icon, and its label where there is room or no icon. The icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin.
+    private static DockPanel ToolContent(DesignerClass offer, bool named)
     {
         var icon = new Avalonia.Controls.Shapes.Path
         {
@@ -316,10 +341,19 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             Height = ToolIcon.Size,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        icon.IsVisible = icon.Data is not null || named;
         icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
         AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-        var label = new TextBlock { Text = offer.Label, VerticalAlignment = VerticalAlignment.Center };
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { icon, label } };
+        var label = new TextBlock
+        {
+            Text = offer.Label,
+            Margin = new(named ? 6 : 0, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            IsVisible = named || icon.Data is null,
+        };
+        DockPanel.SetDock(icon, Dock.Left);
+        return new DockPanel { Children = { icon, label } };
     }
 
     private static bool Snaps(PointerEventArgs e) => !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
@@ -329,39 +363,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         foreach (var (name, button) in classes)
         {
             button.IsChecked = name == surface.Pointer.Tool;
-        }
-    }
-
-    // The events of the control selected, or of the form: choosing one does what a double-click does.
-    private void ShowEvents()
-    {
-        var control = designer.Selected is [var one] ? one : null;
-        events.IsEnabled = designer.Events.Count > 0;
-        // Left as it is while nothing differs: the menu may be open, the keyboard in it.
-        if (listedEvents.Control == control?.Control && listedEvents.Events.SequenceEqual(designer.Events))
-        {
-            return;
-        }
-
-        listedEvents = (control?.Control, designer.Events);
-        eventList.Items.Clear();
-        foreach (var offered in designer.Events)
-        {
-            var item = new MenuItem
-            {
-                Header = new TextBlock
-                {
-                    Text = offered.IsDefault ? Strings.DesignerDefaultEvent(offered.Name) : offered.Name,
-                    FontWeight = offered.IsHandled ? FontWeight.Bold : FontWeight.Normal,
-                },
-            };
-            if (offered.Description.Length > 0)
-            {
-                ToolTip.SetTip(item, offered.Description);
-            }
-
-            item.Click += (_, _) => _ = designer.GoToHandlerAsync(control, offered.Name);
-            eventList.Items.Add(item);
         }
     }
 

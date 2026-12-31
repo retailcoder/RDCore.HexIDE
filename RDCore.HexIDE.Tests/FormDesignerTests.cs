@@ -732,6 +732,119 @@ public sealed class FormDesignerTests
         Assert.IsEmpty(designer.Events);
     }
 
+    [TestMethod]
+    public async Task The_events_are_listed_by_name_and_several_controls_ask_to_select_one()
+    {
+        server.Events = [new DesignerEvent { Name = "Resize" }, new DesignerEvent { Name = "click" }, new DesignerEvent { Name = "Load", IsDefault = true }];
+        await designer.OpenAsync();
+        CollectionAssert.AreEqual(new[] { "click", "Load", "Resize" }, designer.EventsByName.Select(offered => offered.Name).ToArray());
+        Assert.AreEqual("", designer.EventsNote);
+
+        await designer.SelectAsync([Control("ok"), Control("fra")]);
+
+        Assert.AreEqual(Strings.DesignerEventsOfOne, designer.EventsNote);
+    }
+
+    [TestMethod]
+    public async Task A_server_that_doesn_t_know_the_events_is_said_to_be_too_old_for_them()
+    {
+        server.Code = false;
+
+        await designer.OpenAsync();
+
+        Assert.AreEqual(Strings.DesignerNotSupported, designer.EventsNote);
+    }
+
+    // HexIDE tells the server of what is typed after an add-in can see it: the text has to be found twice.
+    [TestMethod]
+    public async Task The_events_are_read_again_once_an_edit_of_the_module_has_settled_and_only_while_they_show()
+    {
+        await designer.OpenAsync();
+        var asked = server.EventsAsked.Count;
+        typed["Boats"] = Code + "' one\r\n";
+        await designer.LookAsync();
+        await designer.LookAsync();
+        Assert.HasCount(asked, server.EventsAsked, "the events don't show");
+
+        designer.FollowsCode = true;
+        await designer.LookAsync();
+        await designer.LookAsync();
+        await designer.LookAsync();
+        asked = server.EventsAsked.Count;
+        await designer.LookAsync();
+        Assert.HasCount(asked, server.EventsAsked, "nothing was typed");
+
+        typed["Boats"] = Code + "' two\r\n";
+        await designer.LookAsync();
+        Assert.HasCount(asked, server.EventsAsked, "the server may not know of it yet");
+        server.Events = [new DesignerEvent { Name = "Click", IsHandled = true }];
+        await designer.LookAsync();
+        await designer.LookAsync();
+
+        Assert.HasCount(asked + 1, server.EventsAsked);
+        Assert.IsTrue(designer.Events.Single().IsHandled);
+    }
+
+    [TestMethod]
+    public async Task The_properties_keep_the_server_s_order_and_are_listed_once_by_name_too()
+    {
+        server.Properties = [new DesignerProperty { Name = "Width", Category = "B" }, new DesignerProperty { Name = "back", Category = "A" }, new DesignerProperty { Name = "Left", Category = "B" }];
+
+        await designer.OpenAsync();
+
+        CollectionAssert.AreEqual(new[] { "Width", "back", "Left" }, designer.Properties.Select(property => property.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "back", "Left", "Width" }, designer.PropertiesByName.Select(property => property.Name).ToArray());
+    }
+
+    // HexIDE opens the window again at its start, and no one asks for a form.
+    [TestMethod]
+    [DataRow("Crew.rdform", "Crew")]
+    [DataRow("Gone.rdform", "Boats")]
+    [DataRow(null, "Boats")]
+    public async Task A_window_HexIDE_restored_shows_the_last_session_s_form_or_else_the_first(string? last, string shown)
+    {
+        List<PanelSettings> kept = [];
+        using var restored = new FormDesignerViewModel(host, () => client, files, _ => { }, _ => Task.CompletedTask,
+            panels: new PanelLayout(new PanelSettings { Form = last is null ? null : Path.Combine(Root, last) }, kept.Add));
+
+        await restored.LookAsync();
+
+        Assert.AreEqual(shown, restored.Form?.Name);
+        Assert.IsNotNull(restored.Picture);
+        await restored.ShowAsync(restored.Forms.Single(form => form.Name != shown));
+        Assert.AreEqual(restored.Form?.ModulePath, kept[^1].Form);
+    }
+
+    [TestMethod]
+    public async Task A_restored_window_says_what_it_waits_for_and_opens_no_code_by_itself()
+    {
+        var projects = host.Project.GetProjects();
+        host.Project.GetProjects().Returns([]);
+        client = null;
+
+        await designer.LookAsync();
+        Assert.AreEqual(Strings.DesignerNoForm, designer.Status);
+
+        host.Project.GetProjects().Returns(projects);
+        await designer.LookAsync();
+        Assert.AreEqual("Boats", designer.Form?.Name);
+        Assert.AreEqual(Strings.DesignerNotConnected, designer.Status);
+        await host.Editor.DidNotReceiveWithAnyArgs().TryNavigateTo(default!, default, default, default);
+    }
+
+    [TestMethod]
+    [DataRow(true, 1)]
+    [DataRow(false, 2)]
+    public async Task The_window_is_brought_forward_again_after_the_code_that_starts_the_server(bool running, int times)
+    {
+        client = running ? client : null;
+        var brought = 0;
+
+        await designer.OpenAsync(() => brought++);
+
+        Assert.AreEqual(times, brought);
+    }
+
     // Renames ok to go: the document, and the procedure in the module.
     private DesignerRenameResult Renaming(int? version = null)
     {

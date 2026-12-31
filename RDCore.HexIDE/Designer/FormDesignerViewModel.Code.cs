@@ -34,6 +34,64 @@ internal sealed partial class FormDesignerViewModel
     public IReadOnlyList<DesignerEvent> Events { get; private set; } = [];
 
     /// <summary>
+    /// The events by name, whatever the server's order.
+    /// </summary>
+    public IReadOnlyList<DesignerEvent> EventsByName => [.. Events.OrderBy(offered => offered.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// Why there are no events to show; empty when there are some, or they are still to be read.
+    /// </summary>
+    public string EventsNote => Form is null ? string.Empty
+        : Selected.Count > 1 ? Strings.DesignerEventsOfOne
+        : client() is { } server && server == noCode ? Strings.DesignerNotSupported
+        : string.Empty;
+
+    /// <summary>
+    /// Whether the events show, and so are read again when the form's module is edited.
+    /// </summary>
+    public bool FollowsCode
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                if (value)
+                {
+                    _ = RefreshEventsAsync();
+                }
+            }
+        }
+    }
+
+    // The module's text at the last look, and whether it had just changed then.
+    private string? codeSeen;
+    private bool codeMoved;
+
+    // HexIDE tells the server of what was typed a moment after an add-in can see it: the events are read at the first look that finds the module as the
+    // one before did.
+    private async Task FollowCodeAsync(FormItem shown, CancellationToken token)
+    {
+        if (!FollowsCode || !CanReachCode || ModuleAt(new Uri(shown.ModulePath)) is not { } module)
+        {
+            return;
+        }
+
+        var held = await modules.TextAsync(module);
+        token.ThrowIfCancellationRequested();
+        if (held != codeSeen)
+        {
+            (codeSeen, codeMoved) = (held, true);
+        }
+        else if (codeMoved)
+        {
+            codeMoved = false;
+            await ReadEventsAsync(token);
+        }
+    }
+
+    /// <summary>
     /// Whether the language server reaches the code: the events, their procedures, rename and the tab order.
     /// </summary>
     public bool CanReachCode => document is not null && client() is { } server && server == reachesCode;

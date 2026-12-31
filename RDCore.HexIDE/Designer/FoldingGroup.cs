@@ -17,7 +17,8 @@ internal sealed class FoldingGroup : Expander
     {
         this.folds = folds;
         this.key = key;
-        Header = new TextBlock { Text = heading, FontWeight = FontWeight.Bold };
+        Header = new TextBlock { Text = heading, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+        ToolTip.SetTip((Control)Header, heading);
         Content = Rows;
         IsExpanded = !folds.IsFolded(key);
         HorizontalAlignment = HorizontalAlignment.Stretch;

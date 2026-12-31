@@ -75,11 +75,6 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     public bool MakesForms { get; private set; }
 
     /// <summary>
-    /// <see cref="MakesForms"/> changed. Raised on any thread.
-    /// </summary>
-    public event Action? MakesFormsChanged;
-
-    /// <summary>
     /// The unit testing extension's test protocol on the connection while the server runs; null otherwise.
     /// </summary>
     public TestClient? Tests => connection is { IsRunning: true } ? tests : null;
@@ -96,7 +91,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             return Task.CompletedTask;
         }
 
-        SetMakesForms(true);
+        MakesForms = true;
         return RegisterAsync(projectPath);
     }
 
@@ -225,16 +220,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         // Taken out meanwhile.
         if (client == designer)
         {
-            SetMakesForms(makes);
-        }
-    }
-
-    private void SetMakesForms(bool makes)
-    {
-        if (MakesForms != makes)
-        {
             MakesForms = makes;
-            MakesFormsChanged?.Invoke();
         }
     }
 
@@ -331,7 +317,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         connection = null;
         designer = null;
         Outlook = ServerOutlook.Coming;
-        SetMakesForms(false);
+        MakesForms = false;
         tests?.Dispose();
         tests = null;
         ReleaseLease();

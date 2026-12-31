@@ -1,25 +1,213 @@
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using HexIDE.Addins;
+using NSubstitute;
 using RDCore.HexIDE.Designer;
+using RDCore.HexIDE.Resources;
+using RDCore.SDK.Platform.Protocol;
 
 namespace RDCore.HexIDE.Tests;
 
 [TestClass]
 public sealed class FormDesignerViewTests
 {
+    // The parts are laid out for real: a panel in the wrong place, or without a width, is seen here.
     [TestMethod]
-    public void The_properties_are_in_the_wide_column_and_the_splitter_in_the_narrow_one()
+    [DataRow(900.0, true, 140.0, 260.0)]
+    [DataRow(560.0, true, 110.0, 200.0)]
+    [DataRow(300.0, true, 36.0, 200.0)]
+    [DataRow(900.0, false, 0.0, 260.0)]
+    public void Each_panel_has_its_width_beside_the_form_which_has_the_rest(double window, bool hasToolbox, double left, double right)
     {
-        var (tools, form, splitter, properties) = (new Panel(), new Panel(), new Panel(), new Panel());
+        var (toolbox, form, properties) = (new Panel(), new Panel(), new Panel());
+        var panels = new SidePanels(new PanelLayout(new(), _ => { }), toolbox, form, properties);
+        panels.ShowToolbox(hasToolbox);
 
-        var body = FormDesignerView.Body(tools, form, splitter, properties);
+        panels.Measure(new Size(window, 400));
+        panels.Arrange(new Rect(0, 0, window, 400));
 
-        Assert.AreEqual(GridLength.Auto, WidthOf(tools));
-        Assert.AreEqual(GridLength.Star, WidthOf(form));
-        Assert.AreEqual(new GridLength(4), WidthOf(splitter));
-        Assert.AreEqual(new GridLength(220), WidthOf(properties));
+        var border = PanelBorder.Thickness;
+        var start = hasToolbox ? left + border : 0;
+        if (hasToolbox)
+        {
+            Assert.AreEqual(new Rect(0, 0, left, 400), toolbox.Bounds);
+        }
 
-        CollectionAssert.AreEquivalent(new[] { tools, form, splitter, properties }, body.Children);
+        Assert.AreEqual(new Rect(start, 0, window - start - border - right, 400), form.Bounds);
+        Assert.AreEqual(new Rect(window - right, 0, right, 400), properties.Bounds);
+    }
 
-        GridLength WidthOf(Control part) => body.ColumnDefinitions[Grid.GetColumn(part)].Width;
+    [TestMethod]
+    [DataRow(35.0, 36.0, false)]
+    [DataRow(71.0, 71.0, false)]
+    [DataRow(72.0, 72.0, true)]
+    [DataRow(201.0, 200.0, true)]
+    public void The_toolbox_has_its_limits_and_shows_names_from_72_pixels(double given, double width, bool names)
+    {
+        var layout = new PanelLayout(new(), _ => { });
+
+        layout.Resize(DesignerPanel.Toolbox, given);
+
+        Assert.AreEqual(width, layout.WidthOf(DesignerPanel.Toolbox));
+        Assert.AreEqual(names, layout.ShowsNames);
+    }
+
+    [TestMethod]
+    [DataRow(199.0, 200.0)]
+    [DataRow(333.0, 333.0)]
+    [DataRow(481.0, 480.0)]
+    public void The_Properties_panel_has_its_limits(double given, double width)
+    {
+        var layout = new PanelLayout(new(), _ => { });
+
+        layout.Resize(DesignerPanel.Properties, given);
+
+        Assert.AreEqual(width, layout.WidthOf(DesignerPanel.Properties));
+    }
+
+    [TestMethod]
+    public void The_widths_the_tab_and_the_form_are_kept_for_the_next_session_a_width_once_its_border_is_let_go()
+    {
+        List<PanelSettings> kept = [];
+        var layout = new PanelLayout(new(), kept.Add);
+        layout.Keep();
+        layout.Resize(DesignerPanel.Toolbox, 50);
+        layout.Resize(DesignerPanel.Toolbox, 60);
+        Assert.IsEmpty(kept);
+
+        layout.Keep();
+        layout.Resize(DesignerPanel.Properties, 300);
+        layout.Keep();
+        layout.Tab = PropertiesTab.Events;
+        layout.Form = "Boats.rdform";
+
+        Assert.AreEqual(new PanelSettings { Toolbox = 60 }, kept[0]);
+        Assert.AreEqual(new PanelSettings { Toolbox = 60, Properties = 300, Tab = "Events", Form = "Boats.rdform" }, kept[^1]);
+        var next = new PanelLayout(kept[^1], _ => { });
+        Assert.AreEqual((60.0, 300.0, PropertiesTab.Events, "Boats.rdform"),
+            (next.WidthOf(DesignerPanel.Toolbox), next.WidthOf(DesignerPanel.Properties), next.Tab, next.Form));
+    }
+
+    [TestMethod]
+    public void A_width_or_a_tab_edited_by_hand_that_can_t_be_is_as_near_as_it_can()
+    {
+        var layout = new PanelLayout(new PanelSettings { Toolbox = -4, Properties = 9000, Tab = "7" }, _ => { });
+
+        Assert.AreEqual((36.0, 480.0, PropertiesTab.ByCategory),
+            (layout.WidthOf(DesignerPanel.Toolbox), layout.WidthOf(DesignerPanel.Properties), layout.Tab));
+    }
+
+    [TestMethod]
+    public void A_panel_a_narrow_window_made_narrower_has_its_width_back_with_the_room()
+    {
+        List<PanelSettings> kept = [];
+        var layout = new PanelLayout(new PanelSettings { Toolbox = 180, Properties = 400 }, kept.Add) { Room = 700 };
+        Assert.AreEqual((180.0, 280.0), (layout.WidthOf(DesignerPanel.Toolbox), layout.WidthOf(DesignerPanel.Properties)));
+
+        layout.Keep();
+        layout.Room = 1200;
+
+        Assert.AreEqual((180.0, 400.0), (layout.WidthOf(DesignerPanel.Toolbox), layout.WidthOf(DesignerPanel.Properties)));
+        Assert.IsEmpty(kept);
+    }
+
+    // An arrow moves the border the way it points, whichever side its panel is on.
+    [TestMethod]
+    [DataRow(true, Key.Right, 108.0)]
+    [DataRow(true, Key.Left, 92.0)]
+    [DataRow(false, Key.Right, 292.0)]
+    [DataRow(false, Key.Left, 308.0)]
+    [DataRow(true, Key.Home, 36.0)]
+    [DataRow(false, Key.End, 480.0)]
+    public void A_border_is_moved_with_the_keyboard(bool toolbox, Key key, double width)
+    {
+        var panel = toolbox ? DesignerPanel.Toolbox : DesignerPanel.Properties;
+        var layout = new PanelLayout(new PanelSettings { Toolbox = 100, Properties = 300 }, _ => { });
+
+        layout.Resize(panel, PanelBorder.WidthAfter(panel, key, layout.WidthOf(panel))!.Value);
+
+        Assert.AreEqual(width, layout.WidthOf(panel));
+        Assert.IsNull(PanelBorder.WidthAfter(panel, Key.Tab, width));
+    }
+
+    [TestMethod]
+    [DataRow(Key.Right, "ByCategory", "AToZ")]
+    [DataRow(Key.Right, "Events", "ByCategory")]
+    [DataRow(Key.Left, "ByCategory", "Events")]
+    [DataRow(Key.Home, "Events", "ByCategory")]
+    [DataRow(Key.End, "ByCategory", "Events")]
+    [DataRow(Key.Enter, "AToZ", null)]
+    public void The_arrows_Home_and_End_go_from_tab_to_tab(Key key, string from, string? to) =>
+        Assert.AreEqual(to, PropertiesPanel.TabAfter(key, Enum.Parse<PropertiesTab>(from))?.ToString());
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void An_event_says_in_words_that_it_is_the_default_one_and_has_a_procedure(bool isDefault, bool isHandled)
+    {
+        var said = EventList.NameOf(new DesignerEvent { Name = "Click", IsDefault = isDefault, IsHandled = isHandled });
+
+        StringAssert.StartsWith(said, "Click");
+        Assert.AreEqual(isDefault, said.Contains(Strings.DesignerEventIsDefault));
+        Assert.AreEqual(isHandled, said.Contains(Strings.DesignerEventIsHandled));
+    }
+
+    [TestMethod]
+    public void A_font_is_shown_as_the_server_words_it() =>
+        Assert.AreEqual("MS Sans Serif, 8.25 pt", PropertyList.TextOf(new DesignerProperty { Name = "Font", Value = "<Font Name=\"MS Sans Serif\" />", Display = "MS Sans Serif, 8.25 pt" }));
+
+    [TestMethod]
+    [DataRow("fr", "fr")]
+    [DataRow("fr-CA", "fr-CA")]
+    [DataRow("pseudo", null)]
+    [DataRow("", null)]
+    [DataRow(null, null)]
+    public void The_texts_are_in_the_language_HexIDE_names_when_it_is_one(string? named, string? culture) =>
+        Assert.AreEqual(culture is null ? null : CultureInfo.GetCultureInfo(culture), IdeLanguage.CultureOf(named));
+
+    // HexIDE leaves a code window in front of a tool that is open behind it, and says nothing of it.
+    [TestMethod]
+    [DataRow(true, 1)]
+    [DataRow(false, 2)]
+    public void A_window_that_doesn_t_show_once_it_was_asked_for_is_put_back_in_front(bool shows, int registered)
+    {
+        List<IToolWindowHandle> handles = [];
+        Action? check = null;
+        using var window = new DesignerWindow(() =>
+        {
+            handles.Add(Substitute.For<IToolWindowHandle>());
+            return handles[^1];
+        }, () => shows, later => check = later);
+
+        window.Show();
+        check!();
+
+        Assert.HasCount(registered, handles);
+        handles[0].Received(1).Show();
+        handles[0].Received(registered - 1).Dispose();
+        handles[^1].Received(1).Show();
+        handles[^1].DidNotReceive().Dispose();
+    }
+
+    [TestMethod]
+    public void A_window_taken_out_meanwhile_isn_t_put_back()
+    {
+        var registered = 0;
+        Action? check = null;
+        var window = new DesignerWindow(() =>
+        {
+            registered++;
+            return Substitute.For<IToolWindowHandle>();
+        }, () => false, later => check = later);
+        window.Show();
+        window.Dispose();
+
+        check!();
+
+        Assert.AreEqual(1, registered);
     }
 }

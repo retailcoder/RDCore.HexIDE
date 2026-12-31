@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using HexIDE.Addins;
 using RDCore.HexIDE.Debugging;
@@ -30,8 +31,9 @@ public sealed class RDCoreAddin : IAddin
     private IDisposable? portFormRegistration;
 
     private FormDesignerViewModel? designer;
-    private IDisposable? designerView;
-    private IToolWindowHandle? designerWindow;
+    private FormDesignerView? designerView;
+    private DesignerWindow? designerWindow;
+    private IDisposable? language;
     private IDisposable? designerMenu;
     private IDisposable? designerCommand;
 
@@ -46,7 +48,13 @@ public sealed class RDCoreAddin : IAddin
     internal const string FormDesignerId = "rdcore.formDesigner";
 
     private NewFormCommand? newForm;
-    private NewFormMenu? newFormMenu;
+    private IDisposable? newFormMenu;
+    private IDisposable? newFormCommand;
+
+    /// <summary>
+    /// The New Form command, whose id is the one RDCore's VS Code extension has.
+    /// </summary>
+    internal const string NewFormId = "rdcore.newForm";
 
     private TestExplorerViewModel? tests;
     private IDisposable? testsView;
@@ -63,6 +71,7 @@ public sealed class RDCoreAddin : IAddin
     public void Initialize(IHexIdeHost host)
     {
         this.host = host;
+        language = IdeLanguage.Follow();
         var prompts = new AvaloniaPrompts();
         // HexIDE opens a .rdproj through the add-in, as a project whose file RDCore's language server writes.
         projectType = new RDCoreProjectType(prompts);
@@ -87,8 +96,9 @@ public sealed class RDCoreAddin : IAddin
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
         var formFiles = new FormFiles();
+        var panels = new PanelLayout(settings.DesignerPanels ?? new(), left => Keep(() => AddinSettings.SaveDesignerPanels(AddinSettings.DefaultPath, left)));
         designer = new FormDesignerViewModel(host, () => server?.Designer, formFiles, projectType.Reload, Task.Delay,
-            projectType.Refresh);
+            projectType.Refresh, panels);
         // New Form, offered while an RDCore project is open: under Add-Ins > RDCore, as a command, and in the designer's window.
         newForm = new NewFormCommand(host, prompts, () => server.Designer, formFiles, projectType.Refresh, Task.Delay, async (module, made) =>
         {
@@ -105,23 +115,20 @@ public sealed class RDCoreAddin : IAddin
             designer.UnderWay = underWay;
         });
         Action makeForm = () => Observe(newForm.RunAsync());
-        newFormMenu = new NewFormMenu(host, server, makeForm, change => Dispatcher.UIThread.Post(change));
-        var folds = new FoldedGroups(settings.FoldedGroups ?? [], groups =>
-        {
-            try
-            {
-                AddinSettings.SaveFoldedGroups(AddinSettings.DefaultPath, groups);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Folded until HexIDE closes.
-                Failures.Record(ex);
-            }
-        });
-        designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer, folds,
-            () => server?.MakesForms is true, makeForm));
+        Func<bool> makesForms = () => server?.MakesForms is true;
+        var folds = new FoldedGroups(settings.FoldedGroups ?? [], groups => Keep(() => AddinSettings.SaveFoldedGroups(AddinSettings.DefaultPath, groups)));
+        designerWindow = new DesignerWindow(
+            () => host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null,
+                () => designerView ??= new FormDesignerView(designer, folds, panels, makesForms, makeForm)),
+            () => designerView is { IsEffectivelyVisible: true } view && TopLevel.GetTopLevel(view) is not null,
+            // After what HexIDE does of its own at that time, its layout among it.
+            check => Dispatcher.UIThread.Post(check, DispatcherPriority.ApplicationIdle));
+        // HexIDE shows a menu's items in the order they are added. New Form keeps its place while no RDCore project is open, and can't be chosen then.
         designerMenu = host.Menus.Add(MenuPath, Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
+
+        newFormMenu = host.Menus.Add(MenuPath, Strings.NewFormMenu, null, makeForm, makesForms);
+        newFormCommand = host.RegisterCommand(NewFormId, Strings.NewFormMenu, makeForm, canExecute: makesForms);
 
         // The Test Explorer, under Add-Ins > RDCore and as a command, over the test protocol of whichever server is registered.
         tests = new TestExplorerViewModel(() => server?.Tests, new WorkspaceSources(host, File.ReadAllBytes, WorkspaceSources.StampOf),
@@ -130,7 +137,6 @@ public sealed class RDCoreAddin : IAddin
         testExplorerMenu = host.Menus.Add(MenuPath, Strings.TestExplorerTitle, null, testExplorer.Show);
         testExplorerCommand = host.RegisterCommand(TestExplorerId, Strings.TestExplorerTitle, testExplorer.Show);
 
-        // HexIDE shows a menu's items in the order they are added.
         portFormRegistration = host.Menus.Add(MenuPath, Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         host.Events.ProjectLoaded += OnProjectLoaded;
@@ -142,11 +148,19 @@ public sealed class RDCoreAddin : IAddin
         }
     }
 
-    private void ShowDesigner()
+    private void ShowDesigner() => Observe(designer?.OpenAsync(() => designerWindow?.Show()));
+
+    // Writes a setting of the designer: one that can't be written lasts until HexIDE closes.
+    private static void Keep(Action write)
     {
-        // Before the window takes the front from the form's code.
-        Observe(designer?.OpenAsync());
-        designerWindow?.Show();
+        try
+        {
+            write();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Failures.Record(ex);
+        }
     }
 
     private void OnProjectLoaded(AddinProjectEventArgs project) => Observe(server?.ProjectLoadedAsync(project.ProjectPath));
@@ -175,6 +189,7 @@ public sealed class RDCoreAddin : IAddin
             host.Events.ProjectUnloaded -= OnProjectUnloaded;
         }
         newFormMenu?.Dispose();
+        newFormCommand?.Dispose();
         designerCommand?.Dispose();
         designerMenu?.Dispose();
         designerWindow?.Dispose();
@@ -192,5 +207,6 @@ public sealed class RDCoreAddin : IAddin
         projectTypeRegistration?.Dispose();
         projectType?.Dispose();
         http?.Dispose();
+        language?.Dispose();
     }
 }

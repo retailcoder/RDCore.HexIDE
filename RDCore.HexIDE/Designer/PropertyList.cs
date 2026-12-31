@@ -12,16 +12,17 @@ using RDCore.SDK.Platform.Protocol;
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
-/// The properties of the selection, by category. It shows them and passes what the user does to the view model, and nothing else of the
-/// designer knows how.
+/// The properties of the selection, by category or by name. It shows them and passes what the user does to the view model, and nothing else of
+/// the designer knows how.
 /// </summary>
 internal sealed class PropertyList : StackPanel
 {
     private readonly FormDesignerViewModel designer;
-    private readonly FoldedGroups folds;
+    private readonly FoldedGroups? folds;
 
     // Kept from one list to the next: a new group isn't in the window yet, and nothing in it could take the keyboard.
     private readonly Dictionary<string, FoldingGroup> groups = [];
+    private IEnumerable<Grid> rows = [];
     private IReadOnlyList<DesignerProperty> listed = [];
     private bool editable;
     private bool reaching;
@@ -29,7 +30,9 @@ internal sealed class PropertyList : StackPanel
     // A property's text the user is typing: the list isn't filled again until it is saved.
     private TextBox? typing;
 
-    public PropertyList(FormDesignerViewModel designer, FoldedGroups folds)
+    /// <param name="designer">The designer.</param>
+    /// <param name="folds">The folded groups; null for a list by name, without groups.</param>
+    public PropertyList(FormDesignerViewModel designer, FoldedGroups? folds)
     {
         this.designer = designer;
         this.folds = folds;
@@ -49,39 +52,47 @@ internal sealed class PropertyList : StackPanel
         listed = designer.Properties;
         editable = designer.CanEdit;
         reaching = designer.CanReachCode;
-        var focused = groups.Values.SelectMany(group => group.Rows.Children.OfType<Grid>())
-            .FirstOrDefault(row => row.IsKeyboardFocusWithin)?.Tag as string;
+        var focused = rows.FirstOrDefault(row => row.IsKeyboardFocusWithin)?.Tag as string;
+        if (folds is null)
+        {
+            rows = [.. designer.PropertiesByName.Select(Row)];
+            Children.Clear();
+            Children.AddRange(rows);
+        }
+        else
+        {
+            ShowGroups(folds);
+        }
+
+        var again = rows.FirstOrDefault(row => row.Tag as string == focused)?.Children[1];
+        again = again is DockPanel line ? line.Children[0] : again;
+        if (again is not null && !again.Focus())
+        {
+            Dispatcher.UIThread.Post(() => again.Focus(), DispatcherPriority.Loaded);
+        }
+    }
+
+    // The groups are in the order of the language server's properties.
+    private void ShowGroups(FoldedGroups folded)
+    {
         var shown = new List<FoldingGroup>();
-        Control? again = null;
         foreach (var category in listed.GroupBy(property => property.Category))
         {
             if (!groups.TryGetValue(category.Key, out var group))
             {
-                groups[category.Key] = group = new FoldingGroup(folds, "property/" + category.Key, category.Key);
+                groups[category.Key] = group = new FoldingGroup(folded, "property/" + category.Key, category.Key);
             }
 
             shown.Add(group);
             group.Rows.Children.Clear();
-            foreach (var property in category)
-            {
-                var row = Row(property);
-                group.Rows.Children.Add(row);
-                if (property.Name == focused)
-                {
-                    again = row.Children[1] is DockPanel line ? line.Children[1] : row.Children[1];
-                }
-            }
+            group.Rows.Children.AddRange(category.Select(Row));
         }
 
+        rows = [.. shown.SelectMany(group => group.Rows.Children.OfType<Grid>())];
         if (!Children.SequenceEqual(shown))
         {
             Children.Clear();
             Children.AddRange(shown);
-        }
-
-        if (again is not null && !again.Focus())
-        {
-            Dispatcher.UIThread.Post(() => again.Focus(), DispatcherPriority.Loaded);
         }
     }
 
@@ -98,6 +109,7 @@ internal sealed class PropertyList : StackPanel
             var choose = Command("…", () => designer.ChooseFontAsync(form, of, property, AskFontAsync));
             ToolTip.SetTip(choose, Strings.DesignerFontButton);
             DockPanel.SetDock(choose, Dock.Right);
+            // The button is what takes the keyboard: the text beside it can't.
             value = new DockPanel { Children = { choose, value } };
         }
 
@@ -111,11 +123,8 @@ internal sealed class PropertyList : StackPanel
             Grid.SetColumn(reset, 2);
         }
 
-        if (property.Description.Length > 0)
-        {
-            ToolTip.SetTip(name, property.Description);
-        }
-
+        // The whole name, which may be cut.
+        ToolTip.SetTip(name, property.Description.Length > 0 ? $"{property.Name}\n{property.Description}" : property.Name);
         return row;
     }
 
@@ -125,6 +134,8 @@ internal sealed class PropertyList : StackPanel
         switch (renames ? DesignerEditor.Text : property.Editor)
         {
             case DesignerEditor.None:
+            // The value is the document's own text of the font, which only its button sets.
+            case DesignerEditor.Font:
                 return Shown(property);
             case DesignerEditor.YesNo:
                 // Neither yes nor no while the selected controls differ.
@@ -163,6 +174,7 @@ internal sealed class PropertyList : StackPanel
     {
         var original = property.Value ?? string.Empty;
         var text = new TextBox { Text = original };
+        ToolTip.SetTip(text, original.Length > 0 ? original : null);
         text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
         async void Save()
         {
@@ -209,12 +221,19 @@ internal sealed class PropertyList : StackPanel
     private async Task<DesignerFont?> AskFontAsync(DesignerFont? font) =>
         TopLevel.GetTopLevel(this) is Window owner ? await FontDialog.AskAsync(owner, font) : null;
 
-    // Only ever shown: an editor starts from the value itself.
-    private static TextBlock Shown(DesignerProperty property) => new()
+    /// <summary>
+    /// The text shown for a value that isn't edited in place: an editor starts from the value itself.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public static string TextOf(DesignerProperty property) =>
+        property.Display ?? property.Choices.FirstOrDefault(choice => choice.Value == property.Value)?.Label ?? property.Value ?? string.Empty;
+
+    private static TextBlock Shown(DesignerProperty property)
     {
-        Text = property.Display ?? property.Choices.FirstOrDefault(choice => choice.Value == property.Value)?.Label ?? property.Value ?? string.Empty,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-    };
+        var text = new TextBlock { Text = TextOf(property), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(text, text.Text.Length > 0 ? text.Text : null);
+        return text;
+    }
 
     private static Button Command(string label, Func<Task> invoke)
     {

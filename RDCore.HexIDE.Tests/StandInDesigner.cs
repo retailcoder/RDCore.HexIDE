@@ -98,6 +98,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public IReadOnlyList<DesignerEvent> Events { get; set; } = [];
 
     /// <summary>
+    /// The properties of whatever it is asked about; null for a caption that names the controls asked about.
+    /// </summary>
+    public IReadOnlyList<DesignerProperty>? Properties { get; set; }
+
+    /// <summary>
     /// What it answers a rename with.
     /// </summary>
     public DesignerRenameResult Rename { get; set; } = new();
@@ -160,7 +165,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 await PropertiesGoOn.WaitAsync(cancellationToken);
                 return Write(new DesignerPropertiesResult
                 {
-                    Properties = [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
+                    Properties = Properties ?? [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
                 });
             case RDCorePlatformProtocol.DesignerToolbox when Edits:
                 Assert.IsNotNull(parameters, "the server refuses a request without parameters");

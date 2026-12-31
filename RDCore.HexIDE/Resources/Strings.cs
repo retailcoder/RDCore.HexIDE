@@ -9,10 +9,15 @@ internal static class Strings
 {
     private static readonly ResourceManager Resources = new("RDCore.HexIDE.Resources.Strings", typeof(Strings).Assembly);
 
-    private static string Get(string name) => Resources.GetString(name, CultureInfo.CurrentUICulture) ?? name;
+    /// <summary>
+    /// The language of the texts; null for the thread's.
+    /// </summary>
+    public static CultureInfo? Culture { get; set; }
+
+    private static string Get(string name) => Resources.GetString(name, Culture ?? CultureInfo.CurrentUICulture) ?? name;
 
     private static string Format(string name, params object[] values) =>
-        string.Format(CultureInfo.CurrentUICulture, Get(name), values);
+        string.Format(Culture ?? CultureInfo.CurrentUICulture, Get(name), values);
 
     private static AddinTitle Title(string name) => new(Resources.GetString(name, CultureInfo.InvariantCulture) ?? name,
         new Dictionary<string, string> { ["fr"] = Resources.GetString(name, CultureInfo.GetCultureInfo("fr")) ?? name });
@@ -302,6 +307,26 @@ internal static class Strings
     public static string DesignerCannotUndo => Get(nameof(DesignerCannotUndo));
 
     public static string DesignerEvents => Get(nameof(DesignerEvents));
+
+    public static string DesignerByCategory => Get(nameof(DesignerByCategory));
+
+    public static string DesignerAToZ => Get(nameof(DesignerAToZ));
+
+    public static string DesignerEventsOfOne => Get(nameof(DesignerEventsOfOne));
+
+    public static string DesignerEventIsDefault => Get(nameof(DesignerEventIsDefault));
+
+    public static string DesignerEventIsHandled => Get(nameof(DesignerEventIsHandled));
+
+    /// <summary>{0}: the event.</summary>
+    public static string DesignerGoToEvent(string name) => Format(nameof(DesignerGoToEvent), name);
+
+    /// <summary>{0}: the event.</summary>
+    public static string DesignerWriteEvent(string name) => Format(nameof(DesignerWriteEvent), name);
+
+    public static string DesignerToolboxBorder => Get(nameof(DesignerToolboxBorder));
+
+    public static string DesignerPropertiesBorder => Get(nameof(DesignerPropertiesBorder));
 
     // {0}: the event's name.
     public static string DesignerDefaultEvent(string name) => Format(nameof(DesignerDefaultEvent), name);

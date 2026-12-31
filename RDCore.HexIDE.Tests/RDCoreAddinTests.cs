@@ -93,7 +93,7 @@ public class RDCoreAddinTests
 
     // The Add-Ins menu itself is every add-in's. HexIDE shows the items in the order they are added.
     [TestMethod]
-    public void Every_menu_item_is_under_RDCore_the_designer_first_and_the_port_last()
+    public void Every_menu_item_is_under_RDCore_in_the_order_of_the_work()
     {
         var host = Substitute.For<IHexIdeHost>();
         host.Project.GetProjects().Returns([]);
@@ -102,8 +102,36 @@ public class RDCoreAddinTests
         addin.Initialize(host);
 
         CollectionAssert.AreEqual(
-            new[] { "AddIns/RDCore > RDForms Designer", "AddIns/RDCore > Test Explorer", "AddIns/RDCore > Port to RDForms..." },
+            new[] { "AddIns/RDCore > RDForms Designer", "AddIns/RDCore > New Form...", "AddIns/RDCore > Test Explorer", "AddIns/RDCore > Port to RDForms..." },
             host.Menus.ReceivedCalls().Select(call => $"{call.GetArguments()[0]} > {((AddinTitle)call.GetArguments()[1]!).Text}").ToArray());
+    }
+
+    [TestMethod]
+    public void New_Form_keeps_its_place_in_the_menu_and_can_t_be_chosen_without_an_RDCore_project()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        var item = Substitute.For<IDisposable>();
+        var command = Substitute.For<IDisposable>();
+        AddinTitle? title = null;
+        List<Func<bool>?> offers = [];
+        host.Menus.Add("AddIns/RDCore", Arg.Is<AddinTitle>(given => given.Text == "New Form..."), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Do<Func<bool>?>(offers.Add))
+            .Returns(call =>
+            {
+                title = call.ArgAt<AddinTitle>(1);
+                return item;
+            });
+        host.RegisterCommand(RDCoreAddin.NewFormId, Arg.Any<AddinTitle>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Do<Func<bool>?>(offers.Add)).Returns(command);
+        var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+
+        Assert.AreEqual("Nouveau formulaire...", title?.Translations?["fr"]);
+        CollectionAssert.AreEqual(new bool?[] { false, false }, offers.Select(offer => offer?.Invoke()).ToArray());
+        item.DidNotReceive().Dispose();
+        addin.Dispose();
+        item.Received(1).Dispose();
+        command.Received(1).Dispose();
     }
 
     // HexIDE picks the text of its own language from the title. An add-in isn't told that language, and the thread's culture isn't it.

@@ -49,8 +49,10 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="reload">Has HexIDE read modules that were written again.</param>
 /// <param name="delay">Waits, between two looks at what HexIDE has read again.</param>
 /// <param name="refreshProjects">Has HexIDE read the projects' files again.</param>
+/// <param name="panels">Keeps which form is shown, for the next session.</param>
 internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files,
-    Action<IReadOnlySet<string>> reload, Func<TimeSpan, Task> delay, Action? refreshProjects = null) : IDisposable
+    Action<IReadOnlySet<string>> reload, Func<TimeSpan, Task> delay, Action? refreshProjects = null,
+    PanelLayout? panels = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
@@ -69,6 +71,9 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     private RDCorePlatformClient? toolboxOf;
     private RDCorePlatformClient? showsOnly;
     private string? lastFront;
+
+    // Whether a form has been shown since HexIDE started: one that is closed since leaves the window empty.
+    private bool hasShown;
     private double scale = 1;
     private int actions;
     private int reading;
@@ -122,6 +127,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public IReadOnlyList<DesignerProperty> Properties { get; private set; } = [];
 
     /// <summary>
+    /// The same properties by name, whatever their categories.
+    /// </summary>
+    public IReadOnlyList<DesignerProperty> PropertiesByName => [.. Properties.OrderBy(property => property.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     /// The controls <see cref="Properties"/> are of; none for the form.
     /// </summary>
     public IReadOnlyList<DesignerControlName> PropertiesOf { get; private set; } = [];
@@ -165,12 +175,16 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public bool CanRedo => CanEdit && history.CanRedo;
 
     /// <summary>
-    /// The user asked for the designer: the form whose code is in front, or the one already shown, or the first of the open projects.
+    /// The user asked for the designer: the form whose code is in front, or the one already shown, or the last session's, or the first of the open
+    /// projects.
     /// </summary>
-    public Task OpenAsync()
+    /// <param name="bringForward">Brings the window to the front: at once, and again when a code window had to be opened.</param>
+    public Task OpenAsync(Action? bringForward = null)
     {
         ReadForms();
         var front = Front();
+        // The code in front is known: the window takes its place.
+        bringForward?.Invoke();
         lastFront = front?.ModulePath ?? lastFront;
         if (Status.Length > 0)
         {
@@ -178,9 +192,9 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             drawnBy = null;
         }
 
-        if ((front ?? Form ?? Forms.FirstOrDefault()) is { } shown)
+        if ((front ?? Form ?? LastOrFirst()) is { } shown)
         {
-            return ShowAsync(shown);
+            return ShowAsync(shown, bringForward);
         }
 
         Say(Strings.DesignerNoForm);
@@ -191,12 +205,16 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     /// Shows a form, unless it is the one shown.
     /// </summary>
     /// <param name="shown">One of <see cref="Forms"/>.</param>
-    public async Task ShowAsync(FormItem shown)
+    /// <param name="bringForward">Brings the window to the front, after a code window was opened.</param>
+    public async Task ShowAsync(FormItem shown, Action? bringForward = null)
     {
         if (shown != Form)
         {
             Reset(shown);
-            await StartServerAsync(shown);
+            if (await StartServerAsync(shown))
+            {
+                bringForward?.Invoke();
+            }
         }
 
         await LookAsync();
@@ -231,6 +249,19 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             }
         }
 
+        if (Form is null && !hasShown)
+        {
+            // HexIDE opened the window by itself, as the last session left it.
+            if (LastOrFirst() is { } again)
+            {
+                Reset(again);
+            }
+            else if (Status.Length == 0)
+            {
+                Say(Strings.DesignerNoForm);
+            }
+        }
+
         if (Form is not { } shown)
         {
             return;
@@ -260,6 +291,8 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             {
                 await ReadToolboxAsync(server, token);
             }
+
+            await FollowCodeAsync(shown, token);
         });
     }
 
@@ -952,6 +985,13 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         form.Cancel();
         form = new CancellationTokenSource();
         Form = shown;
+        if (shown is not null)
+        {
+            hasShown = true;
+            panels?.Form = shown.ModulePath;
+        }
+
+        (codeSeen, codeMoved) = (null, false);
         document = null;
         drawnBy = null;
         stamp = string.Empty;
@@ -977,21 +1017,27 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         }
     }
 
+    private FormItem? LastOrFirst() =>
+        Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, panels?.Form ?? string.Empty)) ?? Forms.FirstOrDefault();
+
     private FormItem? Front() => host.Editor.GetActiveDocument()?.FilePath is { } path && IsForm(path)
         ? Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, path))
         : null;
 
     private static bool IsForm(string path) => string.Equals(Path.GetExtension(path), ProjectModuleKinds.RDFormsModuleExtension, StringComparison.OrdinalIgnoreCase);
 
-    // HexIDE starts a language server with the first document it serves: a form picked before any code was opened has its own opened.
-    private async Task StartServerAsync(FormItem shown)
+    // HexIDE starts a language server with the first document it serves: a form picked before any code was opened has its own opened; whether it was.
+    private async Task<bool> StartServerAsync(FormItem shown)
     {
         if (client() is null && host.Editor.GetActiveDocument() is null)
         {
             await host.Editor.TryNavigateTo(shown.Name, 1, 1, shown.Project);
             // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
             await Task.Yield();
+            return true;
         }
+
+        return false;
     }
 
     private AddinFileInfo? ModuleAt(Uri uri) => host.Project.GetProjects().SelectMany(project => project.Files)

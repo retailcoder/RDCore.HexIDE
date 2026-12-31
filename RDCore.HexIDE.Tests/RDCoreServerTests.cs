@@ -173,15 +173,10 @@ public sealed class RDCoreServerTests : IDisposable
     [DataRow("answers", true)]
     [DataRow("refuses", true)]
     [DataRow("lacks", false)]
-    public async Task New_Form_is_in_the_Add_Ins_menu_and_the_commands_while_a_project_is_open_unless_its_server_lacks_it(string newForm, bool offered)
+    public async Task New_Form_can_be_chosen_while_a_project_is_open_unless_its_server_lacks_it(string newForm, bool offered)
     {
         using var server = Server(BuiltPlatform());
-        var item = Substitute.For<IDisposable>();
-        var command = Substitute.For<IDisposable>();
-        AddinTitle? title = null;
-        host.Menus.Add("AddIns/RDCore", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(item);
-        host.RegisterCommand(NewFormMenu.CommandId, Arg.Any<AddinTitle>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Any<Func<bool>?>()).Returns(command);
-        using var menu = new NewFormMenu(host, server, () => { }, change => change());
+        Assert.IsFalse(server.MakesForms);
         await server.ProjectLoadedAsync(ProjectFile());
         var unknown = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerNewForm);
         connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
@@ -192,17 +187,14 @@ public sealed class RDCoreServerTests : IDisposable
                 .Returns(Task.FromException<JsonElement?>(newForm == "lacks" ? unknown : new RemoteInvocationException("no folder", -32000, errorData: null)));
         }
 
-        Assert.AreEqual(("New Form...", "Nouveau formulaire..."), (title?.Text, title?.Translations?["fr"]), "before the server has started");
+        Assert.IsTrue(server.MakesForms, "before the server has started");
         Assert.IsNull(server.Designer, "HexIDE says the server runs before the add-in has its connection");
         await registered!.AfterStart!(connection, TestContext.CancellationToken);
 
         Assert.IsNotNull(server.Designer);
         Assert.AreEqual(offered, server.MakesForms);
-        item.Received(offered ? 0 : 1).Dispose();
         server.ProjectUnloaded(ProjectFile());
         Assert.IsFalse(server.MakesForms);
-        item.Received(1).Dispose();
-        command.Received(1).Dispose();
     }
 
     [TestMethod]

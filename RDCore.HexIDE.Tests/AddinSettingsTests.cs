@@ -1,3 +1,4 @@
+using RDCore.HexIDE.Designer;
 using System.Reflection;
 using RDCore.PlatformInstaller;
 using RDCore.PlatformInstaller.Tests;
@@ -58,5 +59,18 @@ public sealed class AddinSettingsTests : IDisposable
         var settings = AddinSettings.Load(path);
         Assert.AreEqual("C:/feed", settings.DevelopmentFeed);
         CollectionAssert.AreEqual(new[] { "property/Font", "toolbox/Data" }, settings.FoldedGroups?.ToArray());
+    }
+
+    [TestMethod]
+    public void The_designer_s_panels_are_saved_beside_the_other_settings_and_read_back()
+    {
+        File.WriteAllText(path, """{ "developmentFeed": "C:/feed" }""");
+        var panels = new PanelSettings { Toolbox = 60, Properties = 300.5, Tab = "Events", Form = "C:/boats/Boats.rdform" };
+
+        AddinSettings.SaveDesignerPanels(path, panels);
+
+        var settings = AddinSettings.Load(path);
+        Assert.AreEqual("C:/feed", settings.DevelopmentFeed);
+        Assert.AreEqual(panels, settings.DesignerPanels);
     }
 }
