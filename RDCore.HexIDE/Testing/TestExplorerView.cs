@@ -54,16 +54,13 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
             }
         }, RoutingStrategies.Tunnel);
 
-        runs =
-        [
-            Command(Strings.TestsRunAll, () => _ = explorer.RunAllAsync()),
-            Command(Strings.TestsRunFailed, () => _ = explorer.RunFailedAsync()),
-            Command(Strings.TestsRunSelected, () => _ = explorer.RunAsync([.. Picked])),
-            Command(Strings.TestsRefresh, () => _ = explorer.RefreshAsync()),
-        ];
-        cancel = Command(Strings.TestsCancel, explorer.Cancel);
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new(2) };
-        buttons.Children.AddRange([.. runs, cancel]);
+        var runAll = Command(BarIcons.Run, Strings.TestsRunAll, () => _ = explorer.RunAllAsync());
+        var runFailed = Command(BarIcons.RunFailed, Strings.TestsRunFailed, () => _ = explorer.RunFailedAsync());
+        var runSelected = Command(BarIcons.RunSelected, Strings.TestsRunSelected, () => _ = explorer.RunAsync([.. Picked]));
+        var refresh = Command(BarIcons.Refresh, Strings.TestsRefresh, () => _ = explorer.RefreshAsync());
+        runs = [runAll, runFailed, runSelected, refresh];
+        cancel = Command(BarIcons.Stop, Strings.TestsCancel, explorer.Cancel);
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Children = { Bar.Group(runAll, runFailed, runSelected), refresh, cancel } };
 
         SetDock(buttons, Dock.Top);
         SetDock(status, Dock.Bottom);
@@ -100,9 +97,9 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
 
     private IEnumerable<TestNode> Picked => tree.SelectedItems?.OfType<TestNode>() ?? [];
 
-    private static Button Command(string label, Action invoke)
+    private static Button Command(string shape, string name, Action invoke)
     {
-        var button = new Button { Content = label, Margin = new(2) };
+        var button = Bar.Button(new Button(), shape, name);
         button.Click += (_, _) => invoke();
         return button;
     }

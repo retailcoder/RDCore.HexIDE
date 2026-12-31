@@ -1,19 +1,14 @@
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
@@ -36,9 +31,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly FoldedGroups folds;
     private readonly Func<bool> makesForms;
     private readonly Button newFormButton;
-    private readonly ToggleButton snapToGrid = BarButton(new ToggleButton(), BarIcons.SnapToGrid, Strings.DesignerSnapToGrid);
-    private readonly ToggleButton showGrid = BarButton(new ToggleButton(), BarIcons.ShowGrid, Strings.DesignerShowGrid);
-    private readonly ToggleButton tabOrder = BarButton(new ToggleButton(), BarIcons.TabOrder, Strings.DesignerTabOrder);
+    private readonly ToggleButton snapToGrid = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, Strings.DesignerSnapToGrid);
+    private readonly ToggleButton showGrid = Bar.Button(new ToggleButton(), BarIcons.ShowGrid, Strings.DesignerShowGrid);
+    private readonly ToggleButton tabOrder = Bar.Button(new ToggleButton(), BarIcons.TabOrder, Strings.DesignerTabOrder);
     // Between what acts and what stays on or off.
     private readonly Border separator = new() { Width = 1, Height = 16, Background = Brushes.Gray, Margin = new(4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
@@ -79,7 +74,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, PanelLayout layout, Func<bool> makesForms, Action newForm)
     {
         this.makesForms = makesForms;
-        newFormButton = BarButton(new Button(), BarIcons.NewForm, Strings.NewFormMenuText);
+        newFormButton = Bar.Button(new Button(), BarIcons.NewForm, Strings.NewFormMenuText);
         newFormButton.IsVisible = makesForms();
         newFormButton.Click += (_, _) => newForm();
         this.designer = designer;
@@ -120,8 +115,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
         // The page list comes and goes with the selection: at the end, it moves no button.
-        history = Pair(undo, redo);
-        grid = Pair(snapToGrid, showGrid);
+        history = Bar.Group(undo, redo);
+        grid = Bar.Group(snapToGrid, showGrid);
         var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, history, delete, separator, tabOrder, grid, pages } };
         DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
@@ -259,90 +254,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     private static Button Command(string shape, string name, Func<Task> invoke)
     {
-        var button = BarButton(new Button(), shape, name);
+        var button = Bar.Button(new Button(), shape, name);
         button.Click += (_, _) => _ = invoke();
         return button;
-    }
-
-    /// <summary>
-    /// A square button of the bar with an icon alone. <paramref name="name"/> is its tooltip, shown while it is disabled too, and the name a screen
-    /// reader says. A toggle that is on has a border in the accent colour around a tinted background, whatever HexIDE's theme paints a checked button.
-    /// </summary>
-    /// <param name="button">The button to fill.</param>
-    /// <param name="shape">The path data of the icon.</param>
-    /// <param name="name">What the button does, with its shortcut.</param>
-    internal static T BarButton<T>(T button, string shape, string name) where T : ContentControl
-    {
-        var icon = Icon(ToolIcon.Read(shape, StreamGeometry.Parse));
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        button.Margin = new(2, 1);
-        button.Width = button.MinHeight = ControlSize.Height;
-        // A list beside it that the system's text size makes taller has it as tall.
-        button.VerticalAlignment = VerticalAlignment.Stretch;
-        button.Padding = new(0);
-        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        button.VerticalContentAlignment = VerticalAlignment.Stretch;
-        button.Content = icon;
-        if (button is ToggleButton)
-        {
-            button.Styles.Add(Checked(button));
-        }
-
-        AutomationProperties.SetName(button, name);
-        ToolTip.SetTip(button, name);
-        ToolTip.SetShowOnDisabled(button, true);
-        return button;
-    }
-
-    /// <summary>
-    /// Two buttons of the bar that touch, as one group, with one line between them. A toggle that is on is drawn over its neighbour.
-    /// </summary>
-    /// <param name="first">The button at the left.</param>
-    /// <param name="second">The button at the right.</param>
-    internal static StackPanel Pair(Button first, Button second)
-    {
-        foreach (var button in new[] { first, second })
-        {
-            button.Margin = default;
-            // A theme may show no edge at all, and two such buttons that touch would look like one.
-            button.Styles.Add(new Style(one => one.Is<Button>().Template().OfType<ContentPresenter>())
-            {
-                Setters =
-                {
-                    new Setter(ContentPresenter.BorderBrushProperty, button.GetResourceObservable("ThemeBorderMidBrush").ToBinding()),
-                    new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
-                },
-            });
-            if (button is ToggleButton toggle)
-            {
-                toggle.IsCheckedChanged += (_, _) => toggle.ZIndex = toggle.IsChecked is true ? 1 : 0;
-            }
-        }
-
-        // The two borders that meet are drawn one over the other.
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = -1, Margin = new(2, 1), Children = { first, second } };
-    }
-
-    // A toggle that is on. The style is the button's own and sets the part HexIDE's theme paints, so neither the theme's look of a checked button
-    // nor the pointer over it shows instead.
-    private static Style Checked(ContentControl button) => new(on => on.OfType<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>())
-    {
-        Setters =
-        {
-            new Setter(ContentPresenter.BackgroundProperty, Accent.Tint),
-            new Setter(ContentPresenter.BorderBrushProperty, Accent.Line),
-            new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
-            new Setter(ContentPresenter.ForegroundProperty, button.GetResourceObservable("ThemeForegroundBrush").ToBinding()),
-        },
-    };
-
-    // An icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin. A screen reader passes over it.
-    private static Avalonia.Controls.Shapes.Path Icon(Geometry? shape)
-    {
-        var icon = new Avalonia.Controls.Shapes.Path { Data = shape, Width = ToolIcon.Size, Height = ToolIcon.Size, VerticalAlignment = VerticalAlignment.Center };
-        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
-        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-        return icon;
     }
 
     // The toolbox crossed the width from which it shows names.
@@ -440,7 +354,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     // A class's icon, and its label where there is room or no icon.
     private static DockPanel ToolContent(DesignerClass offer, bool named)
     {
-        var icon = Icon(ToolIcon.Read(offer.Icon, StreamGeometry.Parse));
+        var icon = Bar.Icon(ToolIcon.Read(offer.Icon, StreamGeometry.Parse));
         icon.IsVisible = icon.Data is not null || named;
         var label = new TextBlock
         {

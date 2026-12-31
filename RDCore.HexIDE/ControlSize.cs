@@ -1,7 +1,7 @@
-namespace RDCore.HexIDE.Designer;
+namespace RDCore.HexIDE;
 
 /// <summary>
-/// The heights of the designer window's lists, fields and buttons.
+/// The heights of the add-in's lists, fields and buttons.
 /// </summary>
 internal static class ControlSize
 {

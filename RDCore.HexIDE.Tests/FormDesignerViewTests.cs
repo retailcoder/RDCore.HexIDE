@@ -125,7 +125,7 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void A_button_of_the_bar_is_square_with_an_icon_alone_and_says_its_name_while_disabled_too()
     {
-        var button = FormDesignerView.BarButton(new Button(), BarIcons.Undo, "Undo (Ctrl+Z)");
+        var button = Bar.Button(new Button(), BarIcons.Undo, "Undo (Ctrl+Z)");
 
         Assert.AreEqual(("Undo (Ctrl+Z)", "Undo (Ctrl+Z)", true),
             (AutomationProperties.GetName(button), ToolTip.GetTip(button), ToolTip.GetShowOnDisabled(button)));
@@ -136,10 +136,10 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {
-        var snap = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
-        var show = FormDesignerView.BarButton(new ToggleButton(), BarIcons.ShowGrid, "Show grid");
+        var snap = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var show = Bar.Button(new ToggleButton(), BarIcons.ShowGrid, "Show grid");
 
-        var pair = FormDesignerView.Pair(snap, show);
+        var pair = Bar.Group(snap, show);
         show.IsChecked = true;
 
         Assert.AreEqual((-1.0, default(Thickness), default(Thickness)), (pair.Spacing, snap.Margin, show.Margin));
@@ -151,7 +151,7 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void A_toggle_of_the_bar_is_tinted_with_an_accent_border_while_it_is_on_only()
     {
-        var toggle = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var toggle = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
         toggle.Template = new FuncControlTemplate<ToggleButton>((_, _) => new ContentPresenter());
         toggle.ApplyStyling();
         toggle.ApplyTemplate();
