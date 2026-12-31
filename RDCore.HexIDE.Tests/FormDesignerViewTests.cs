@@ -134,6 +134,21 @@ public sealed class FormDesignerViewTests
     }
 
     [TestMethod]
+    public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
+    {
+        var snap = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var show = FormDesignerView.BarButton(new ToggleButton(), BarIcons.ShowGrid, "Show grid");
+
+        var pair = FormDesignerView.Pair(snap, show);
+        show.IsChecked = true;
+
+        Assert.AreEqual((-1.0, default(Thickness), default(Thickness)), (pair.Spacing, snap.Margin, show.Margin));
+        Assert.AreEqual((0, 1), (snap.ZIndex, show.ZIndex));
+        show.IsChecked = false;
+        Assert.AreEqual(0, show.ZIndex);
+    }
+
+    [TestMethod]
     public void A_toggle_of_the_bar_is_tinted_with_an_accent_border_while_it_is_on_only()
     {
         var toggle = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");

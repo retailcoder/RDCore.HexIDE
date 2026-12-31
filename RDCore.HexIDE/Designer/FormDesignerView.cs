@@ -59,6 +59,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly Button undo;
     private readonly Button redo;
     private readonly Button delete;
+    private readonly StackPanel history;
+    private readonly StackPanel grid;
     private readonly Dictionary<string, ToggleButton> classes = [];
     private IReadOnlyList<DesignerClass> offered = [];
     private bool names;
@@ -118,7 +120,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
         // The page list comes and goes with the selection: at the end, it moves no button.
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, undo, redo, delete, separator, tabOrder, snapToGrid, showGrid, pages } };
+        history = Pair(undo, redo);
+        grid = Pair(snapToGrid, showGrid);
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, history, delete, separator, tabOrder, grid, pages } };
         DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
         {
@@ -212,6 +216,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
         undo.IsVisible = redo.IsVisible = delete.IsVisible = separator.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
+        history.IsVisible = grid.IsVisible = designer.CanEdit;
         if (tools.IsVisible != designer.ShowsToolbox)
         {
             panels.ShowToolbox(designer.ShowsToolbox);
@@ -287,6 +292,35 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         ToolTip.SetTip(button, name);
         ToolTip.SetShowOnDisabled(button, true);
         return button;
+    }
+
+    /// <summary>
+    /// Two buttons of the bar that touch, as one group, with one line between them. A toggle that is on is drawn over its neighbour.
+    /// </summary>
+    /// <param name="first">The button at the left.</param>
+    /// <param name="second">The button at the right.</param>
+    internal static StackPanel Pair(Button first, Button second)
+    {
+        foreach (var button in new[] { first, second })
+        {
+            button.Margin = default;
+            // A theme may show no edge at all, and two such buttons that touch would look like one.
+            button.Styles.Add(new Style(one => one.Is<Button>().Template().OfType<ContentPresenter>())
+            {
+                Setters =
+                {
+                    new Setter(ContentPresenter.BorderBrushProperty, button.GetResourceObservable("ThemeBorderMidBrush").ToBinding()),
+                    new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
+                },
+            });
+            if (button is ToggleButton toggle)
+            {
+                toggle.IsCheckedChanged += (_, _) => toggle.ZIndex = toggle.IsChecked is true ? 1 : 0;
+            }
+        }
+
+        // The two borders that meet are drawn one over the other.
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = -1, Margin = new(2, 1), Children = { first, second } };
     }
 
     // A toggle that is on. The style is the button's own and sets the part HexIDE's theme paints, so neither the theme's look of a checked button
