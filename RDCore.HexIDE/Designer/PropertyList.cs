@@ -124,7 +124,7 @@ internal sealed class PropertyList : StackPanel
             value = new DockPanel { Children = { choose, value } };
         }
 
-        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,25"), Background = Brushes.Transparent, Children = { name, value } };
+        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,28"), Background = Brushes.Transparent, Children = { name, value } };
         Grid.SetColumn(value, 1);
         if (writable && !renames && property is { IsDefault: false, Editor: not DesignerEditor.None })
         {
@@ -162,6 +162,7 @@ internal sealed class PropertyList : StackPanel
             case DesignerEditor.Choice:
                 var choices = new ComboBox
                 {
+                    MinHeight = ControlSize.Height,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     ItemsSource = property.Choices,
                     ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
@@ -208,7 +209,7 @@ internal sealed class PropertyList : StackPanel
     private TextBox TextEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
     {
         var original = property.Value ?? string.Empty;
-        var text = new TextBox { Text = original };
+        var text = new TextBox { Text = original, MinHeight = ControlSize.Height };
         ToolTip.SetTip(text, original.Length > 0 ? original : null);
         text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
         async void Save()
@@ -272,7 +273,16 @@ internal sealed class PropertyList : StackPanel
 
     private static Button Command(string label, Func<Task> invoke)
     {
-        var button = new Button { Content = label, Margin = new(2) };
+        var button = new Button
+        {
+            Content = label,
+            Margin = new(1),
+            Width = ControlSize.Height,
+            MinHeight = ControlSize.Height,
+            Padding = new(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
         button.Click += (_, _) => _ = invoke();
         return button;
     }

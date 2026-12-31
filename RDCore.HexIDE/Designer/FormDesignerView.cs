@@ -4,13 +4,16 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
@@ -28,9 +31,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     // HexIDE raises no event for a file that changed, nor for the code window that came to the front.
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
 
-    // The side of the bar's square buttons: the height of its lists.
-    private const double BarButtonSize = 32;
-
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
     private readonly FoldedGroups folds;
@@ -40,16 +40,16 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly ToggleButton showGrid = BarButton(new ToggleButton(), BarIcons.ShowGrid, Strings.DesignerShowGrid);
     private readonly ToggleButton tabOrder = BarButton(new ToggleButton(), BarIcons.TabOrder, Strings.DesignerTabOrder);
     // Between what acts and what stays on or off.
-    private readonly Border separator = new() { Width = 1, Height = 20, Background = Brushes.Gray, Margin = new(4, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border separator = new() { Width = 1, Height = 16, Background = Brushes.Gray, Margin = new(4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
-    private readonly TextBox newName = new() { MinWidth = 160, Margin = new(2) };
+    private readonly TextBox newName = new() { MinWidth = 160, MinHeight = ControlSize.Height, Margin = new(2, 1) };
     private readonly DockPanel renaming = new() { IsVisible = false };
     private DesignerControl? renamed;
     private FormItem? renamedOn;
     private readonly DesignSurface surface;
-    private readonly ComboBox forms = new() { MinWidth = 140, Margin = new(2) };
-    private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(2) };
-    private readonly ComboBox pages = new() { MinWidth = 80, Margin = new(2) };
+    private readonly ComboBox forms = new() { MinWidth = 140, MinHeight = ControlSize.Height, Margin = new(2, 1) };
+    private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = ControlSize.Height, Margin = new(2) };
+    private readonly ComboBox pages = new() { MinWidth = 80, MinHeight = ControlSize.Height, Margin = new(2, 1) };
     private readonly PropertiesPanel properties;
     private readonly PanelLayout layout;
     private readonly SidePanels panels;
@@ -59,6 +59,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly Button undo;
     private readonly Button redo;
     private readonly Button delete;
+    private readonly StackPanel history;
+    private readonly StackPanel grid;
     private readonly Dictionary<string, ToggleButton> classes = [];
     private IReadOnlyList<DesignerClass> offered = [];
     private bool names;
@@ -118,7 +120,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
         // The page list comes and goes with the selection: at the end, it moves no button.
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, undo, redo, delete, separator, tabOrder, snapToGrid, showGrid, pages } };
+        history = Pair(undo, redo);
+        grid = Pair(snapToGrid, showGrid);
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, history, delete, separator, tabOrder, grid, pages } };
         DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
         {
@@ -212,6 +216,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
         undo.IsVisible = redo.IsVisible = delete.IsVisible = separator.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
+        history.IsVisible = grid.IsVisible = designer.CanEdit;
         if (tools.IsVisible != designer.ShowsToolbox)
         {
             panels.ShowToolbox(designer.ShowsToolbox);
@@ -261,7 +266,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     /// <summary>
     /// A square button of the bar with an icon alone. <paramref name="name"/> is its tooltip, shown while it is disabled too, and the name a screen
-    /// reader says. A toggle that is on has a border in the accent colour around a tinted background.
+    /// reader says. A toggle that is on has a border in the accent colour around a tinted background, whatever HexIDE's theme paints a checked button.
     /// </summary>
     /// <param name="button">The button to fill.</param>
     /// <param name="shape">The path data of the icon.</param>
@@ -270,26 +275,17 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     {
         var icon = Icon(ToolIcon.Read(shape, StreamGeometry.Parse));
         icon.HorizontalAlignment = HorizontalAlignment.Center;
-        button.Margin = new(2);
-        button.Width = button.Height = BarButtonSize;
+        button.Margin = new(2, 1);
+        button.Width = button.MinHeight = ControlSize.Height;
+        // A list beside it that the system's text size makes taller has it as tall.
+        button.VerticalAlignment = VerticalAlignment.Stretch;
         button.Padding = new(0);
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.VerticalContentAlignment = VerticalAlignment.Stretch;
-        if (button is not ToggleButton toggle)
+        button.Content = icon;
+        if (button is ToggleButton)
         {
-            button.Content = icon;
-        }
-        else
-        {
-            // The mark is the add-in's own, inside the button: it shows the same whatever HexIDE's theme does with a checked button.
-            var mark = new Border { BorderThickness = new(1), Child = icon };
-            button.Content = mark;
-            toggle.IsCheckedChanged += (_, _) =>
-            {
-                var on = toggle.IsChecked is true;
-                mark.BorderBrush = on ? Accent.Line : null;
-                mark.Background = on ? Accent.Tint : null;
-            };
+            button.Styles.Add(Checked(button));
         }
 
         AutomationProperties.SetName(button, name);
@@ -297,6 +293,48 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         ToolTip.SetShowOnDisabled(button, true);
         return button;
     }
+
+    /// <summary>
+    /// Two buttons of the bar that touch, as one group, with one line between them. A toggle that is on is drawn over its neighbour.
+    /// </summary>
+    /// <param name="first">The button at the left.</param>
+    /// <param name="second">The button at the right.</param>
+    internal static StackPanel Pair(Button first, Button second)
+    {
+        foreach (var button in new[] { first, second })
+        {
+            button.Margin = default;
+            // A theme may show no edge at all, and two such buttons that touch would look like one.
+            button.Styles.Add(new Style(one => one.Is<Button>().Template().OfType<ContentPresenter>())
+            {
+                Setters =
+                {
+                    new Setter(ContentPresenter.BorderBrushProperty, button.GetResourceObservable("ThemeBorderMidBrush").ToBinding()),
+                    new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
+                },
+            });
+            if (button is ToggleButton toggle)
+            {
+                toggle.IsCheckedChanged += (_, _) => toggle.ZIndex = toggle.IsChecked is true ? 1 : 0;
+            }
+        }
+
+        // The two borders that meet are drawn one over the other.
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = -1, Margin = new(2, 1), Children = { first, second } };
+    }
+
+    // A toggle that is on. The style is the button's own and sets the part HexIDE's theme paints, so neither the theme's look of a checked button
+    // nor the pointer over it shows instead.
+    private static Style Checked(ContentControl button) => new(on => on.OfType<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>())
+    {
+        Setters =
+        {
+            new Setter(ContentPresenter.BackgroundProperty, Accent.Tint),
+            new Setter(ContentPresenter.BorderBrushProperty, Accent.Line),
+            new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
+            new Setter(ContentPresenter.ForegroundProperty, button.GetResourceObservable("ThemeForegroundBrush").ToBinding()),
+        },
+    };
 
     // An icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin. A screen reader passes over it.
     private static Avalonia.Controls.Shapes.Path Icon(Geometry? shape)
@@ -358,6 +396,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = names ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
             IsEnabled = designer.CanEdit,
+            MinHeight = ControlSize.Height,
         };
         // What is shown is a panel: the button's name is its class's label still.
         AutomationProperties.SetName(button, offer.Label);

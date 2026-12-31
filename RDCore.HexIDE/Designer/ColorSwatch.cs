@@ -47,7 +47,16 @@ internal static class ColorSwatch
     public static Button Picker(string property, string value, Action began, Action<string?> done)
     {
         var name = Strings.DesignerPickColor(property, value);
-        var button = new Button { Content = Square(value), Padding = new(2), Margin = new(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Content = Square(value),
+            Margin = new(0, 0, 2, 0),
+            Width = ControlSize.Height,
+            MinHeight = ControlSize.Height,
+            Padding = new(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
         AutomationProperties.SetName(button, name);
         ToolTip.SetTip(button, name);
         button.Click += (_, _) =>

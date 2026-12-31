@@ -103,7 +103,16 @@ internal sealed class EventList : DockPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         var action = offered.IsHandled ? Strings.DesignerGoToEvent(offered.Name) : Strings.DesignerWriteEvent(offered.Name);
-        var go = new Button { Content = "…", Margin = new(2, 0), Padding = new(6, 0) };
+        var go = new Button
+        {
+            Content = "…",
+            Margin = new(2, 0),
+            Width = ControlSize.Height,
+            MinHeight = ControlSize.Height,
+            Padding = new(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
         AutomationProperties.SetName(go, action);
         ToolTip.SetTip(go, action);
         go.Click += (_, _) => GoTo(offered.Name);

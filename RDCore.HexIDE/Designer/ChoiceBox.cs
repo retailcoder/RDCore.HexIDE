@@ -31,7 +31,7 @@ internal sealed class ChoiceBox : Grid
     {
         (this.began, this.done) = (began, done);
         list = new(property.Choices, property.Value);
-        Field = new TextBox { Text = list.Text, Padding = new(4, 2, 20, 2) };
+        Field = new TextBox { Text = list.Text, MinHeight = ControlSize.Height, Padding = new(4, 2, 20, 2) };
         AutomationProperties.SetName(Field, property.Name);
         ToolTip.SetTip(Field, list.Text.Length > 0 ? list.Text : null);
         AutomationProperties.SetName(listed, Strings.DesignerValuesOf(property.Name));
@@ -42,6 +42,7 @@ internal sealed class ChoiceBox : Grid
         {
             Content = "▾",
             Width = 18,
+            MinHeight = ControlSize.Height,
             Padding = new(0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Stretch,

@@ -1,7 +1,9 @@
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using NSubstitute;
@@ -188,6 +190,36 @@ public sealed class FormDesignerTests
         Assert.AreEqual(("fra", 2), (server.Shown[1].Pages.Single().Control?.Name, server.Shown[1].Pages.Single().Page));
         Assert.HasCount(1, server.Shown[2].Pages);
     }
+
+    [TestMethod]
+    // Avalonia registers its controls' properties as they are first made, which two threads can't do at once.
+    [DoNotParallelize]
+    public async Task The_bar_s_buttons_and_the_property_fields_have_one_height()
+    {
+        server.Properties =
+        [
+            new DesignerProperty { Name = "Caption", Editor = DesignerEditor.Text, IsDefault = false },
+            new DesignerProperty { Name = "Visible", Editor = DesignerEditor.Choice, Choices = [new DesignerChoice { Value = "1", Label = "Yes" }] },
+            new DesignerProperty { Name = "BackColor", Editor = DesignerEditor.Color, Value = "#C0FFC0", Choices = [new DesignerChoice { Value = "Window", Label = "Window" }] },
+        ];
+        await designer.OpenAsync();
+        // The window itself needs a platform for its pointer: the bar's button and the property list are made apart.
+        var list = new PropertyList(designer, null);
+        list.Update();
+        var bar = FormDesignerView.BarButton(new ToggleButton(), BarIcons.TabOrder, "Tab order");
+
+        var heights = list.GetLogicalDescendants().OfType<Control>().Where(control => control is ComboBox or TextBox or Button and not CheckBox).Append(bar)
+            .Select(control =>
+            {
+                control.Measure(Size.Infinity);
+                return (Kind: control.GetType().Name, Height: control.DesiredSize.Height - control.Margin.Top - control.Margin.Bottom);
+            })
+            .ToList();
+
+        CollectionAssert.IsSubsetOf(new[] { "ComboBox", "Button", "TextBox", "ToggleButton" }, heights.Select(one => one.Kind).Distinct().ToArray());
+        Assert.IsEmpty(heights.Where(one => one.Height != ControlSize.Height), string.Join(", ", heights));
+    }
+
 
     [TestMethod]
     public async Task The_toolbox_stays_while_another_form_opens()
