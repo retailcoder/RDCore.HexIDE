@@ -1,0 +1,368 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using RDCore.HexIDE.Platform;
+using RDCore.HexIDE.Resources;
+using RDCore.SDK.Platform.Protocol;
+
+namespace RDCore.HexIDE.Designer;
+
+/// <summary>
+/// The dialog behind the <c>[...]</c> of a collection: a row for each item, a cell for each column the language server lists, and a last row
+/// that becomes an item when something is typed in it.
+/// </summary>
+internal sealed class ItemsDialog : Window
+{
+    private const double NumberWidth = 32;
+
+    private readonly ItemTable table;
+    private readonly Func<IReadOnlyList<DesignerItem>, Task<string?>> apply;
+    private readonly ItemsControl list;
+    private readonly ScrollViewer scroll;
+    private readonly Grid header = new();
+    private readonly Button up;
+    private readonly Button down;
+    private readonly Button delete;
+    private readonly Button copy = new() { Content = Strings.DesignerItemsCopy, Margin = new(4), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Button ok = new() { Content = Strings.Ok, MinWidth = 80, Margin = new(4) };
+    private readonly Button cancel = new() { Content = Strings.DesignerCancel, IsCancel = true, MinWidth = 80, Margin = new(4) };
+    private readonly TextBlock problem = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new(0, 4) };
+    private readonly Control body;
+
+    // The row and column that had the keyboard last: a button that takes it acts on them.
+    private TableRow current;
+    private int column;
+    private bool applying;
+
+    /// <param name="title">The window's title.</param>
+    /// <param name="items">The items, which <see cref="ItemTable.CanEdit"/> says a dialog can change.</param>
+    /// <param name="apply">Saves the items: null when it did, else why it did not, and the dialog stays.</param>
+    public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply)
+    {
+        table = new ItemTable(items);
+        this.apply = apply;
+        current = table.Rows[0];
+        column = table.FirstWritable;
+        Title = title;
+        Width = 560;
+        Height = 380;
+        MinWidth = 380;
+        MinHeight = 240;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        header.ColumnDefinitions = Columns();
+        for (var index = 0; index < table.Columns.Count; index++)
+        {
+            var of = table.Columns[index];
+            var name = new TextBlock { Text = of.Name, Margin = new(4, 0), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(name, of.Description.Length > 0 ? of.Description : of.Name);
+            Grid.SetColumn(name, index + 1);
+            header.Children.Add(name);
+        }
+
+        list = new ItemsControl
+        {
+            ItemsSource = table.Rows,
+            ItemTemplate = new FuncDataTemplate<TableRow>((row, _) => row is null ? null : new ItemRow(this, row), supportsRecycling: false),
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+        };
+        list.ContainerPrepared += (_, _) => Dispatcher.UIThread.Post(Refresh);
+        scroll = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        // The headings stay over their columns whatever a scroll bar takes.
+        scroll.LayoutUpdated += (_, _) =>
+        {
+            var margin = new Thickness(0, 0, Math.Max(0, scroll.Bounds.Width - scroll.Viewport.Width), 0);
+            if (header.Margin != margin)
+            {
+                header.Margin = margin;
+            }
+        };
+
+        up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, () => Press(Key.Up, KeyModifiers.Alt));
+        down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, () => Press(Key.Down, KeyModifiers.Alt));
+        delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, () => Press(Key.Delete, KeyModifiers.Control));
+        copy.Click += (_, _) => _ = CopyAsync();
+        ok.Click += (_, _) => _ = AcceptAsync();
+        cancel.Click += (_, _) => Close();
+
+        var bar = new WrapPanel { Margin = new(0, 0, 0, 4), Children = { Bar.Group(up, down), delete } };
+        var rows = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Top);
+        DockPanel.SetDock(header, Dock.Top);
+        rows.Children.AddRange([bar, header, scroll]);
+        body = rows;
+
+        var answers = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } };
+        Grid.SetColumn(answers, 1);
+        var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new(0, 8, 0, 0), Children = { copy, answers } };
+
+        var content = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new(12) };
+        var above = new TextBlock { Text = items.Note, TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, 8), IsVisible = items.Note is { Length: > 0 } };
+        Grid.SetRow(body, 1);
+        Grid.SetRow(problem, 2);
+        Grid.SetRow(buttons, 3);
+        content.Children.AddRange([above, body, problem, buttons]);
+        Content = content;
+
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        Opened += (_, _) => Go(new ItemCell(0, table.FirstWritable));
+        // What was sent may still be saved: the dialog stays until the answer.
+        Closing += (_, e) => e.Cancel |= applying;
+        Enable();
+    }
+
+    /// <summary>
+    /// Takes a text pasted in a cell: one line of one cell goes into the cell, anything more makes items.
+    /// </summary>
+    /// <param name="box">The cell's box.</param>
+    /// <param name="text">The text.</param>
+    internal void Paste(TextBox box, string text)
+    {
+        var lines = ItemTable.Cells(text);
+        if (ItemTable.OneCell(lines) is { } one)
+        {
+            if (!box.IsReadOnly)
+            {
+                box.SelectedText = one;
+            }
+
+            return;
+        }
+
+        var last = table.Paste(table.Rows.IndexOf(current), lines);
+        Go(new ItemCell(last, table.FirstWritable));
+    }
+
+    private ColumnDefinitions Columns()
+    {
+        var columns = new ColumnDefinitions { new ColumnDefinition(new GridLength(NumberWidth)) };
+        for (var index = 0; index < table.Columns.Count; index++)
+        {
+            columns.Add(new ColumnDefinition(new GridLength(index == 0 ? 2 : 1, GridUnitType.Star)) { MinWidth = 48 });
+        }
+
+        return columns;
+    }
+
+    // A button of the dialog's bar, as the designer's are.
+    private static Button Command(string shape, string name, Action act)
+    {
+        var button = Bar.Button(new Button(), shape, name);
+        button.Click += (_, _) => act();
+        return button;
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.Control })
+        {
+            e.Handled = true;
+            _ = AcceptAsync();
+        }
+        else if (e.Source is TextBox { Tag: int } && Press(e.Key, e.KeyModifiers))
+        {
+            e.Handled = true;
+        }
+    }
+
+    // A key of the table, from the cell that had the keyboard last; whether the table took it.
+    private bool Press(Key key, KeyModifiers modifiers)
+    {
+        if (applying || table.Press(key, modifiers, new ItemCell(table.Rows.IndexOf(current), column)) is not { } to)
+        {
+            return false;
+        }
+
+        Go(to);
+        return true;
+    }
+
+    // The keyboard goes to a cell, scrolled to where need be.
+    private void Go(ItemCell cell)
+    {
+        (current, column) = (table.Rows[cell.Row], cell.Column);
+        list.ScrollIntoView(cell.Row);
+        list.UpdateLayout();
+        Refresh();
+        if ((list.ContainerFromIndex(cell.Row) as ContentPresenter)?.Child is ItemRow row)
+        {
+            row.Cells[cell.Column].Focus(NavigationMethod.Tab);
+        }
+
+        Enable();
+    }
+
+    // The rows that are laid out show what the table has: their numbers move with the items.
+    private void Refresh()
+    {
+        foreach (var row in list.GetRealizedContainers().OfType<ContentPresenter>().Select(container => container.Child).OfType<ItemRow>())
+        {
+            row.Show();
+        }
+    }
+
+    private void Enable()
+    {
+        var index = table.Rows.IndexOf(current);
+        var item = !applying && index >= 0 && !current.IsNew;
+        up.IsEnabled = item && index > 0;
+        down.IsEnabled = item && index < table.Rows.Count - 2;
+        delete.IsEnabled = item;
+        ok.IsEnabled = cancel.IsEnabled = body.IsEnabled = !applying;
+    }
+
+    private async Task AcceptAsync()
+    {
+        if (applying)
+        {
+            return;
+        }
+
+        if (!table.IsChanged)
+        {
+            Close();
+            return;
+        }
+
+        applying = true;
+        Enable();
+        string? why;
+        try
+        {
+            why = await apply(table.Items);
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+            why = FormDesignerViewModel.ReasonOf(ex);
+        }
+
+        applying = false;
+        Enable();
+        if (why is null)
+        {
+            Close();
+            return;
+        }
+
+        problem.Text = why;
+        problem.IsVisible = true;
+        // The items in the text are others now: what was typed here can't be saved over them, and is there to copy.
+        copy.IsVisible |= why == Strings.DesignerItemsChanged;
+        Go(new ItemCell(table.Rows.IndexOf(current), column));
+    }
+
+    private async Task CopyAsync()
+    {
+        if (GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(table.Copied());
+        }
+    }
+
+    // One row's cells. A box's Tag is its column, which tells a cell's box from any other.
+    private sealed class ItemRow : Grid
+    {
+        private readonly ItemsDialog dialog;
+        private readonly TableRow row;
+        private readonly TextBlock number = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+
+        public ItemRow(ItemsDialog dialog, TableRow row)
+        {
+            this.dialog = dialog;
+            this.row = row;
+            ColumnDefinitions = dialog.Columns();
+            MinHeight = ControlSize.Row;
+            Margin = new(0, ControlSize.RowGap / 2);
+            Children.Add(number);
+            Cells = [.. Enumerable.Range(0, dialog.table.Columns.Count).Select(Cell)];
+            Children.AddRange(Cells);
+            RowHighlight.OfRow(this);
+            Show();
+        }
+
+        public IReadOnlyList<TextBox> Cells { get; }
+
+        public void Show()
+        {
+            var index = dialog.table.Rows.IndexOf(row);
+            if (index < 0)
+            {
+                return;
+            }
+
+            number.Text = row.IsNew ? "*" : (index + 1).ToString(CultureInfo.CurrentCulture);
+            for (var cell = 0; cell < Cells.Count; cell++)
+            {
+                var text = dialog.table.TextOf(index, cell);
+                if ((Cells[cell].Text ?? string.Empty) != text)
+                {
+                    Cells[cell].Text = text;
+                }
+
+                AutomationProperties.SetName(Cells[cell], $"{dialog.table.Columns[cell].Name} {number.Text}");
+            }
+        }
+
+        private TextBox Cell(int column)
+        {
+            var box = new TextBox
+            {
+                Tag = column,
+                MinHeight = ControlSize.Row,
+                MinWidth = 0,
+                Margin = new(1, 0),
+                Padding = new(3, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                IsReadOnly = !dialog.table.Writable(column),
+            };
+            Grid.SetColumn(box, column + 1);
+            box.GotFocus += (_, _) =>
+            {
+                (dialog.current, dialog.column) = (row, column);
+                dialog.Enable();
+            };
+            box.PropertyChanged += (_, e) =>
+            {
+                if (e.Property != TextBox.TextProperty || dialog.table.Rows.IndexOf(row) is not (>= 0 and var index))
+                {
+                    return;
+                }
+
+                var wasNew = row.IsNew;
+                dialog.table.Type(index, column, box.Text ?? string.Empty);
+                if (wasNew && !row.IsNew)
+                {
+                    Show();
+                    dialog.Enable();
+                }
+            };
+            box.PastingFromClipboard += async (_, e) =>
+            {
+                e.Handled = true;
+                try
+                {
+                    if (GetTopLevel(box)?.Clipboard is { } clipboard && await clipboard.TryGetTextAsync() is { } text)
+                    {
+                        dialog.Paste(box, text);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Failures.Record(ex);
+                }
+            };
+            return box;
+        }
+    }
+}

@@ -510,4 +510,25 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerValuesOf" xml:space="preserve">
     <value>Values of {0}</value>
   </data>
+  <data name="DesignerItemsTitle" xml:space="preserve">
+    <value>Items of {0}</value>
+  </data>
+  <data name="DesignerItemsButton" xml:space="preserve">
+    <value>Edit the items…</value>
+  </data>
+  <data name="DesignerItemsUp" xml:space="preserve">
+    <value>Move up (Alt+Up)</value>
+  </data>
+  <data name="DesignerItemsDown" xml:space="preserve">
+    <value>Move down (Alt+Down)</value>
+  </data>
+  <data name="DesignerItemsDelete" xml:space="preserve">
+    <value>Delete (Ctrl+Delete)</value>
+  </data>
+  <data name="DesignerItemsCopy" xml:space="preserve">
+    <value>Copy the rows</value>
+  </data>
+  <data name="DesignerItemsChanged" xml:space="preserve">
+    <value>The items changed in the form's text while this dialog was open. Copy the rows to keep, then close the dialog and open it again.</value>
+  </data>
 </root>

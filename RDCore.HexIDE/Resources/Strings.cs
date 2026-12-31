@@ -369,6 +369,21 @@ internal static class Strings
 
     public static string DesignerFontSample => Get(nameof(DesignerFontSample));
 
+    /// <summary>{0}: the control, or the controls.</summary>
+    public static string DesignerItemsTitle(string name) => Format(nameof(DesignerItemsTitle), name);
+
+    public static string DesignerItemsButton => Get(nameof(DesignerItemsButton));
+
+    public static string DesignerItemsUp => Get(nameof(DesignerItemsUp));
+
+    public static string DesignerItemsDown => Get(nameof(DesignerItemsDown));
+
+    public static string DesignerItemsDelete => Get(nameof(DesignerItemsDelete));
+
+    public static string DesignerItemsCopy => Get(nameof(DesignerItemsCopy));
+
+    public static string DesignerItemsChanged => Get(nameof(DesignerItemsChanged));
+
     public static string TestsNotConnected => Get(nameof(TestsNotConnected));
 
     public static string TestsFinding => Get(nameof(TestsFinding));

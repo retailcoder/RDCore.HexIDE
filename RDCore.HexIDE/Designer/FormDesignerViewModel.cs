@@ -625,7 +625,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         ? [.. Controls.Where(control => control is { IsShown: true, IsTabStop: true, TabIndex: not null })]
         : [];
 
-    private Task<bool> ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
+    private Task<bool> ActAsync(DesignerAction action, DialogChange? dialog = null) => ChangeAsync(async (server, current, token) =>
     {
         action = action with
         {
@@ -646,7 +646,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
         FileChange[] made = [new(current.Path, current.Bytes, current.With(answer.Edits).Bytes)];
         return new Change(made, answer.Select, () => history.Did(made));
-    });
+    }, dialog);
 
     /// <summary>
     /// Shows a form that was just made, with its making as the first action of its history, so Undo deletes it.
@@ -703,8 +703,9 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         }
     }
 
-    // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it.
-    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, ProjectText, CancellationToken, Task<Change?>> change)
+    // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it, but a dialog's
+    // change goes on where the text has what the dialog shows, and says why when it isn't saved.
+    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, ProjectText, CancellationToken, Task<Change?>> change, DialogChange? dialog = null)
     {
         if (Form is not { } shown || !CanEdit || client() is not { } server)
         {
@@ -718,14 +719,14 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         {
             await WithGateAsync(async token =>
             {
-                if (seen != reading)
+                if (dialog is null && seen != reading)
                 {
                     // The window read the file's new text by itself since.
                     await ShowChangedAsync(shown, token);
                     return;
                 }
 
-                if (await DropIfChangedAsync(shown, token))
+                if (dialog is null && await DropIfChangedAsync(shown, token))
                 {
                     return;
                 }
@@ -733,6 +734,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
                 var refused = string.Empty;
                 try
                 {
+                    if (dialog is not null && !await StillShownAsync(server, shown, dialog, token))
+                    {
+                        return;
+                    }
+
                     if (await change(server, document!, token) is { } made)
                     {
                         if (!await WriteAsync(made.Files, token, made.Deleted))
@@ -742,10 +748,12 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
                                 Say(Strings.DesignerCodeChanged);
                             }
 
+                            dialog?.Failure = Status;
                             return;
                         }
 
                         saved = true;
+                        dialog?.Failure = null;
                         // The form is gone, with its history.
                         if (made.Deleted is not null)
                         {
@@ -758,11 +766,17 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
                             Selected = [.. select.Select(name => Find(name) ?? new DesignerControl { Control = name })];
                         }
                     }
+                    else
+                    {
+                        // There was nothing to change.
+                        dialog?.Failure = null;
+                    }
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
                     // The form is drawn again below, which puts back what was shown in its new place already.
                     refused = ReasonOf(ex);
+                    dialog?.Failure = refused;
                 }
 
                 // Another action is waiting, whose own picture shows this one too.
@@ -933,6 +947,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     private async Task ReadPropertiesAsync(CancellationToken token)
     {
         var asked = ++selection;
+        var readingAsked = reading;
         if (document is not { } current || client() is not { } server)
         {
             return;
@@ -947,6 +962,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             {
                 PropertiesOf = of;
                 Properties = answer.Properties;
+                listedAt = readingAsked;
                 if (answer.Problem is { } problem)
                 {
                     Status = problem;

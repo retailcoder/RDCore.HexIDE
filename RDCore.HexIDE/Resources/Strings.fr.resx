@@ -510,4 +510,25 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerValuesOf" xml:space="preserve">
     <value>Valeurs de {0}</value>
   </data>
+  <data name="DesignerItemsTitle" xml:space="preserve">
+    <value>Éléments de {0}</value>
+  </data>
+  <data name="DesignerItemsButton" xml:space="preserve">
+    <value>Modifier les éléments…</value>
+  </data>
+  <data name="DesignerItemsUp" xml:space="preserve">
+    <value>Monter (Alt+Haut)</value>
+  </data>
+  <data name="DesignerItemsDown" xml:space="preserve">
+    <value>Descendre (Alt+Bas)</value>
+  </data>
+  <data name="DesignerItemsDelete" xml:space="preserve">
+    <value>Supprimer (Ctrl+Suppr)</value>
+  </data>
+  <data name="DesignerItemsCopy" xml:space="preserve">
+    <value>Copier les lignes</value>
+  </data>
+  <data name="DesignerItemsChanged" xml:space="preserve">
+    <value>Les éléments ont changé dans le texte du formulaire pendant que ce dialogue était ouvert. Copiez les lignes à conserver, puis fermez le dialogue et rouvrez-le.</value>
+  </data>
 </root>
