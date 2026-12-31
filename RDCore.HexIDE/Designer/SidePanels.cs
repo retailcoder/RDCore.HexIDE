@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using RDCore.HexIDE.Resources;
 
@@ -124,7 +125,9 @@ internal sealed class PanelBorder : Border
     {
         this.layout = layout;
         this.panel = panel;
+        // All of it can be dragged; the line in its middle is what shows.
         Background = Brushes.Transparent;
+        Child = new Border { Width = 1, Background = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center };
         Focusable = true;
         Cursor = PanelCursor.Value;
         AutomationProperties.SetName(this, name);

@@ -81,7 +81,7 @@ internal sealed class PanelLayout(PanelSettings kept, Action<PanelSettings> save
     /// <summary>
     /// The width from which the toolbox shows names beside its icons.
     /// </summary>
-    public const double ToolboxNamesFrom = 72;
+    public const double ToolboxNamesFrom = 120;
 
     /// <summary>
     /// The toolbox's greatest width.

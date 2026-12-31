@@ -1,10 +1,15 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using RDCore.HexIDE.Resources;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace RDCore.HexIDE.Designer;
 
@@ -32,16 +37,17 @@ internal sealed class PropertiesPanel : DockPanel
         byCategory = new PropertyList(designer, folds);
         byName = new PropertyList(designer, folds: null);
         events = new EventList(designer);
+        var names = new TabNames();
         tabs = new TabControl
         {
             Padding = new(0),
-            // One line, each tab as wide as the others: the theme's panel would wrap them.
-            ItemsPanel = new FuncTemplate<Panel?>(() => new UniformGrid { Rows = 1 }),
+            // The theme's panel would wrap the tabs.
+            ItemsPanel = new FuncTemplate<Panel?>(() => new TabRow(names)),
             ItemsSource = new[]
             {
-                Tab(Strings.DesignerByCategory, new ScrollViewer { Content = byCategory }),
-                Tab(Strings.DesignerAToZ, new ScrollViewer { Content = byName }),
-                Tab(Strings.DesignerEvents, events),
+                Tab(names, ByCategoryIcon, Strings.DesignerByCategory, new ScrollViewer { Content = byCategory }),
+                Tab(names, AToZIcon, Strings.DesignerAToZ, new ScrollViewer { Content = byName }),
+                Tab(names, EventsIcon(), Strings.DesignerEvents, events),
             },
             SelectedIndex = (int)layout.Tab,
         };
@@ -107,12 +113,33 @@ internal sealed class PropertiesPanel : DockPanel
         }
     }
 
-    private static TabItem Tab(string name, Control content)
+    private static Geometry? ByCategoryIcon => Shape("M1.5 2H10V3.5H1.5ZM5 5H14.5V6.5H5ZM1.5 9H10V10.5H1.5ZM5 12H14.5V13.5H5Z");
+
+    // A over Z, and an arrow down.
+    private static Geometry? AToZIcon => Shape("M3.3 1H4.7L7 7H5.5L5 5.6H3L2.5 7H1ZM4 2.7L3.4 4.4H4.6ZM1.5 9H6.5V10.2L3.4 13.7H6.5V15H1.5V13.8L4.6 10.3H1.5Z"
+        + "M10.85 2H12.15V11.6L13.9 9.9L14.8 10.8L11.5 14.1L8.2 10.8L9.1 9.9L10.85 11.6Z");
+
+    // HexIDE's own lightning bolt. In a HexIDE that has none, the tab shows its name.
+    private static Geometry? EventsIcon() =>
+        Application.Current?.TryGetResource("Geo.Event", null, out var bolt) is true ? bolt as Geometry : null;
+
+    private static Geometry? Shape(string data) => ToolIcon.Read(data, StreamGeometry.Parse);
+
+    private static TabItem Tab(TabNames names, Geometry? shape, string name, Control content)
     {
-        var header = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
-        var tab = new TabItem { Header = header, Content = content, Padding = new(3, 4), MinWidth = 0 };
+        Path? icon = null;
+        if (shape is not null)
+        {
+            icon = new Path { Data = shape, Width = ToolIcon.Size, Height = ToolIcon.Size, VerticalAlignment = VerticalAlignment.Center };
+            icon.Bind(Avalonia.Controls.Shapes.Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
+            AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        }
+
+        var text = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var header = new TabHeader(names, icon, text);
+        var tab = new TabItem { Header = header, Content = content, Padding = new(3, 4), MinWidth = 0, FontSize = 12, HorizontalContentAlignment = HorizontalAlignment.Center };
         // The header is a control: the tab's name is its text still.
-        Avalonia.Automation.AutomationProperties.SetName(tab, name);
+        AutomationProperties.SetName(tab, name);
         ToolTip.SetTip(tab, name);
         return tab;
     }

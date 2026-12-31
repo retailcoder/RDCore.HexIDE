@@ -1,5 +1,5 @@
-using RDCore.HexIDE.Designer;
 using System.Reflection;
+using RDCore.HexIDE.Designer;
 using RDCore.PlatformInstaller;
 using RDCore.PlatformInstaller.Tests;
 using RDCore.SDK.Client;

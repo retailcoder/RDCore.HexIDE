@@ -41,10 +41,10 @@ public sealed class FormDesignerViewTests
 
     [TestMethod]
     [DataRow(35.0, 36.0, false)]
-    [DataRow(71.0, 71.0, false)]
-    [DataRow(72.0, 72.0, true)]
+    [DataRow(119.0, 119.0, false)]
+    [DataRow(120.0, 120.0, true)]
     [DataRow(201.0, 200.0, true)]
-    public void The_toolbox_has_its_limits_and_shows_names_from_72_pixels(double given, double width, bool names)
+    public void The_toolbox_has_its_limits_and_shows_names_from_120_pixels(double given, double width, bool names)
     {
         var layout = new PanelLayout(new(), _ => { });
 
@@ -141,6 +141,31 @@ public sealed class FormDesignerViewTests
     [DataRow(Key.Enter, "AToZ", null)]
     public void The_arrows_Home_and_End_go_from_tab_to_tab(Key key, string from, string? to) =>
         Assert.AreEqual(to, PropertiesPanel.TabAfter(key, Enum.Parse<PropertiesTab>(from))?.ToString());
+
+    // Each tab asks for 16 for its icon, 4, and its name: 80, 40 and 60.
+    [TestMethod]
+    [DataRow(210.0, true, 90.0, 140.0)]
+    [DataRow(180.0, true, 80.0, 120.0)]
+    [DataRow(177.0, false, 59.0, 118.0)]
+    public void The_tabs_show_their_names_while_all_fit_whole_and_else_their_icons_alone(double width, bool named, double second, double third)
+    {
+        var names = new TabNames();
+        var texts = new[] { 60.0, 20, 40 }.Select(wide => new Panel { Width = wide, Height = 16 }).ToArray();
+        var icons = texts.Select(_ => new Panel { Width = 16, Height = 16 }).ToArray();
+        var row = new TabRow(names);
+        row.Children.AddRange(texts.Select((text, i) => new TabHeader(names, icons[i], text)));
+
+        // Wide first: the names have to go, not only to stay away.
+        foreach (var room in new[] { 600, width })
+        {
+            row.Measure(new Size(room, 30));
+            row.Arrange(new Rect(0, 0, room, 30));
+        }
+
+        CollectionAssert.AreEqual(new[] { 0.0, second, third }, row.Children.Select(tab => tab.Bounds.X).ToArray());
+        Assert.IsTrue(icons.All(icon => icon.Bounds.Width == 16));
+        Assert.AreEqual(named ? 80 : 16, row.Children[0].DesiredSize.Width);
+    }
 
     [TestMethod]
     [DataRow(false, false)]

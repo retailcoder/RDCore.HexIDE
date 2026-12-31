@@ -113,7 +113,7 @@ internal sealed class PropertyList : StackPanel
             value = new DockPanel { Children = { choose, value } };
         }
 
-        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,Auto"), Background = Brushes.Transparent, Children = { name, value } };
+        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,25"), Background = Brushes.Transparent, Children = { name, value } };
         Grid.SetColumn(value, 1);
         if (writable && !renames && property is { IsDefault: false, Editor: not DesignerEditor.None })
         {
