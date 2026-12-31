@@ -1865,12 +1865,15 @@ public sealed class FormDesignerTests
         return taken;
     }
 
+    // A list given its first row asks for Avalonia's UI thread, which the process gives to whichever test asked first: it is given back,
+    // so that the next to ask, this one, has it. Only a test that doesn't run beside others may call this.
+    internal static void TakeUiThread() =>
+        typeof(Dispatcher).GetMethod("ResetBeforeUnitTests", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+
     // A control is of the thread that made it: what the designer awaits comes back to that thread, as it does to the window's in HexIDE.
-    // A list given its first row also asks for Avalonia's UI thread, which the process gives to whichever test asked first: it is given
-    // back first, so that it is this one. Only a test that doesn't run beside others may call this.
     private static void OnOneThread(Func<Task> test)
     {
-        typeof(Dispatcher).GetMethod("ResetBeforeUnitTests", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+        TakeUiThread();
         using var posted = new BlockingCollection<(SendOrPostCallback Callback, object? State)>();
         var before = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new QueuedContext(posted));

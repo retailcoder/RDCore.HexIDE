@@ -316,6 +316,7 @@ public sealed class TestExplorerTests
     [DoNotParallelize]
     public void The_window_s_buttons_are_icons_alone_named_by_their_tooltips_while_disabled_too()
     {
+        FormDesignerTests.TakeUiThread();
         using var view = new TestExplorerView(Explorer());
 
         var buttons = ButtonsOf(view);
@@ -330,6 +331,7 @@ public sealed class TestExplorerTests
     [DoNotParallelize]
     public void With_nothing_under_way_every_button_but_Cancel_is_enabled()
     {
+        FormDesignerTests.TakeUiThread();
         using var view = new TestExplorerView(Explorer());
 
         CollectionAssert.AreEqual(new[] { true, true, true, true, false }, ButtonsOf(view).Select(button => button.IsEnabled).ToArray());
@@ -345,6 +347,7 @@ public sealed class TestExplorerTests
         await server.Held.Task.WaitAsync(TestContext.CancellationToken);
 
         // no await from here to the assert: the window's controls are of the thread that makes them.
+        FormDesignerTests.TakeUiThread();
         using (var view = new TestExplorerView(explorer))
         {
             CollectionAssert.AreEqual(new[] { false, false, false, false, true }, ButtonsOf(view).Select(button => button.IsEnabled).ToArray());
