@@ -12,6 +12,7 @@
     <!-- HexIDE's, which the add-in compiles against only. -->
     <PackageReference Include="StreamJsonRpc" Version="$(HexIdeStreamJsonRpcVersion)" />
     <PackageReference Include="Avalonia" Version="$(HexIdeAvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="$(HexIdeAvaloniaVersion)" />
     <PackageReference Include="MessagePack" Version="$(HexIdeMessagePackVersion)" />
     <PackageReference Include="Nerdbank.MessagePack" Version="$(HexIdeNerdbankMessagePackVersion)" />
   </ItemGroup>

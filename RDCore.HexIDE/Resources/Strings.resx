@@ -501,4 +501,13 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerShowGrid" xml:space="preserve">
     <value>Show grid</value>
   </data>
+  <data name="DesignerColorOf" xml:space="preserve">
+    <value>Color {0}</value>
+  </data>
+  <data name="DesignerPickColor" xml:space="preserve">
+    <value>{0}, {1}: pick a color</value>
+  </data>
+  <data name="DesignerValuesOf" xml:space="preserve">
+    <value>Values of {0}</value>
+  </data>
 </root>

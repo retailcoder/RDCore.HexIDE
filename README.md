@@ -18,7 +18,7 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 - drag a control from the toolbox onto the form, or click it there and draw it on the form;
 - move and resize controls with the mouse, on a grid of 8 pixels (**Snap to grid** turns it off, **Show grid** hides its dots, and **Alt** ignores it during a drag), or with the arrow keys: **Shift** resizes, and **Ctrl** goes by one pixel;
 - select several controls with **Ctrl** or **Shift** and a click, or by dragging around them;
-- change properties and delete controls;
+- change properties and delete controls. A color is picked from the square before it, typed, or chosen in the list of system colors, which typing filters;
 - drag the borders of the toolbox and of the properties, or move them with the arrow keys. A narrow toolbox shows its icons only.
 
 Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo** buttons (Ctrl+Z and Ctrl+Y on the form), which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.

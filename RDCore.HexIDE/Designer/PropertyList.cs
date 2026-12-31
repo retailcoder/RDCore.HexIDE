@@ -27,8 +27,8 @@ internal sealed class PropertyList : StackPanel
     private bool editable;
     private bool reaching;
 
-    // A property's text the user is typing: the list isn't filled again until it is saved.
-    private TextBox? typing;
+    // A property's text the user is typing, or whose list or picker is open: the properties aren't listed again until the user is done.
+    private Control? typing;
 
     /// <param name="designer">The designer.</param>
     /// <param name="folds">The folded groups; null for a list by name, without groups.</param>
@@ -52,7 +52,9 @@ internal sealed class PropertyList : StackPanel
         listed = designer.Properties;
         editable = designer.CanEdit;
         reaching = designer.CanReachCode;
-        var focused = rows.FirstOrDefault(row => row.IsKeyboardFocusWithin)?.Tag as string;
+        var last = rows.FirstOrDefault(row => row.IsKeyboardFocusWithin);
+        var focused = last?.Tag as string;
+        var onText = last?.Children[1] is DockPanel { Children: [_, ChoiceBox { IsKeyboardFocusWithin: true }] };
         if (folds is null)
         {
             rows = [.. designer.PropertiesByName.Select(Row)];
@@ -65,7 +67,8 @@ internal sealed class PropertyList : StackPanel
         }
 
         var again = rows.FirstOrDefault(row => row.Tag as string == focused)?.Children[1];
-        again = again is DockPanel line ? line.Children[0] : again;
+        again = again is DockPanel line ? line.Children[onText ? 1 : 0] : again;
+        again = again is ChoiceBox box ? box.Field : again;
         if (again is not null && !again.Focus())
         {
             Dispatcher.UIThread.Post(() => again.Focus(), DispatcherPriority.Loaded);
@@ -104,6 +107,14 @@ internal sealed class PropertyList : StackPanel
         var name = new TextBlock { Text = property.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
         var value = writable || renames ? Editor(property, renames) : Shown(property);
+        // Controls that differ have no color to show.
+        if (property is { Editor: DesignerEditor.Color, Value: { } color })
+        {
+            var swatch = writable ? Picker(form, of, property, color) : ColorSwatch.Shown(color);
+            DockPanel.SetDock(swatch, Dock.Left);
+            value = new DockPanel { Children = { swatch, value } };
+        }
+
         if (writable && property.Editor is DesignerEditor.Font)
         {
             var choose = Command("…", () => designer.ChooseFontAsync(form, of, property, AskFontAsync));
@@ -165,8 +176,32 @@ internal sealed class PropertyList : StackPanel
                 };
                 return choices;
             default:
-                return TextEditor(form, of, property);
+                return property.Choices.Count > 0 && !renames ? ChoiceEditor(form, of, property) : TextEditor(form, of, property);
         }
+    }
+
+    private ChoiceBox ChoiceEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
+    {
+        ChoiceBox box = null!;
+        return box = new ChoiceBox(property, () => typing = box, value => Done(form, of, property, value));
+    }
+
+    private Button Picker(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string value)
+    {
+        Button swatch = null!;
+        return swatch = ColorSwatch.Picker(property.Name, value, () => typing = swatch, chosen => Done(form, of, property, chosen));
+    }
+
+    // A list or a picker is closed, with a value to set or null. The properties may have waited for it.
+    private void Done(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string? value)
+    {
+        typing = null;
+        if (value is not null)
+        {
+            _ = designer.SetPropertyAsync(form, of, property, value);
+        }
+
+        Dispatcher.UIThread.Post(Update);
     }
 
     // Saved by Enter or when the keyboard goes elsewhere; Escape brings the value back, and so does a refusal.

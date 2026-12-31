@@ -345,6 +345,12 @@ internal static class Strings
 
     public static string DesignerFontButton => Get(nameof(DesignerFontButton));
 
+    public static string DesignerColorOf(string value) => Format(nameof(DesignerColorOf), value);
+
+    public static string DesignerPickColor(string property, string value) => Format(nameof(DesignerPickColor), property, value);
+
+    public static string DesignerValuesOf(string property) => Format(nameof(DesignerValuesOf), property);
+
     public static string DesignerCancel => Get(nameof(DesignerCancel));
 
     public static string DesignerFontTitle => Get(nameof(DesignerFontTitle));

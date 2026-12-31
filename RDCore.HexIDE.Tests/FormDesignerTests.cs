@@ -1,5 +1,7 @@
 using System.Text;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using NSubstitute;
@@ -817,6 +819,34 @@ public sealed class FormDesignerTests
 
         CollectionAssert.AreEqual(new[] { "Width", "back", "Left" }, designer.Properties.Select(property => property.Name).ToArray());
         CollectionAssert.AreEqual(new[] { "back", "Left", "Width" }, designer.PropertiesByName.Select(property => property.Name).ToArray());
+    }
+
+    // The list is made of controls, without a window: only what is made again, and what isn't, is seen here.
+    [TestMethod]
+    public async Task A_color_s_open_list_stays_when_the_properties_come_again_and_shows_them_once_it_is_closed()
+    {
+        await designer.OpenAsync();
+        var properties = new PropertyList(designer, folds: null);
+        async Task Come(string value)
+        {
+            server.Properties = [new DesignerProperty { Name = "BackColor", Value = value, Editor = DesignerEditor.Color, Choices = [new() { Value = "Window", Label = "Window" }] }];
+            await designer.SelectAsync([Control("ok")]);
+            properties.Update();
+        }
+
+        ChoiceBox Box() => ((Grid)properties.Children.Single()).Children.OfType<DockPanel>().Single().Children.OfType<ChoiceBox>().Single();
+        void Press(Key key) => Box().Field.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+        await Come("Window");
+        var opened = Box();
+        Press(Key.Down);
+
+        await Come("#FF0000");
+        Assert.AreSame(opened, Box());
+
+        Press(Key.Escape);
+        properties.Update();
+        Assert.AreEqual("#FF0000", Box().Field.Text);
+        Assert.IsEmpty(server.Edited);
     }
 
     // HexIDE opens the window again at its start, and no one asks for a form.

@@ -501,4 +501,13 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerShowGrid" xml:space="preserve">
     <value>Afficher la grille</value>
   </data>
+  <data name="DesignerColorOf" xml:space="preserve">
+    <value>Couleur {0}</value>
+  </data>
+  <data name="DesignerPickColor" xml:space="preserve">
+    <value>{0}, {1} : choisir une couleur</value>
+  </data>
+  <data name="DesignerValuesOf" xml:space="preserve">
+    <value>Valeurs de {0}</value>
+  </data>
 </root>
