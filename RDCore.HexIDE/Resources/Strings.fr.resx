@@ -250,7 +250,7 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Aucun projet RDCore ouvert ne contient de formulaire RDForms.</value>
   </data>
   <data name="DesignerNotConnected" xml:space="preserve">
-    <value>Le serveur de langage de RDCore n'est pas en cours d'exécution. Il démarre quand vous ouvrez le code d'un module du projet.</value>
+    <value>Le serveur de langage de RDCore n'est pas prêt. Il démarre quand vous ouvrez le code d'un module du projet, et un gros projet prend plus de temps.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
     <value>Le concepteur RDForms exige RDCore 0.8.0 ou une version ultérieure.</value>

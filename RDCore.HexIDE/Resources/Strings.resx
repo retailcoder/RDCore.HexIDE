@@ -250,7 +250,7 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>No open RDCore project has an RDForms form.</value>
   </data>
   <data name="DesignerNotConnected" xml:space="preserve">
-    <value>RDCore's language server isn't running. It starts when you open the code of a module of the project.</value>
+    <value>RDCore's language server isn't ready. It starts when you open the code of a module of the project, and a large project takes longer.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
     <value>The RDForms Designer needs RDCore 0.8.0 or later.</value>

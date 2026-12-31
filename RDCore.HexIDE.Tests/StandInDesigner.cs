@@ -206,13 +206,15 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
             return new DesignerNewFormResult { Name = name, Problem = why };
         }
 
-        var document = new Uri(request.Folder!, $"{name}.xaml");
+        // The files' addresses are made as the server makes them.
+        var folder = new Uri(request.Folder!.OriginalString.TrimEnd('/') + "/");
+        var document = new Uri(folder, $"{name}.xaml");
         return new DesignerNewFormResult
         {
             Name = name,
             Files =
             [
-                new DesignerNewFile { Uri = new Uri(request.Folder!, $"{name}.rdform"), Text = ModuleText },
+                new DesignerNewFile { Uri = new Uri(folder, $"{name}.rdform"), Text = ModuleText },
                 new DesignerNewFile { Uri = document, Text = "<!-- new -->\n" },
             ],
             Open = document,

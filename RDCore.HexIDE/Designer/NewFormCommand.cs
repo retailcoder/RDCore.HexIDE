@@ -70,7 +70,8 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
             return;
         }
 
-        var address = new Uri(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar);
+        // Without a separator at its end: the server puts a slash there, and the files' paths must be the ones HexIDE lists.
+        var address = new Uri(Path.TrimEndingDirectorySeparator(folder));
         Task<DesignerNewFormResult> AskAsync(string? name) =>
             server.DesignerNewFormAsync(new DesignerNewFormParams { Folder = address, Name = name }, CancellationToken.None);
 

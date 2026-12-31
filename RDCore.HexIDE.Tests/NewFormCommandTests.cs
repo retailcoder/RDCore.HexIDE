@@ -71,7 +71,7 @@ public sealed class NewFormCommandTests
         }, () => outlook, statuses.Add);
     }
 
-    private static Uri Folder(string path) => new(path + Path.DirectorySeparatorChar);
+    private static Uri Folder(string path) => new(path);
 
     [TestMethod]
     public async Task The_form_is_made_under_the_name_proposed_reported_created_and_opened_once_HexIDE_lists_it()

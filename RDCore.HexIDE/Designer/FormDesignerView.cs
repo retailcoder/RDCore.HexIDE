@@ -107,22 +107,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         {
             Children = { over, new ScrollViewer { Content = surface, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } },
         };
-        var side = new ScrollViewer { Content = properties };
-        var body = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,4,220"),
-            Children =
-            {
-                tools,
-                middle,
-                side,
-            },
-        };
-        for (var column = 0; column < body.Children.Count; column++)
-        {
-            Grid.SetColumn(body.Children[column], column);
-        }
-
+        var body = Body(tools, middle, new GridSplitter { ResizeDirection = GridResizeDirection.Columns }, new ScrollViewer { Content = properties });
         SetDock(bar, Dock.Top);
         SetDock(status, Dock.Bottom);
         Children.AddRange([bar, status, body]);
@@ -136,6 +121,17 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         DetachedFromVisualTree += (_, _) => look.Stop();
         designer.Changed += Show;
         Show();
+    }
+
+    /// <summary>
+    /// The toolbox, the form and its properties beside each other, with a splitter before the properties.
+    /// </summary>
+    internal static Grid Body(Control tools, Control form, Control splitter, Control properties)
+    {
+        Grid.SetColumn(form, 1);
+        Grid.SetColumn(splitter, 2);
+        Grid.SetColumn(properties, 3);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,4,220"), Children = { tools, form, splitter, properties } };
     }
 
     /// <inheritdoc/>

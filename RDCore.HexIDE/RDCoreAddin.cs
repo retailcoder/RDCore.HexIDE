@@ -36,6 +36,11 @@ public sealed class RDCoreAddin : IAddin
     private IDisposable? designerCommand;
 
     /// <summary>
+    /// Where every menu item of the add-in is: Add-Ins &gt; RDCore.
+    /// </summary>
+    internal const string MenuPath = "AddIns/RDCore";
+
+    /// <summary>
     /// The RDForms designer's tool window and command.
     /// </summary>
     internal const string FormDesignerId = "rdcore.formDesigner";
@@ -79,13 +84,12 @@ public sealed class RDCoreAddin : IAddin
         debugLaunchRegistration = host.RegisterDebugLaunch(new RDCoreDebugLaunch(platform).Launch);
         portForm = new PortFormCommand(host, prompts, machine, () => platform.GetRdcAsync(CancellationToken.None), File.ReadAllBytes,
             projectType);
-        portFormRegistration = host.Menus.Add("AddIns", Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         // The RDForms designer, under Add-Ins > RDCore and as a command.
         var formFiles = new FormFiles();
         designer = new FormDesignerViewModel(host, () => server?.Designer, formFiles, projectType.Reload, Task.Delay,
             projectType.Refresh);
-        // New Form, offered while an RDCore project is open: beside Port to RDForms, as a command, and in the designer's window.
+        // New Form, offered while an RDCore project is open: under Add-Ins > RDCore, as a command, and in the designer's window.
         newForm = new NewFormCommand(host, prompts, () => server.Designer, formFiles, projectType.Refresh, Task.Delay, async (module, made) =>
         {
             designerWindow?.Show();
@@ -116,15 +120,18 @@ public sealed class RDCoreAddin : IAddin
         });
         designerWindow = host.ToolWindows.Register(FormDesignerId, Strings.DesignerTitle, null, () => designerView = new FormDesignerView(designer, folds,
             () => server?.MakesForms is true, makeForm));
-        designerMenu = host.Menus.Add("AddIns/RDCore", Strings.DesignerTitle, null, ShowDesigner);
+        designerMenu = host.Menus.Add(MenuPath, Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
 
         // The Test Explorer, under Add-Ins > RDCore and as a command, over the test protocol of whichever server is registered.
         tests = new TestExplorerViewModel(() => server?.Tests, new WorkspaceSources(host, File.ReadAllBytes, WorkspaceSources.StampOf),
             change => Dispatcher.UIThread.Post(change));
         testExplorer = host.ToolWindows.Register(TestExplorerId, Strings.TestExplorerTitle, null, () => testsView = new TestExplorerView(tests));
-        testExplorerMenu = host.Menus.Add("AddIns/RDCore", Strings.TestExplorerTitle, null, testExplorer.Show);
+        testExplorerMenu = host.Menus.Add(MenuPath, Strings.TestExplorerTitle, null, testExplorer.Show);
         testExplorerCommand = host.RegisterCommand(TestExplorerId, Strings.TestExplorerTitle, testExplorer.Show);
+
+        // HexIDE shows a menu's items in the order they are added.
+        portFormRegistration = host.Menus.Add(MenuPath, Strings.PortMenu, null, () => Observe(portForm.RunAsync()));
 
         host.Events.ProjectLoaded += OnProjectLoaded;
         host.Events.ProjectUnloaded += OnProjectUnloaded;

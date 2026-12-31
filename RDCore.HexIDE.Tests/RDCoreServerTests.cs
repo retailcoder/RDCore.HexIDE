@@ -179,7 +179,7 @@ public sealed class RDCoreServerTests : IDisposable
         var item = Substitute.For<IDisposable>();
         var command = Substitute.For<IDisposable>();
         AddinTitle? title = null;
-        host.Menus.Add("AddIns", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(item);
+        host.Menus.Add("AddIns/RDCore", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>()).Returns(item);
         host.RegisterCommand(NewFormMenu.CommandId, Arg.Any<AddinTitle>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Any<Func<bool>?>()).Returns(command);
         using var menu = new NewFormMenu(host, server, () => { }, change => change());
         await server.ProjectLoadedAsync(ProjectFile());

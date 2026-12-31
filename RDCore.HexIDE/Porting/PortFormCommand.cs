@@ -11,7 +11,7 @@ using RDCore.SDK.Workspace;
 namespace RDCore.HexIDE.Porting;
 
 /// <summary>
-/// Add-Ins &gt; Port to RDForms: runs <c>rdc port</c> on the UserForm whose code window is in front, once the user agrees.
+/// Add-Ins &gt; RDCore &gt; Port to RDForms: runs <c>rdc port</c> on the UserForm whose code window is in front, once the user agrees.
 /// </summary>
 /// <remarks>
 /// <para>

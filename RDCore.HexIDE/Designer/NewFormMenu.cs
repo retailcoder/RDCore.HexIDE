@@ -5,8 +5,9 @@ using RDCore.HexIDE.Server;
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
-/// New Form where HexIDE lets an add-in put a command: the Add-Ins menu, beside Port to RDForms, and HexIDE's commands. It is there only while it
-/// is offered; HexIDE's menu items can't be hidden, so they are added and taken out. An add-in can put nothing in the Project window or the File menu.
+/// New Form where HexIDE lets an add-in put a command: Add-Ins &gt; RDCore, and HexIDE's commands. It is there only while it is offered; HexIDE's
+/// menu items can't be hidden, so they are added and taken out, and HexIDE puts an added one last in its menu. An add-in can put nothing in the
+/// Project window or the File menu.
 /// </summary>
 /// <remarks>
 /// It is offered while an RDCore project is open (<see cref="RDCoreServer.MakesForms"/>), whether its server has started or not, unless the server
@@ -56,7 +57,7 @@ internal sealed class NewFormMenu : IDisposable
             return;
         }
 
-        menu = host.Menus.Add("AddIns", Strings.NewFormMenu, null, invoke);
+        menu = host.Menus.Add(RDCoreAddin.MenuPath, Strings.NewFormMenu, null, invoke);
         command = host.RegisterCommand(CommandId, Strings.NewFormMenu, invoke);
     }
 
