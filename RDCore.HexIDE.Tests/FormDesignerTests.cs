@@ -1354,15 +1354,15 @@ public sealed class FormDesignerTests
             + "<Button Name=\"deep\" Left=\"130\" Top=\"70\" Width=\"20\" Height=\"20\" In=\"small\" />\n");
         await designer.OpenAsync();
         var grid = DesignGrid.Of(designer.Controls)[container];
-        Assert.AreEqual(new Point(left, top), grid.Area.TopLeft);
-        Assert.AreEqual(designer.OriginOf(Control(name)), grid.Area.TopLeft);
+        Assert.AreEqual(new Point(left, top), grid.Origin);
+        Assert.AreEqual(designer.OriginOf(Control(name)), grid.Origin);
 
         await designer.SelectAsync([Control(name)]);
         var pointer = new DesignPointer(designer);
         var middle = FormDesignerViewModel.BoundsOf(Control(name)).Center;
         pointer.Press(middle, adds: false);
         pointer.Move(middle + new Vector(5, 6), snaps: true);
-        var corner = pointer.Moving.Single().Box.TopLeft - grid.Area.TopLeft;
+        var corner = pointer.Moving.Single().Box.TopLeft - grid.Origin;
 
         Assert.AreEqual((0.0, 0.0), (corner.X % DesignGesture.Grid, corner.Y % DesignGesture.Grid));
     }
@@ -1380,6 +1380,27 @@ public sealed class FormDesignerTests
         CollectionAssert.AreEqual(new[] { new Rect(8, 8, 80, 24), new Rect(100, 40, 200, 100), new Rect(110, 60, 80, 24) }, grids[0].Covered.ToArray());
         Assert.AreEqual(new Rect(103, 46, 194, 91), grids[1].Area, "within its border, under its caption");
         CollectionAssert.AreEqual(new[] { new Rect(110, 60, 80, 24) }, grids[1].Covered.ToArray());
+    }
+
+    // A frame's controls are counted from its outer corner: the dots start there, and show under its caption only.
+    [TestMethod]
+    public void The_dots_stay_in_the_client_area_the_server_gives_and_still_start_where_controls_snap()
+    {
+        var frame = new DesignerControl
+        {
+            Control = new DesignerControlName { Name = "fra" },
+            Bounds = new DesignerBounds { Left = 100, Top = 40, Width = 200, Height = 100 },
+            Inside = new DesignerPoint { Left = 100, Top = 40 },
+            Client = new DesignerBounds { Left = 102, Top = 53, Width = 196, Height = 85 },
+            IsContainer = true,
+            IsShown = true,
+        };
+
+        var grid = DesignGrid.Of([frame]).Single();
+
+        Assert.AreEqual(FormDesignerViewModel.InsideOf(frame), grid.Origin);
+        Assert.AreEqual(new Rect(102, 53, 196, 85), grid.Area);
+        Assert.IsEmpty(DesignGrid.Of([frame with { Client = new DesignerBounds() }]), "nothing of it shows");
     }
 
     [TestMethod]
@@ -1404,7 +1425,7 @@ public sealed class FormDesignerTests
 
         var grid = DesignGrid.Of([pages, On("a", shown: false), On("b", shown: true)]).Single();
 
-        Assert.AreEqual(FormDesignerViewModel.InsideOf(pages), grid.Area.TopLeft);
+        Assert.AreEqual(FormDesignerViewModel.InsideOf(pages), grid.Origin);
         Assert.AreEqual(new Rect(12, 42, 196, 76), grid.Area);
         Assert.HasCount(1, grid.Covered, "the control of the page that isn't shown hides nothing");
     }
