@@ -322,10 +322,10 @@ internal static class Strings
 
     public static string DesignerEventIsHandled => Get(nameof(DesignerEventIsHandled));
 
-    /// <summary>{0}: the event.</summary>
+    // {0}: the event's name.
     public static string DesignerGoToEvent(string name) => Format(nameof(DesignerGoToEvent), name);
 
-    /// <summary>{0}: the event.</summary>
+    // {0}: the event's name.
     public static string DesignerWriteEvent(string name) => Format(nameof(DesignerWriteEvent), name);
 
     public static string DesignerToolboxBorder => Get(nameof(DesignerToolboxBorder));
