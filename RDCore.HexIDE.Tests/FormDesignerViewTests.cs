@@ -3,7 +3,9 @@ using System.Resources;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -16,6 +18,8 @@ using RDCore.SDK.Platform.Protocol;
 namespace RDCore.HexIDE.Tests;
 
 [TestClass]
+// Avalonia registers its controls' properties as they are first made, which two threads can't do at once.
+[DoNotParallelize]
 public sealed class FormDesignerViewTests
 {
     // The parts are laid out for real: a panel in the wrong place, or without a width, is seen here.
@@ -125,22 +129,26 @@ public sealed class FormDesignerViewTests
 
         Assert.AreEqual(("Undo (Ctrl+Z)", "Undo (Ctrl+Z)", true),
             (AutomationProperties.GetName(button), ToolTip.GetTip(button), ToolTip.GetShowOnDisabled(button)));
-        Assert.AreEqual(button.Width, button.Height);
+        Assert.AreEqual(button.Width, button.MinHeight);
         Assert.IsInstanceOfType<Avalonia.Controls.Shapes.Path>(button.Content);
     }
 
     [TestMethod]
-    public void A_toggle_of_the_bar_has_a_border_while_it_is_on_only()
+    public void A_toggle_of_the_bar_is_tinted_with_an_accent_border_while_it_is_on_only()
     {
         var toggle = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
-        var mark = (Border)toggle.Content!;
-        Assert.IsNull(mark.BorderBrush);
+        toggle.Template = new FuncControlTemplate<ToggleButton>((_, _) => new ContentPresenter());
+        toggle.ApplyStyling();
+        toggle.ApplyTemplate();
+        var painted = (ContentPresenter)toggle.GetVisualChildren().Single();
+        painted.ApplyStyling();
+        Assert.IsNull(painted.BorderBrush);
 
         toggle.IsChecked = true;
-        Assert.AreEqual((true, true), (mark.BorderBrush is not null, mark.Background is not null));
+        Assert.AreEqual((Accent.Tint, Accent.Line), (painted.Background, painted.BorderBrush));
 
         toggle.IsChecked = false;
-        Assert.IsNull(mark.BorderBrush);
+        Assert.IsNull(painted.Background);
         Assert.AreEqual("Snap to grid", AutomationProperties.GetName(toggle));
     }
 
