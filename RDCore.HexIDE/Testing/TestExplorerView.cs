@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -102,9 +102,9 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
                 new Setter(Border.PaddingProperty, default(Thickness)),
             },
         });
-        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>().Template().OfType<ContentPresenter>().Name("PART_HeaderPresenter"))
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>())
         {
-            Setters = { new Setter(ContentPresenter.PaddingProperty, new Thickness(2, 0)) },
+            Setters = { new Setter(TemplatedControl.PaddingProperty, new Thickness(2, 0)) },
         });
     }
 
