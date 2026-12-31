@@ -253,6 +253,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             return;
         }
 
+        SeeCaret();
         ReadForms();
         if (Form is not null && !Forms.Contains(Form))
         {
