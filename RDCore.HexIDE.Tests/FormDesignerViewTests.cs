@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -182,8 +183,9 @@ public sealed class FormDesignerViewTests
     {
         var box = FontDialog.SizeBox(8.25);
         box.NumberFormat = CultureInfo.GetCultureInfo(culture).NumberFormat;
+        var field = WithField(box);
 
-        box.Text = typed;
+        field.Text = typed;
 
         Assert.AreEqual((decimal)size, box.Value);
     }
@@ -191,13 +193,20 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void The_field_of_the_font_s_size_has_the_name_a_screen_reader_says()
     {
-        var box = FontDialog.SizeBox(8.25);
-        var field = new TextBox { Name = "PART_TextBox" };
-        box.Template = new FuncControlTemplate<NumericUpDown>((_, names) => field.RegisterInNameScope(names));
-
-        box.ApplyTemplate();
+        var field = WithField(FontDialog.SizeBox(8.25));
 
         Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(field));
+    }
+
+    // The size's box as a window has it, initialized and with the field it reads what is typed from.
+    private static TextBox WithField(NumericUpDown box)
+    {
+        var field = new TextBox { Name = "PART_TextBox" };
+        box.Template = new FuncControlTemplate<NumericUpDown>((_, names) => field.RegisterInNameScope(names));
+        // The box reads a text once it is initialized, which only a window does of itself.
+        typeof(StyledElement).GetMethod("InitializeIfNeeded", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.Invoke(box, null);
+        box.ApplyTemplate();
+        return field;
     }
 
     [TestMethod]
