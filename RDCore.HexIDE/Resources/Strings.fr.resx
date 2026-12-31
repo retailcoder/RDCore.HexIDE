@@ -529,6 +529,6 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Copier les lignes</value>
   </data>
   <data name="DesignerItemsChanged" xml:space="preserve">
-    <value>Les éléments ont changé dans le texte du formulaire pendant que ce dialogue était ouvert. Copiez les lignes à conserver, puis fermez le dialogue et rouvrez-le.</value>
+    <value>Les éléments ont changé dans le texte du formulaire pendant que cette boîte de dialogue était ouverte. Copiez vos lignes, fermez la boîte de dialogue et ouvrez-la de nouveau.</value>
   </data>
 </root>

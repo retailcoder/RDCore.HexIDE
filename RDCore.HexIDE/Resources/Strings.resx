@@ -526,9 +526,9 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>Delete (Ctrl+Delete)</value>
   </data>
   <data name="DesignerItemsCopy" xml:space="preserve">
-    <value>Copy the rows</value>
+    <value>Copy rows</value>
   </data>
   <data name="DesignerItemsChanged" xml:space="preserve">
-    <value>The items changed in the form's text while this dialog was open. Copy the rows to keep, then close the dialog and open it again.</value>
+    <value>The items changed in the form's text while this dialog was open. Copy your rows, close the dialog and open it again.</value>
   </data>
 </root>
