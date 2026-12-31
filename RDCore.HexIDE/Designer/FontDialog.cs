@@ -111,6 +111,8 @@ internal sealed class FontDialog : Window
             Maximum = (decimal)FontChoice.LargestSize,
             Increment = 1,
             NumberFormat = CultureInfo.CurrentCulture.NumberFormat,
+            // As the text is read for the font: no separator of thousands, so "8,5" is not 85 where the comma is one.
+            ParsingNumberStyle = NumberStyles.Float,
             Value = (decimal?)points,
             Text = points?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
         };
@@ -176,6 +178,8 @@ internal sealed class FontSizeBox : NumericUpDown
         if (e.NameScope.Find<TextBox>("PART_TextBox") is { } field)
         {
             field.Margin = default;
+            // The field takes the keyboard: a screen reader says its name, not the box's.
+            AutomationProperties.SetName(field, AutomationProperties.GetName(this));
         }
     }
 

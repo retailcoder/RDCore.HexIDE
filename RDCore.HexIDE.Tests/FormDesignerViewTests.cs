@@ -174,6 +174,41 @@ public sealed class FormDesignerViewTests
     }
 
     [TestMethod]
+    [DataRow("en-US", "8,5", 8.25)]
+    [DataRow("en-US", "8,25", 8.25)]
+    [DataRow("en-US", "8.5", 8.5)]
+    [DataRow("fr-CA", "8,5", 8.5)]
+    public void The_font_s_size_reads_no_separator_of_thousands(string culture, string typed, double size)
+    {
+        var box = FontDialog.SizeBox(8.25);
+        box.NumberFormat = CultureInfo.GetCultureInfo(culture).NumberFormat;
+
+        box.Text = typed;
+
+        Assert.AreEqual((decimal)size, box.Value);
+    }
+
+    [TestMethod]
+    public void The_field_of_the_font_s_size_has_the_name_a_screen_reader_says()
+    {
+        var box = FontDialog.SizeBox(8.25);
+        var field = new TextBox { Name = "PART_TextBox" };
+        box.Template = new FuncControlTemplate<NumericUpDown>((_, names) => field.RegisterInNameScope(names));
+
+        box.ApplyTemplate();
+
+        Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(field));
+    }
+
+    [TestMethod]
+    [DataRow("#000000", "#FFFFFFFF")]
+    [DataRow("#FFFFFF", "#FF000000")]
+    [DataRow("#D0D0D0", null)]
+    [DataRow("#0A2850", null)]
+    public void A_row_has_an_outline_on_a_high_contrast_theme_alone(string highlight, string? outline) =>
+        Assert.AreEqual(outline is null ? null : Color.Parse(outline), RowHighlight.OutlineOf(new SolidColorBrush(Color.Parse(highlight)), 1));
+
+    [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {
         var snap = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
