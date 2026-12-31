@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RDCore.HexIDE.Resources;
@@ -20,6 +21,11 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
 {
     // HexIDE raises no event when code changes, so it is compared while the window shows.
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
+
+    // HexIDE's own colours of run, stop and break (its icons'), which read on a light background and on a dark one.
+    private static readonly IBrush Passed = new ImmutableSolidColorBrush(Color.Parse("#2FA24B"));
+    private static readonly IBrush Failed = new ImmutableSolidColorBrush(Color.Parse("#D6473F"));
+    private static readonly IBrush Inconclusive = new ImmutableSolidColorBrush(Color.Parse("#E0A22E"));
 
     private readonly TestExplorerViewModel explorer;
     private readonly DispatcherTimer look;
@@ -133,17 +139,17 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
     // a node of the tree: its outcome's mark, its name, and how long its last run took; kept as the node changes.
     private Control Row(TestNode node)
     {
-        var mark = new TextBlock { Width = 16, FontWeight = FontWeight.Bold };
-        var name = new TextBlock { Text = node.Name };
-        var duration = new TextBlock { Margin = new(8, 0, 0, 0), Opacity = 0.6 };
+        var mark = new TextBlock { Width = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = node.Name, VerticalAlignment = VerticalAlignment.Center };
+        var duration = new TextBlock { Margin = new(8, 0, 0, 0), Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
         void Show()
         {
             (mark.Text, mark.Foreground) = node switch
             {
                 { IsRunning: true } => ("…", Brushes.Gray),
-                { Outcome: TestOutcome.Passed } => ("✓", Brushes.ForestGreen),
-                { Outcome: TestOutcome.Failed } => ("✗", Brushes.Firebrick),
-                { Outcome: TestOutcome.Inconclusive } => ("?", Brushes.DarkOrange),
+                { Outcome: TestOutcome.Passed } => ("✓", Passed),
+                { Outcome: TestOutcome.Failed } => ("✗", Failed),
+                { Outcome: TestOutcome.Inconclusive } => ("?", Inconclusive),
                 { Outcome: TestOutcome.Ignored } => ("–", Brushes.Gray),
                 _ => ("", Brushes.Gray),
             };
@@ -161,7 +167,7 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
         }
 
         PropertyChangedEventHandler changed = (_, _) => Dispatcher.UIThread.Post(Show);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name, duration } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = ControlSize.Row, Children = { mark, name, duration } };
         var expanded = false;
         row.AttachedToVisualTree += (_, _) =>
         {
