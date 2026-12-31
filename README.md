@@ -16,7 +16,7 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 **Add-Ins → RDCore → RDForms Designer** shows an RDForms form as RDForms draws it: the one whose code is in front, or one you pick from the open projects. Nothing of your project runs. Click a control, or pick it from the list over the properties, to see its properties by category or from A to Z, and its events. An event that has a procedure is in bold; **…**, a double-click or **Enter** goes to the procedure, and writes it first when there is none. The designer needs RDCore 0.8.0 or later. In its window, you can also:
 
 - drag a control from the toolbox onto the form, or click it there and draw it on the form;
-- move and resize controls with the mouse, on a grid of 8 pixels (hold **Alt** to ignore the grid), or with the arrow keys: **Shift** resizes, and **Ctrl** goes by one pixel;
+- move and resize controls with the mouse, on a grid of 8 pixels (**Snap to grid** turns it off, **Show grid** hides its dots, and **Alt** ignores it during a drag), or with the arrow keys: **Shift** resizes, and **Ctrl** goes by one pixel;
 - select several controls with **Ctrl** or **Shift** and a click, or by dragging around them;
 - change properties and delete controls;
 - drag the borders of the toolbox and of the properties, or move them with the arrow keys. A narrow toolbox shows its icons only.

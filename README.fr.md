@@ -16,7 +16,7 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 **Modules complémentaires → RDCore → Concepteur RDForms** affiche un formulaire RDForms tel que RDForms le dessine : celui dont le code est au premier plan, ou un autre que vous choisissez parmi les projets ouverts. Rien de votre projet n'est exécuté. Cliquez sur un contrôle, ou choisissez-le dans la liste au-dessus des propriétés, pour voir ses propriétés par catégorie ou de A à Z, et ses événements. Un événement qui a une procédure est en gras; **…**, un double-clic ou **Entrée** mène à la procédure, et l'écrit d'abord s'il n'y en a pas. Le concepteur exige RDCore 0.8.0 ou une version ultérieure. Dans sa fenêtre, vous pouvez aussi :
 
 - glisser un contrôle de la boîte à outils sur le formulaire, ou cliquer dessus puis le dessiner sur le formulaire;
-- déplacer et redimensionner les contrôles à la souris, sur une grille de 8 pixels (maintenez **Alt** pour ignorer la grille), ou avec les touches fléchées : **Maj** redimensionne, et **Ctrl** avance d'un pixel;
+- déplacer et redimensionner les contrôles à la souris, sur une grille de 8 pixels (**Aligner sur la grille** la désactive, **Afficher la grille** cache ses points, et **Alt** l'ignore pendant que vous glissez un contrôle), ou avec les touches fléchées : **Maj** redimensionne, et **Ctrl** avance d'un pixel;
 - sélectionner plusieurs contrôles avec **Ctrl** ou **Maj** et un clic, ou en traçant un cadre autour d'eux;
 - modifier les propriétés et supprimer des contrôles;
 - glisser les bordures de la boîte à outils et des propriétés, ou les déplacer avec les touches fléchées. Une boîte à outils étroite ne montre que ses icônes.

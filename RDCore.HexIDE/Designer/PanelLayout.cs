@@ -58,13 +58,23 @@ internal sealed record PanelSettings
     public string? Tab { get; init; }
 
     /// <summary>
+    /// Whether controls snap to the grid; null before it is changed.
+    /// </summary>
+    public bool? SnapToGrid { get; init; }
+
+    /// <summary>
+    /// Whether the grid shows; null before it is changed.
+    /// </summary>
+    public bool? ShowGrid { get; init; }
+
+    /// <summary>
     /// The module of the form shown.
     /// </summary>
     public string? Form { get; init; }
 }
 
 /// <summary>
-/// How wide the designer's panels are, which tab shows, and what is kept of both.
+/// How wide the designer's panels are, which tab shows, what the grid does, and what is kept of them.
 /// </summary>
 /// <remarks>
 /// The width a panel was given is kept while a narrow window shows it narrower, and comes back with the room.
@@ -173,6 +183,24 @@ internal sealed class PanelLayout(PanelSettings kept, Action<PanelSettings> save
     {
         get => Enum.TryParse<PropertiesTab>(saved.Tab, out var tab) && Enum.IsDefined(tab) ? tab : PropertiesTab.ByCategory;
         set => Save(saved with { Tab = value.ToString() });
+    }
+
+    /// <summary>
+    /// Whether controls snap to the grid, which is kept.
+    /// </summary>
+    public bool SnapToGrid
+    {
+        get => saved.SnapToGrid ?? true;
+        set => Save(saved with { SnapToGrid = value });
+    }
+
+    /// <summary>
+    /// Whether the grid shows, which is kept.
+    /// </summary>
+    public bool ShowGrid
+    {
+        get => saved.ShowGrid ?? true;
+        set => Save(saved with { ShowGrid = value });
     }
 
     /// <summary>

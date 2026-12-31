@@ -492,4 +492,10 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerPropertiesBorder" xml:space="preserve">
     <value>Largeur du panneau des propriétés</value>
   </data>
+  <data name="DesignerSnapToGrid" xml:space="preserve">
+    <value>Aligner sur la grille</value>
+  </data>
+  <data name="DesignerShowGrid" xml:space="preserve">
+    <value>Afficher la grille</value>
+  </data>
 </root>

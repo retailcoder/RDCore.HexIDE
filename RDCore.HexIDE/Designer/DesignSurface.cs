@@ -1,9 +1,11 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using RDCore.HexIDE.Platform;
 using RDCore.SDK.Platform.Protocol;
@@ -39,6 +41,10 @@ internal sealed class DesignSurface : Control
     private DesignerPicture? shown;
     private Bitmap? bitmap;
     private Size size;
+    private IReadOnlyList<DesignerControl>? gridsOf;
+    private IReadOnlyList<DesignGrid> grids = [];
+    private IBrush? ink;
+    private IBrush? dots;
 
     /// <summary>
     /// The surface of <paramref name="designer"/>'s form.
@@ -59,6 +65,19 @@ internal sealed class DesignSurface : Control
     /// What the mouse and the arrow keys are doing.
     /// </summary>
     public DesignPointer Pointer { get; }
+
+    /// <summary>
+    /// Whether the points controls snap to show.
+    /// </summary>
+    public bool ShowsGrid
+    {
+        get;
+        set
+        {
+            field = value;
+            InvalidateVisual();
+        }
+    }
 
     /// <summary>
     /// The class of the toolbox that was drawn is no longer the one to draw.
@@ -132,6 +151,7 @@ internal sealed class DesignSurface : Control
         if (bitmap is not null)
         {
             context.DrawImage(bitmap, new Rect(size));
+            DrawGrids(context);
         }
 
         foreach (var control in designer.Selected.Where(control => control.IsShown))
@@ -166,6 +186,34 @@ internal sealed class DesignSurface : Control
         if (Pointer.Band is { } band)
         {
             context.DrawRectangle(Outline, band);
+        }
+    }
+
+    private void DrawGrids(DrawingContext context)
+    {
+        if (!ShowsGrid || !designer.CanEdit)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(gridsOf, designer.Controls))
+        {
+            gridsOf = designer.Controls;
+            grids = DesignGrid.Of(gridsOf);
+        }
+
+        // Windows' high contrast. A high contrast theme picked in HexIDE alone isn't something an add-in can see.
+        var strong = Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference is ColorContrastPreference.High;
+        var wanted = strong ? GetValue(TextElement.ForegroundProperty) ?? DesignGrid.Subtle : DesignGrid.Subtle;
+        if (dots is null || ink != wanted)
+        {
+            ink = wanted;
+            dots = DesignGrid.Dots(wanted);
+        }
+
+        foreach (var grid in grids)
+        {
+            grid.Draw(context, dots);
         }
     }
 

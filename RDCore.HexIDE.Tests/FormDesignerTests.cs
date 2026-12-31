@@ -1339,6 +1339,92 @@ public sealed class FormDesignerTests
         Assert.IsEmpty(pointer.Moving);
     }
 
+    // The form, a frame in it, and a frame in that one.
+    [TestMethod]
+    [DataRow("ok", 0, 0, 0)]
+    [DataRow("inner", 1, 103, 46)]
+    [DataRow("deep", 2, 123, 66)]
+    public async Task The_dots_of_a_container_are_where_its_controls_snap(string name, int container, double left, double top)
+    {
+        server.Border = 3;
+        files.Put(Document, "<Button Name=\"ok\" Left=\"9\" Top=\"9\" Width=\"30\" Height=\"20\" />\n"
+            + "<Frame Name=\"fra\" Left=\"100\" Top=\"40\" Width=\"200\" Height=\"200\" />\n"
+            + "<Button Name=\"inner\" Left=\"200\" Top=\"150\" Width=\"30\" Height=\"20\" In=\"fra\" />\n"
+            + "<Frame Name=\"small\" Left=\"120\" Top=\"60\" Width=\"70\" Height=\"70\" In=\"fra\" />\n"
+            + "<Button Name=\"deep\" Left=\"130\" Top=\"70\" Width=\"20\" Height=\"20\" In=\"small\" />\n");
+        await designer.OpenAsync();
+        var grid = DesignGrid.Of(designer.Controls)[container];
+        Assert.AreEqual(new Point(left, top), grid.Area.TopLeft);
+        Assert.AreEqual(designer.OriginOf(Control(name)), grid.Area.TopLeft);
+
+        await designer.SelectAsync([Control(name)]);
+        var pointer = new DesignPointer(designer);
+        var middle = FormDesignerViewModel.BoundsOf(Control(name)).Center;
+        pointer.Press(middle, adds: false);
+        pointer.Move(middle + new Vector(5, 6), snaps: true);
+        var corner = pointer.Moving.Single().Box.TopLeft - grid.Area.TopLeft;
+
+        Assert.AreEqual((0.0, 0.0), (corner.X % DesignGesture.Grid, corner.Y % DesignGesture.Grid));
+    }
+
+    [TestMethod]
+    public async Task The_dots_stay_inside_a_container_and_out_of_the_controls_over_it()
+    {
+        server.Border = 3;
+        await designer.OpenAsync();
+
+        var grids = DesignGrid.Of(designer.Controls);
+
+        Assert.HasCount(2, grids);
+        Assert.AreEqual(new Rect(0, 0, 400, 300), grids[0].Area);
+        CollectionAssert.AreEqual(new[] { new Rect(8, 8, 80, 24), new Rect(100, 40, 200, 100), new Rect(110, 60, 80, 24) }, grids[0].Covered.ToArray());
+        Assert.AreEqual(new Rect(103, 46, 194, 91), grids[1].Area, "within its border, under its caption");
+        CollectionAssert.AreEqual(new[] { new Rect(110, 60, 80, 24) }, grids[1].Covered.ToArray());
+    }
+
+    [TestMethod]
+    public void The_dots_of_a_MultiPage_are_on_its_page_and_not_on_its_tabs()
+    {
+        var pages = new DesignerControl
+        {
+            Control = new DesignerControlName { Name = "tabs" },
+            Bounds = new DesignerBounds { Left = 10, Top = 20, Width = 200, Height = 100 },
+            Inside = new DesignerPoint { Left = 12, Top = 42 },
+            Pages = ["One", "Two"],
+            IsContainer = true,
+            IsShown = true,
+        };
+        DesignerControl On(string name, bool shown) => new()
+        {
+            Control = new DesignerControlName { Name = name },
+            Parent = pages.Control,
+            Bounds = new DesignerBounds { Left = 20, Top = 50, Width = 30, Height = 20 },
+            IsShown = shown,
+        };
+
+        var grid = DesignGrid.Of([pages, On("a", shown: false), On("b", shown: true)]).Single();
+
+        Assert.AreEqual(FormDesignerViewModel.InsideOf(pages), grid.Area.TopLeft);
+        Assert.AreEqual(new Rect(12, 42, 196, 76), grid.Area);
+        Assert.HasCount(1, grid.Covered, "the control of the page that isn't shown hides nothing");
+    }
+
+    [TestMethod]
+    public async Task Nothing_snaps_while_Snap_to_grid_is_off()
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var pointer = new DesignPointer(designer) { SnapsToGrid = false };
+
+        pointer.Press(new Point(20, 20), adds: false);
+        pointer.Move(new Point(31, 25), snaps: true);
+        Assert.AreEqual(new Rect(19, 13, 80, 24), pointer.Moving.Single().Box);
+        pointer.Cancel();
+
+        await pointer.DropAsync("Button", new Point(131, 203), snaps: true);
+        Assert.AreEqual((131, 203), (server.Edited[^1].Action.Left, server.Edited[^1].Action.Top));
+    }
+
     [TestMethod]
     public async Task Several_selected_controls_are_dragged_together_and_a_click_on_one_selects_it_alone()
     {

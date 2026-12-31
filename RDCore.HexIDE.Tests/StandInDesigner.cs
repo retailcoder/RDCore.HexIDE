@@ -98,6 +98,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public IReadOnlyList<DesignerEvent> Events { get; set; } = [];
 
     /// <summary>
+    /// How far the inside of a frame is from its left side; from its top, twice as far.
+    /// </summary>
+    public double Border { get; set; }
+
+    /// <summary>
     /// The properties of whatever it is asked about; null for a caption that names the controls asked about.
     /// </summary>
     public IReadOnlyList<DesignerProperty>? Properties { get; set; }
@@ -242,11 +247,15 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                     IsContainer = true,
                     CanResize = true,
                 },
-                .. Element().Matches(request.Text).Select(ControlOf).Select(control => Stops.TryGetValue(control.Control!.Name, out var stop)
+                .. Element().Matches(request.Text).Select(ControlOf).Select(Bordered).Select(control => Stops.TryGetValue(control.Control!.Name, out var stop)
                     ? control with { TabIndex = stop.Index, IsTabStop = stop.Stops }
                     : control),
             ],
         };
+
+    private DesignerControl Bordered(DesignerControl control) => control.IsContainer
+        ? control with { Inside = new DesignerPoint { Left = control.Bounds.Left + Border, Top = control.Bounds.Top + 2 * Border } }
+        : control;
 
     private static DesignerControl ControlOf(Match element) => new()
     {

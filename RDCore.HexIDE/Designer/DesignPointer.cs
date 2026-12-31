@@ -41,6 +41,11 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     public string? Tool { get; set; }
 
     /// <summary>
+    /// Whether what the mouse moves, draws or drops goes to the grid. A drag with Alt held ignores it either way.
+    /// </summary>
+    public bool SnapsToGrid { get; set; } = true;
+
+    /// <summary>
     /// The controls being moved or resized, and where they would go.
     /// </summary>
     public IReadOnlyList<(DesignerControl Control, Rect Box)> Moving { get; private set; } = [];
@@ -133,7 +138,7 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
             return;
         }
 
-        var grid = snaps ? DesignGesture.Grid : 0;
+        var grid = GridOf(snaps);
         switch (gesture)
         {
             case Gesture.Select:
@@ -276,7 +281,9 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     private bool IsOnForm(Point at) => designer.FormControl is { } shown && FormDesignerViewModel.BoundsOf(shown).Contains(at);
 
     private Point Snapped(Point at, bool snaps) =>
-        DesignGesture.Snap(at, FormDesignerViewModel.InsideOf(designer.ContainerAt(at)), snaps ? DesignGesture.Grid : 0);
+        DesignGesture.Snap(at, FormDesignerViewModel.InsideOf(designer.ContainerAt(at)), GridOf(snaps));
+
+    private double GridOf(bool snaps) => snaps && SnapsToGrid ? DesignGesture.Grid : 0;
 
     private static IReadOnlyList<(DesignerControl Control, Rect Box)> BoxesOf(IReadOnlyList<DesignerControl> controls) =>
         [.. controls.Select(control => (control, FormDesignerViewModel.BoundsOf(control)))];

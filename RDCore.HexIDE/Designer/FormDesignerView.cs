@@ -33,6 +33,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     private readonly FoldedGroups folds;
     private readonly Func<bool> makesForms;
     private readonly Button newFormButton;
+    private readonly CheckBox snapToGrid = new() { Content = Strings.DesignerSnapToGrid, Margin = new(6, 2, 2, 2) };
+    private readonly CheckBox showGrid = new() { Content = Strings.DesignerShowGrid, Margin = new(6, 2, 2, 2) };
     private readonly ToggleButton tabOrder = new() { Content = Strings.DesignerTabOrder, Margin = new(2) };
     private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
     private readonly TextBox newName = new() { MinWidth = 160, Margin = new(2) };
@@ -98,6 +100,10 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         delete = Command(Strings.DesignerDelete, () => designer.DeleteAsync());
         surface.ToolUsed += ShowTool;
         tabOrder.IsCheckedChanged += (_, _) => designer.ShowsTabOrder = tabOrder.IsChecked is true;
+        snapToGrid.IsChecked = surface.Pointer.SnapsToGrid = layout.SnapToGrid;
+        showGrid.IsChecked = surface.ShowsGrid = layout.ShowGrid;
+        snapToGrid.IsCheckedChanged += (_, _) => layout.SnapToGrid = surface.Pointer.SnapsToGrid = snapToGrid.IsChecked is true;
+        showGrid.IsCheckedChanged += (_, _) => layout.ShowGrid = surface.ShowsGrid = showGrid.IsChecked is true;
         surface.ContextRequested += OnContextRequested;
         newName.KeyDown += OnNewNameKey;
         DockPanel.SetDock(newNameLabel, Dock.Left);
@@ -105,7 +111,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, pages, undo, redo, delete, tabOrder } };
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, pages, undo, redo, delete, tabOrder, snapToGrid, showGrid } };
         DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
         {
@@ -198,7 +204,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         status.Text = designer.UnderWay is { } underWay ? underWay : designer.Status.Length > 0
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
-        undo.IsVisible = redo.IsVisible = delete.IsVisible = designer.CanEdit;
+        undo.IsVisible = redo.IsVisible = delete.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
         if (tools.IsVisible != designer.CanEdit)
         {
             panels.ShowToolbox(designer.CanEdit);

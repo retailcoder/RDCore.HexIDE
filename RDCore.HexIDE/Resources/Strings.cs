@@ -308,6 +308,10 @@ internal static class Strings
 
     public static string DesignerEvents => Get(nameof(DesignerEvents));
 
+    public static string DesignerSnapToGrid => Get(nameof(DesignerSnapToGrid));
+
+    public static string DesignerShowGrid => Get(nameof(DesignerShowGrid));
+
     public static string DesignerByCategory => Get(nameof(DesignerByCategory));
 
     public static string DesignerAToZ => Get(nameof(DesignerAToZ));

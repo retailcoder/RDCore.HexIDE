@@ -492,4 +492,10 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerPropertiesBorder" xml:space="preserve">
     <value>Width of the Properties panel</value>
   </data>
+  <data name="DesignerSnapToGrid" xml:space="preserve">
+    <value>Snap to grid</value>
+  </data>
+  <data name="DesignerShowGrid" xml:space="preserve">
+    <value>Show grid</value>
+  </data>
 </root>

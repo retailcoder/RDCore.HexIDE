@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Resources;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -89,6 +90,30 @@ public sealed class FormDesignerViewTests
         Assert.AreEqual((60.0, 300.0, PropertiesTab.Events, "Boats.rdform"),
             (next.WidthOf(DesignerPanel.Toolbox), next.WidthOf(DesignerPanel.Properties), next.Tab, next.Form));
     }
+
+    [TestMethod]
+    public void The_grid_s_two_boxes_are_on_at_first_and_kept_each_on_its_own()
+    {
+        List<PanelSettings> kept = [];
+        var layout = new PanelLayout(new(), kept.Add);
+        Assert.AreEqual((true, true), (layout.SnapToGrid, layout.ShowGrid));
+
+        layout.SnapToGrid = false;
+        Assert.AreEqual((false, true), (new PanelLayout(kept[^1], _ => { }).SnapToGrid, layout.ShowGrid));
+        layout.SnapToGrid = true;
+        layout.ShowGrid = false;
+
+        var next = new PanelLayout(kept[^1], _ => { });
+        Assert.AreEqual((true, false), (next.SnapToGrid, next.ShowGrid));
+    }
+
+    [TestMethod]
+    [DataRow("en", "Snap to grid", "Show grid")]
+    [DataRow("fr", "Aligner sur la grille", "Afficher la grille")]
+    public void The_grid_s_two_boxes_are_named_in_both_languages(string language, string snap, string show) =>
+        Assert.AreEqual((snap, show), (Texts.GetString(nameof(Strings.DesignerSnapToGrid), new(language)), Texts.GetString(nameof(Strings.DesignerShowGrid), new(language))));
+
+    private static readonly ResourceManager Texts = new("RDCore.HexIDE.Resources.Strings", typeof(Strings).Assembly);
 
     [TestMethod]
     public void A_width_or_a_tab_edited_by_hand_that_can_t_be_is_as_near_as_it_can()
