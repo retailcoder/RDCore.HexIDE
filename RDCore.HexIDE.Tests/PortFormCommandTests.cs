@@ -366,15 +366,15 @@ public sealed class PortFormCommandTests
         AssertNothingStarted();
     }
 
-    // The add-in is for RDCore 0.7.2, whose RDForms designer opens the ported form. A prerelease of 0.7.2 has it, as its release has.
+    // The add-in is for RDCore 0.8.0, whose RDForms designer opens the ported form. A prerelease of 0.8.0 has it, as its release has.
     [TestMethod]
-    [DataRow("0.7.1", false)]
-    [DataRow("0.7.1-alpha", false)]
-    [DataRow("0.7.2-alpha", true)]
-    [DataRow("0.7.2", true)]
+    [DataRow("0.7.3", false)]
+    [DataRow("0.7.3-alpha", false)]
     [DataRow("0.8.0-alpha", true)]
+    [DataRow("0.8.0", true)]
+    [DataRow("0.8.1-alpha", true)]
     [DataRow(null, true, DisplayName = "a development build that names no version")]
-    public async Task An_RDCore_older_than_0_7_2_never_ports_a_form(string? version, bool ports)
+    public async Task An_RDCore_older_than_0_8_0_never_ports_a_form(string? version, bool ports)
     {
         var rdc = Rdc with { Version = version is null ? null : PlatformVersion.Parse(version) };
         findRdc = () => Task.FromResult(rdc);

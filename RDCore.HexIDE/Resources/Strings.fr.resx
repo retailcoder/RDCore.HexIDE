@@ -250,10 +250,10 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Aucun projet RDCore ouvert ne contient de formulaire RDForms.</value>
   </data>
   <data name="DesignerNotConnected" xml:space="preserve">
-    <value>Le serveur de langage de RDCore n'est pas en cours d'exécution. Il démarre quand vous ouvrez le code d'un module du projet.</value>
+    <value>Le serveur de langage de RDCore n'est pas prêt. Il démarre quand vous ouvrez le code d'un module du projet, et un gros projet prend plus de temps.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
-    <value>Le concepteur RDForms exige RDCore 0.7.2 ou une version ultérieure.</value>
+    <value>Le concepteur RDForms exige RDCore 0.8.0 ou une version ultérieure.</value>
   </data>
   <data name="DesignerNoDocument" xml:space="preserve">
     <value>Le fichier .xaml du formulaire n'est pas à côté de son module.</value>
@@ -274,13 +274,13 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Ligne {0} : {1}</value>
   </data>
   <data name="DesignerUndo" xml:space="preserve">
-    <value>Annuler</value>
+    <value>Annuler (Ctrl+Z)</value>
   </data>
   <data name="DesignerRedo" xml:space="preserve">
-    <value>Rétablir</value>
+    <value>Rétablir (Ctrl+Y)</value>
   </data>
   <data name="DesignerDelete" xml:space="preserve">
-    <value>Supprimer</value>
+    <value>Supprimer (Suppr)</value>
   </data>
   <data name="DesignerReset" xml:space="preserve">
     <value>Revenir à la valeur par défaut</value>
@@ -347,5 +347,167 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   </data>
   <data name="TestExplorerTitle" xml:space="preserve">
     <value>Explorateur de tests</value>
+  </data>
+  <data name="DesignerCodeChanged" xml:space="preserve">
+    <value>Le code a changé entre-temps : rien n’a été écrit. Réessayez.</value>
+  </data>
+  <data name="DesignerCodeUnsaved" xml:space="preserve">
+    <value>{0} contenait déjà des modifications non enregistrées : la procédure ne l’est donc pas non plus. Enregistrez-le dans HexIDE.</value>
+  </data>
+  <data name="DesignerSaveFirst" xml:space="preserve">
+    <value>Enregistrez d’abord ces fichiers, puis renommez : {0}</value>
+  </data>
+  <data name="DesignerCannotRenameFiles" xml:space="preserve">
+    <value>HexIDE ne peut pas renommer des fichiers de cette façon : rien n’a été renommé.</value>
+  </data>
+  <data name="DesignerCannotChange" xml:space="preserve">
+    <value>Le renommage modifie {0}, qui n’est pas un fichier du projet : rien n’a été renommé.</value>
+  </data>
+  <data name="DesignerCannotUndo" xml:space="preserve">
+    <value>Le code a changé depuis : impossible d’annuler ici.</value>
+  </data>
+  <data name="DesignerEvents" xml:space="preserve">
+    <value>Événements</value>
+  </data>
+  <data name="DesignerDefaultEvent" xml:space="preserve">
+    <value>{0} (par défaut)</value>
+  </data>
+  <data name="DesignerRename" xml:space="preserve">
+    <value>Renommer…</value>
+  </data>
+  <data name="DesignerNewName" xml:space="preserve">
+    <value>Nouveau nom de {0}</value>
+  </data>
+  <data name="DesignerTabOrder" xml:space="preserve">
+    <value>Ordre de tabulation</value>
+  </data>
+  <data name="DesignerFontButton" xml:space="preserve">
+    <value>Choisir une police…</value>
+  </data>
+  <data name="DesignerFontTitle" xml:space="preserve">
+    <value>Police</value>
+  </data>
+  <data name="DesignerFontName" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="DesignerFontSize" xml:space="preserve">
+    <value>Taille (points)</value>
+  </data>
+  <data name="DesignerFontBold" xml:space="preserve">
+    <value>Gras</value>
+  </data>
+  <data name="DesignerFontItalic" xml:space="preserve">
+    <value>Italique</value>
+  </data>
+  <data name="DesignerFontUnderline" xml:space="preserve">
+    <value>Souligné</value>
+  </data>
+  <data name="DesignerFontStrikethrough" xml:space="preserve">
+    <value>Barré</value>
+  </data>
+  <data name="DesignerFontSample" xml:space="preserve">
+    <value>AaÉéÀàÇç 0123</value>
+  </data>
+  <data name="DesignerCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="NewFormMenu" xml:space="preserve">
+    <value>Nouveau formulaire...</value>
+  </data>
+  <data name="NewFormTitle" xml:space="preserve">
+    <value>Nouveau formulaire</value>
+  </data>
+  <data name="NewFormPrompt" xml:space="preserve">
+    <value>Nom du nouveau formulaire, dans {0}</value>
+  </data>
+  <data name="NewFormNoProject" xml:space="preserve">
+    <value>Ouvrez un projet RDCore pour y créer un formulaire.</value>
+  </data>
+  <data name="NewFormFileExists" xml:space="preserve">
+    <value>Un fichier de ce nom est déjà dans le dossier.</value>
+  </data>
+  <data name="NewFormNotMade" xml:space="preserve">
+    <value>Les fichiers du formulaire n’ont pas été créés : {0}</value>
+  </data>
+  <data name="NewFormNotListed" xml:space="preserve">
+    <value>Les fichiers du formulaire sont dans le dossier, mais le projet ne liste pas le formulaire : {0}</value>
+  </data>
+  <data name="NewFormNotShown" xml:space="preserve">
+    <value>{0} est créé et le projet le liste, mais HexIDE ne l’affiche pas encore. Ouvrez le concepteur RDForms quand il sera dans la fenêtre Projet.</value>
+  </data>
+  <data name="NewFormStillListed" xml:space="preserve">
+    <value>Les fichiers du formulaire sont supprimés, mais le projet liste encore le formulaire : {0}</value>
+  </data>
+  <data name="DesignerCodeNotShown" xml:space="preserve">
+    <value>La procédure est écrite et enregistrée, mais HexIDE ne l’affiche pas encore. Ouvrez le code de {0} pour la voir.</value>
+  </data>
+  <data name="DesignerTextDiffers" xml:space="preserve">
+    <value>Rien n’a été modifié : le serveur de langage a travaillé sur un autre texte de {0} que celui du fichier. Si la fenêtre du module est ouverte, fermez-la. Puis réessayez.</value>
+  </data>
+  <data name="DesignerCannotEncode" xml:space="preserve">
+    <value>Rien n’a été modifié : l’encodage du fichier ne permet pas d’écrire le nouveau texte de {0}. Enregistrez le fichier en UTF-8, puis réessayez.</value>
+  </data>
+  <data name="NewFormNotSupported" xml:space="preserve">
+    <value>La commande Nouveau formulaire exige RDCore 0.8.0 ou une version ultérieure.</value>
+  </data>
+  <data name="NewFormNoModule" xml:space="preserve">
+    <value>{0} n’a pas encore de module, et HexIDE démarre le serveur de langage de RDCore avec le premier module d’un projet. Choisissez Outils &gt; Serveurs de langage, redémarrez RDCore, puis choisissez de nouveau Nouveau formulaire.</value>
+  </data>
+  <data name="NewFormNotStarted" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n’a pas démarré : aucun formulaire n’a été créé. Choisissez Outils &gt; Serveurs de langage pour voir pourquoi.</value>
+  </data>
+  <data name="NewFormNoServer" xml:space="preserve">
+    <value>Le serveur de langage de RDCore n’est pas configuré : aucun formulaire n’a été créé. Redémarrez HexIDE pour le configurer.</value>
+  </data>
+  <data name="NewFormInstalling" xml:space="preserve">
+    <value>RDCore est encore en cours de configuration : aucun formulaire n’a été créé. Réessayez une fois l’installation terminée.</value>
+  </data>
+  <data name="NewFormStarting" xml:space="preserve">
+    <value>Démarrage de RDCore pour le nouveau formulaire…</value>
+  </data>
+  <data name="DesignerCodeBusy" xml:space="preserve">
+    <value>Rien n’a été fait pour {0} : la procédure demandée avant n’était pas encore affichée. Réessayez ensuite.</value>
+  </data>
+  <data name="DesignerByCategory" xml:space="preserve">
+    <value>Par catégorie</value>
+  </data>
+  <data name="DesignerAToZ" xml:space="preserve">
+    <value>De A à Z</value>
+  </data>
+  <data name="DesignerEventsOfOne" xml:space="preserve">
+    <value>Plusieurs contrôles sont sélectionnés. Sélectionnez-en un seul pour voir ses événements.</value>
+  </data>
+  <data name="DesignerEventIsDefault" xml:space="preserve">
+    <value>événement par défaut</value>
+  </data>
+  <data name="DesignerEventIsHandled" xml:space="preserve">
+    <value>a une procédure</value>
+  </data>
+  <data name="DesignerGoToEvent" xml:space="preserve">
+    <value>Aller à la procédure de {0}</value>
+  </data>
+  <data name="DesignerWriteEvent" xml:space="preserve">
+    <value>Écrire une procédure pour {0}</value>
+  </data>
+  <data name="DesignerToolboxBorder" xml:space="preserve">
+    <value>Largeur de la boîte à outils</value>
+  </data>
+  <data name="DesignerPropertiesBorder" xml:space="preserve">
+    <value>Largeur du panneau des propriétés</value>
+  </data>
+  <data name="DesignerSnapToGrid" xml:space="preserve">
+    <value>Aligner sur la grille</value>
+  </data>
+  <data name="DesignerShowGrid" xml:space="preserve">
+    <value>Afficher la grille</value>
+  </data>
+  <data name="DesignerColorOf" xml:space="preserve">
+    <value>Couleur {0}</value>
+  </data>
+  <data name="DesignerPickColor" xml:space="preserve">
+    <value>{0}, {1} : choisir une couleur</value>
+  </data>
+  <data name="DesignerValuesOf" xml:space="preserve">
+    <value>Valeurs de {0}</value>
   </data>
 </root>

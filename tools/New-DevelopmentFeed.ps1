@@ -21,7 +21,7 @@
     "platformRoot" out: that wins, and nothing is downloaded while it is set.
 
 .EXAMPLE
-    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -ProtocolsVersion 0.7.1-alpha
+    tools/New-DevelopmentFeed.ps1 -Platform ..\RDCore\artifacts\rdcore-dev -Version 0.1.0-dev.1 -Destination C:\Temp\feed -ProtocolsVersion 0.8.0-alpha
 #>
 [CmdletBinding()]
 param(

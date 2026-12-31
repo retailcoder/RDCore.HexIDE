@@ -5,9 +5,30 @@ using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Testing;
 using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.SDK.Workspace;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Server;
+
+/// <summary>
+/// Whether RDCore's language server, when it isn't running, is still to be expected. HexIDE tells an add-in of no start that fails: this is what the
+/// add-in sees of one.
+/// </summary>
+internal enum ServerOutlook
+{
+    /// <summary>It runs, or may yet: it is being set up, or starts with the first module opened.</summary>
+    Coming,
+
+    /// <summary>The platform is being found or installed, or deployed again: the server won't start before that is over.</summary>
+    Installing,
+
+    /// <summary>It was never registered in HexIDE: the platform was declined or can't be used.</summary>
+    NotSetUp,
+
+    /// <summary>Its last start failed, before its process was launched or in the add-in's hello. HexIDE doesn't start it again by itself.</summary>
+    FailedToStart,
+}
 
 /// <summary>
 /// RDCore's language server in HexIDE, registered only while an RDCore project (<c>.rdproj</c>) is open: when the first one
@@ -41,9 +62,20 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     public IAddinServerConnection? Connection => connection;
 
     /// <summary>
-    /// The form designer's requests on the connection while the server runs; null otherwise.
+    /// The form designer's requests on the connection while the server runs and knows the add-in; null otherwise.
     /// </summary>
     public RDCorePlatformClient? Designer => connection is { IsRunning: true } ? designer : null;
+
+    /// <summary>
+    /// Whether the server, when it isn't running, is still to be expected. A process HexIDE fails to launch isn't seen.
+    /// </summary>
+    public ServerOutlook Outlook { get; private set; }
+
+    /// <summary>
+    /// Whether an RDCore project is open whose server can make new forms. One that hasn't started is taken to, as HexIDE starts it with the first
+    /// module opened; one that has started and lacks the request doesn't.
+    /// </summary>
+    public bool MakesForms { get; private set; }
 
     /// <summary>
     /// The unit testing extension's test protocol on the connection while the server runs; null otherwise.
@@ -62,6 +94,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             return Task.CompletedTask;
         }
 
+        MakesForms = true;
         return RegisterAsync(projectPath);
     }
 
@@ -79,9 +112,16 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private async Task RegisterAsync(string projectPath)
     {
         var attempt = registering = new CancellationTokenSource();
+        Outlook = ServerOutlook.Installing;
         var choice = await platform.GetAsync(attempt.Token);
         // Closed while the platform was found or installed: there is nothing to register for.
-        if (choice is null || attempt.IsCancellationRequested || openProjects.Count == 0)
+        if (attempt.IsCancellationRequested || openProjects.Count == 0)
+        {
+            return;
+        }
+
+        Outlook = choice is null ? ServerOutlook.NotSetUp : ServerOutlook.Coming;
+        if (choice is null)
         {
             return;
         }
@@ -101,6 +141,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         {
             ReleaseLease();
             Failures.Record(ex);
+            Outlook = ServerOutlook.NotSetUp;
             await prompts.TellAsync(Strings.PlatformRootUnusable(choice.Root, Failures.Unusable(ex)));
             return;
         }
@@ -111,7 +152,6 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             var client = new RDCorePlatformClient(channel);
             // Answered from the start, as the handshake says the add-in expects it.
             client.OnListSettingValue(new SettingsLists(() => connection).ApplyAsync);
-            designer = client;
             tests = new TestClient(channel);
             var commands = new ClientCommands(() => connection);
             connection = host.RegisterLanguageServer(new AddinLanguageServer(Entry(launch))
@@ -121,8 +161,17 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
                 AfterStart = async (current, token) =>
                 {
                     channel.Connect(current);
-                    await client.InitializeAsync(CoreServerComponent.LanguageServer,
-                        new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token);
+                    await NotingFailureAsync(() => client.InitializeAsync(CoreServerComponent.LanguageServer,
+                        new CorePlatformClientCapabilities { LanguageServer = new() { ListSettingValue = new(IsSupported: true) } }, token));
+                    // HexIDE says the server runs before it gives the add-in the connection.
+                    if (attempt.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    designer = client;
+                    // Not awaited: HexIDE's start of the server doesn't wait for it.
+                    _ = AskWhetherItMakesFormsAsync(client, projectPath);
                 },
                 MessagePrefix = "rdcore/",
                 ServerMethods = channel.ServerMethods,
@@ -133,20 +182,72 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             // The entry was refused, or another server has the id: HexIDE's Language Servers window says which too.
+            Outlook = ServerOutlook.NotSetUp;
             ReleaseLease();
             await prompts.TellAsync(Strings.ServerNotRegistered(ex.Message));
         }
         catch (Exception ex)
         {
             // Anything else is the add-in's own failure, such as an assembly its package doesn't carry: HexIDE was never asked.
+            Outlook = ServerOutlook.NotSetUp;
             ReleaseLease();
             await prompts.TellAsync(Strings.ServerNotSetUp(Failures.Describe(ex)));
         }
     }
 
+    // HexIDE gives an add-in no answer to initialize, where the designer's version is: a proposed name, which writes nothing, is asked for.
+    private async Task AskWhetherItMakesFormsAsync(RDCorePlatformClient client, string projectPath)
+    {
+        bool makes;
+        try
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(projectPath)) + Path.DirectorySeparatorChar;
+            await client.DesignerNewFormAsync(new DesignerNewFormParams { Folder = new Uri(folder) }, CancellationToken.None);
+            makes = true;
+        }
+        catch (RemoteInvocationException)
+        {
+            // It has the request, and couldn't answer this one.
+            makes = true;
+        }
+        catch (RemoteMethodNotFoundException)
+        {
+            makes = false;
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+            return;
+        }
+
+        // Taken out meanwhile.
+        if (client == designer)
+        {
+            MakesForms = makes;
+        }
+    }
+
     // A version that isn't whole any more is deployed again without the lease, which would keep its folder from being
     // replaced: nothing runs from it before this start. It is held again once it is back, while the server is still registered.
-    private async Task BeforeLaunchAsync(PlatformChoice choice, CancellationToken cancellationToken)
+    private Task BeforeLaunchAsync(PlatformChoice choice, CancellationToken cancellationToken) =>
+        NotingFailureAsync(() => DeployAgainAsync(choice, cancellationToken));
+
+    // A step of a start. One that fails is the start's failure; one that is called off isn't.
+    private async Task NotingFailureAsync(Func<Task> step)
+    {
+        Outlook = ServerOutlook.Coming;
+        try
+        {
+            await step();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Outlook = ServerOutlook.FailedToStart;
+            throw;
+        }
+    }
+
+    private async Task DeployAgainAsync(PlatformChoice choice, CancellationToken cancellationToken)
     {
         if (SharedPlatformRoot.IsWhole(choice.Root))
         {
@@ -154,7 +255,16 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         }
 
         ReleaseLease();
-        await platform.EnsureStillThereAsync(choice, cancellationToken);
+        Outlook = ServerOutlook.Installing;
+        try
+        {
+            await platform.EnsureStillThereAsync(choice, cancellationToken);
+        }
+        finally
+        {
+            Outlook = ServerOutlook.Coming;
+        }
+
         lock (leasing)
         {
             if (connection is not null && lease is null && choice.Installed is { } installed)
@@ -218,6 +328,8 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         connection?.Dispose();
         connection = null;
         designer = null;
+        Outlook = ServerOutlook.Coming;
+        MakesForms = false;
         tests?.Dispose();
         tests = null;
         ReleaseLease();

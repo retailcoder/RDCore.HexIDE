@@ -42,11 +42,91 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public Task EditsGoOn { get; set; } = Task.CompletedTask;
 
     /// <summary>
+    /// What it waits for before it answers where a procedure is.
+    /// </summary>
+    public Task HandlersGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
     /// What it waits for before it answers a picture.
     /// </summary>
     public Task ShowsGoOn { get; set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// What it waits for before it answers a selection's properties.
+    /// </summary>
+    public Task PropertiesGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// What it waits for before it answers a rename.
+    /// </summary>
+    public Task RenamesGoOn { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Whether it reaches the code: the events, the procedures and rename.
+    /// </summary>
+    public bool Code { get; set; } = true;
+
+    /// <summary>
+    /// Whether it makes new forms: the designer's version 3.
+    /// </summary>
+    public bool Forms { get; set; } = true;
+
+    /// <summary>
+    /// The names it refuses a new form, each with why.
+    /// </summary>
+    public Dictionary<string, string> Taken { get; } = [];
+
+    /// <summary>
+    /// The text of a new form's module.
+    /// </summary>
+    public string ModuleText { get; set; } = "Attribute VB_Name = \"Form1\"\r\n";
+
+    /// <summary>
+    /// Why it can't list the files it is told of.
+    /// </summary>
+    public string? FilesProblem { get; set; }
+
+    public List<DesignerNewFormParams> NewForms { get; } = [];
+
+    public List<DesignerFilesParams> FilesReported { get; } = [];
+
     public DesignerHandlerResult Handler { get; set; } = new();
+
+    /// <summary>
+    /// The events of whatever it is asked about.
+    /// </summary>
+    public IReadOnlyList<DesignerEvent> Events { get; set; } = [];
+
+    /// <summary>
+    /// How far the inside of a frame is from its left side; from its top, twice as far.
+    /// </summary>
+    public double Border { get; set; }
+
+    /// <summary>
+    /// The properties of whatever it is asked about; null for a caption that names the controls asked about.
+    /// </summary>
+    public IReadOnlyList<DesignerProperty>? Properties { get; set; }
+
+    /// <summary>
+    /// What it answers a rename with.
+    /// </summary>
+    public DesignerRenameResult Rename { get; set; } = new();
+
+    /// <summary>
+    /// What happens while it works out a procedure or a rename.
+    /// </summary>
+    public Action Meanwhile { get; set; } = () => { };
+
+    public List<DesignerHandlerParams> HandlersAsked { get; } = [];
+
+    public List<DesignerEventsParams> EventsAsked { get; } = [];
+
+    public List<DesignerRenameParams> Renames { get; } = [];
+
+    /// <summary>
+    /// The tab order and whether the Tab key stops, by control.
+    /// </summary>
+    public Dictionary<string, (int Index, bool Stops)> Stops { get; set; } = [];
 
     public List<DesignerShowParams> Shown { get; } = [];
 
@@ -87,9 +167,10 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 return Write(shown);
             case RDCorePlatformProtocol.DesignerProperties:
                 Asked.Add(Read<DesignerPropertiesParams>(parameters));
+                await PropertiesGoOn.WaitAsync(cancellationToken);
                 return Write(new DesignerPropertiesResult
                 {
-                    Properties = [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
+                    Properties = Properties ?? [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
                 });
             case RDCorePlatformProtocol.DesignerToolbox when Edits:
                 Assert.IsNotNull(parameters, "the server refuses a request without parameters");
@@ -99,11 +180,55 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 var edit = Edited[^1];
                 await EditsGoOn.WaitAsync(cancellationToken);
                 return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : Edit(edit));
-            case RDCorePlatformProtocol.DesignerHandler when Edits:
+            case RDCorePlatformProtocol.DesignerHandler when Edits && Code:
+                HandlersAsked.Add(Read<DesignerHandlerParams>(parameters));
+                await HandlersGoOn.WaitAsync(cancellationToken);
+                Meanwhile();
                 return Write(Handler);
+            case RDCorePlatformProtocol.DesignerEvents when Code:
+                EventsAsked.Add(Read<DesignerEventsParams>(parameters));
+                return Write(new DesignerEventsResult { Events = Events });
+            case RDCorePlatformProtocol.DesignerRename when Code:
+                Renames.Add(Read<DesignerRenameParams>(parameters));
+                await RenamesGoOn.WaitAsync(cancellationToken);
+                Meanwhile();
+                return Write(Rename);
+            case RDCorePlatformProtocol.DesignerNewForm when Forms:
+                NewForms.Add(Read<DesignerNewFormParams>(parameters));
+                return Write(NewForm(NewForms[^1]));
+            case RDCorePlatformProtocol.DesignerFiles when Forms:
+                FilesReported.Add(Read<DesignerFilesParams>(parameters));
+                return Write(new DesignerFilesResult { Problem = FilesProblem });
             default:
                 throw await UnknownAsync(method);
         }
+    }
+
+    private DesignerNewFormResult NewForm(DesignerNewFormParams request)
+    {
+        if (request.Name is not { } name)
+        {
+            return new DesignerNewFormResult { Name = "Form1" };
+        }
+
+        if (Taken.TryGetValue(name, out var why))
+        {
+            return new DesignerNewFormResult { Name = name, Problem = why };
+        }
+
+        // The files' addresses are made as the server makes them.
+        var folder = new Uri(request.Folder!.OriginalString.TrimEnd('/') + "/");
+        var document = new Uri(folder, $"{name}.xaml");
+        return new DesignerNewFormResult
+        {
+            Name = name,
+            Files =
+            [
+                new DesignerNewFile { Uri = new Uri(folder, $"{name}.rdform"), Text = ModuleText },
+                new DesignerNewFile { Uri = document, Text = "<!-- new -->\n" },
+            ],
+            Open = document,
+        };
     }
 
     private DesignerShowResult Show(DesignerShowParams request) => Problem is { } problem
@@ -122,9 +247,15 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                     IsContainer = true,
                     CanResize = true,
                 },
-                .. Element().Matches(request.Text).Select(ControlOf),
+                .. Element().Matches(request.Text).Select(ControlOf).Select(Bordered).Select(control => Stops.TryGetValue(control.Control!.Name, out var stop)
+                    ? control with { TabIndex = stop.Index, IsTabStop = stop.Stops }
+                    : control),
             ],
         };
+
+    private DesignerControl Bordered(DesignerControl control) => control.IsContainer
+        ? control with { Inside = new DesignerPoint { Left = control.Bounds.Left + Border, Top = control.Bounds.Top + 2 * Border } }
+        : control;
 
     private static DesignerControl ControlOf(Match element) => new()
     {

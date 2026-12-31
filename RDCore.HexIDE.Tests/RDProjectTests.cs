@@ -259,6 +259,21 @@ public sealed class RDProjectTests : IDisposable
     }
 
     [TestMethod]
+    public async Task A_refresh_tells_HexIDE_of_a_module_the_project_file_lists_without_waiting_for_the_file_system_s_report()
+    {
+        WriteProject("""["src/Main.bas"]""", otherFiles: "[]");
+        // Its clock never moves, so the file system's report settles nothing.
+        using var type = new RDCoreProjectType(new Prompts(), new ManualTime());
+        var changes = new Changes();
+        await type.Type.OpenAsync!(ProjectFile, changes, TestContext.CancellationToken);
+        WriteProject("""["src/Main.bas", "src/Classes/Account.cls"]""", otherFiles: "[]");
+
+        type.Refresh();
+
+        CollectionAssert.AreEqual(new[] { $"added {Full("src/Classes/Account.cls")} ClassModule" }, changes.Calls);
+    }
+
+    [TestMethod]
     public void A_file_that_isn_t_a_project_file_is_refused()
     {
         File.WriteAllText(ProjectFile, "Type=Exe\r\nModule=Main; Main.bas\r\n");

@@ -127,6 +127,51 @@ internal sealed class AvaloniaPrompts : IUserPrompts
         Show(window);
     });
 
+    /// <inheritdoc/>
+    public Task AskNameAsync(string title, string question, string proposed, Func<string, Task<string?>> accept) =>
+        Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            var window = Dialog(question, title);
+            var name = new TextBox { Text = proposed, MinWidth = 320 };
+            var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 480, IsVisible = false };
+            var panel = (StackPanel)window.Content!;
+            panel.Children.AddRange([name, problem]);
+            var ok = new Button { Content = Strings.Ok, IsDefault = true };
+            var cancel = new Button { Content = Strings.Cancel, IsCancel = true };
+            var taking = false;
+            ok.Click += async (_, _) =>
+            {
+                if (taking)
+                {
+                    return;
+                }
+
+                taking = true;
+                ok.IsEnabled = cancel.IsEnabled = name.IsEnabled = false;
+                var refused = await accept(name.Text ?? string.Empty);
+                taking = false;
+                if (refused is null)
+                {
+                    window.Close();
+                    return;
+                }
+
+                problem.Text = refused;
+                problem.IsVisible = true;
+                ok.IsEnabled = cancel.IsEnabled = name.IsEnabled = true;
+                name.Focus();
+            };
+            cancel.Click += (_, _) => window.Close();
+            window.Closing += (_, e) => e.Cancel = taking && e.CloseReason == WindowCloseReason.WindowClosing;
+            window.Opened += (_, _) =>
+            {
+                name.Focus();
+                name.SelectAll();
+            };
+            AddButtons(window, ok, cancel);
+            await ShowAsync(window);
+        });
+
     private static Window Dialog(string message, string? title = null) => new()
     {
         Title = title ?? Strings.DownloadTitle,

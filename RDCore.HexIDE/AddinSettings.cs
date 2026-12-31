@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RDCore.HexIDE.Designer;
 using RDCore.PlatformInstaller;
 using RDCore.SDK;
 using RDCore.SDK.Platform;
@@ -13,6 +14,7 @@ namespace RDCore.HexIDE;
 internal sealed record AddinSettings
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>
     /// A platform root to run instead of an installed platform. It is either of two kinds:
@@ -32,6 +34,14 @@ internal sealed record AddinSettings
     /// set too, wins, and nothing is downloaded.
     /// </summary>
     public string? DevelopmentFeed { get; init; }
+
+    /// <summary>The groups of the form designer's toolbox and property list left folded.</summary>
+    public IReadOnlyList<string>? FoldedGroups { get; init; }
+
+    /// <summary>
+    /// The form designer's panels as they were left.
+    /// </summary>
+    public PanelSettings? DesignerPanels { get; init; }
 
     /// <summary>Which releases are installed. Absent means the add-in's own kind: preview for a prerelease add-in.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ReleaseChannel>))]
@@ -63,7 +73,29 @@ internal sealed record AddinSettings
     /// <param name="platformRoot">The platform root the user chose, or null for none.</param>
     /// <exception cref="IOException">The file can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
-    public static void SavePlatformRoot(string path, string? platformRoot)
+    public static void SavePlatformRoot(string path, string? platformRoot) => Save(path, "platformRoot", platformRoot);
+
+    /// <summary>
+    /// Writes the folded groups to the settings at <paramref name="path"/>, as <see cref="SavePlatformRoot"/> writes its own.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <param name="groups">The folded groups.</param>
+    /// <exception cref="IOException">The file can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
+    public static void SaveFoldedGroups(string path, IReadOnlyList<string> groups) =>
+        Save(path, "foldedGroups", groups.Count == 0 ? null : new JsonArray([.. groups.Select(group => (JsonNode)group)]));
+
+    /// <summary>
+    /// Writes the form designer's panels to the settings at <paramref name="path"/>, as <see cref="SavePlatformRoot"/> writes its own.
+    /// </summary>
+    /// <param name="path">The settings file.</param>
+    /// <param name="panels">The panels.</param>
+    /// <exception cref="IOException">The file can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
+    public static void SaveDesignerPanels(string path, PanelSettings panels) =>
+        Save(path, "designerPanels", JsonSerializer.SerializeToNode(panels, CamelCase));
+
+    private static void Save(string path, string property, JsonNode? value)
     {
         JsonObject settings;
         try
@@ -76,15 +108,15 @@ internal sealed record AddinSettings
         }
 
         // Whatever the spelling it was read with, it is written once.
-        foreach (var name in settings.Select(property => property.Key)
-            .Where(key => string.Equals(key, "platformRoot", StringComparison.OrdinalIgnoreCase)).ToList())
+        foreach (var name in settings.Select(written => written.Key)
+            .Where(key => string.Equals(key, property, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             settings.Remove(name);
         }
 
-        if (platformRoot is not null)
+        if (value is not null)
         {
-            settings["platformRoot"] = platformRoot;
+            settings[property] = value;
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

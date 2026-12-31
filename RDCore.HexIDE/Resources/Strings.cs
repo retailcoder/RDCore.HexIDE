@@ -9,10 +9,15 @@ internal static class Strings
 {
     private static readonly ResourceManager Resources = new("RDCore.HexIDE.Resources.Strings", typeof(Strings).Assembly);
 
-    private static string Get(string name) => Resources.GetString(name, CultureInfo.CurrentUICulture) ?? name;
+    /// <summary>
+    /// The language of the texts; null for the thread's.
+    /// </summary>
+    public static CultureInfo? Culture { get; set; }
+
+    private static string Get(string name) => Resources.GetString(name, Culture ?? CultureInfo.CurrentUICulture) ?? name;
 
     private static string Format(string name, params object[] values) =>
-        string.Format(CultureInfo.CurrentUICulture, Get(name), values);
+        string.Format(Culture ?? CultureInfo.CurrentUICulture, Get(name), values);
 
     private static AddinTitle Title(string name) => new(Resources.GetString(name, CultureInfo.InvariantCulture) ?? name,
         new Dictionary<string, string> { ["fr"] = Resources.GetString(name, CultureInfo.GetCultureInfo("fr")) ?? name });
@@ -198,6 +203,43 @@ internal static class Strings
     // {0}: the form's file name.
     public static string PortUnfinished(string form) => Format(nameof(PortUnfinished), form);
 
+    public static AddinTitle NewFormMenu => Title(nameof(NewFormMenu));
+
+    public static string NewFormMenuText => Get(nameof(NewFormMenu));
+
+    public static string NewFormTitle => Get(nameof(NewFormTitle));
+
+    // {0}: the folder.
+    public static string NewFormPrompt(string folder) => Format(nameof(NewFormPrompt), folder);
+
+    public static string NewFormNoProject => Get(nameof(NewFormNoProject));
+
+    public static string NewFormNotSupported => Get(nameof(NewFormNotSupported));
+
+    // {0}: the project's name.
+    public static string NewFormNoModule(string project) => Format(nameof(NewFormNoModule), project);
+
+    public static string NewFormNotStarted => Get(nameof(NewFormNotStarted));
+    public static string NewFormInstalling => Get(nameof(NewFormInstalling));
+
+    public static string NewFormNoServer => Get(nameof(NewFormNoServer));
+
+    public static string NewFormStarting => Get(nameof(NewFormStarting));
+
+    public static string NewFormFileExists => Get(nameof(NewFormFileExists));
+
+    // {0}: why.
+    public static string NewFormNotMade(string reason) => Format(nameof(NewFormNotMade), reason);
+
+    // {0}: why.
+    public static string NewFormNotListed(string reason) => Format(nameof(NewFormNotListed), reason);
+
+    // {0}: the form's name.
+    public static string NewFormNotShown(string name) => Format(nameof(NewFormNotShown), name);
+
+    // {0}: why.
+    public static string NewFormStillListed(string reason) => Format(nameof(NewFormStillListed), reason);
+
     public static AddinTitle DesignerTitle => Title(nameof(DesignerTitle));
 
     public static string DesignerForms => Get(nameof(DesignerForms));
@@ -237,6 +279,95 @@ internal static class Strings
     public static string DesignerReset => Get(nameof(DesignerReset));
 
     public static string DesignerToolTip => Get(nameof(DesignerToolTip));
+
+    public static string DesignerCodeChanged => Get(nameof(DesignerCodeChanged));
+
+    // {0}: the control's name, or the form's.
+    public static string DesignerCodeBusy(string name) => Format(nameof(DesignerCodeBusy), name);
+
+    // {0}: the form's name.
+    public static string DesignerCodeNotShown(string form) => Format(nameof(DesignerCodeNotShown), form);
+
+    // {0}: the module's file name.
+    public static string DesignerTextDiffers(string file) => Format(nameof(DesignerTextDiffers), file);
+
+    // {0}: the module's file name.
+    public static string DesignerCannotEncode(string file) => Format(nameof(DesignerCannotEncode), file);
+
+    // {0}: the module's name.
+    public static string DesignerCodeUnsaved(string module) => Format(nameof(DesignerCodeUnsaved), module);
+
+    // {0}: the files' names.
+    public static string DesignerSaveFirst(string files) => Format(nameof(DesignerSaveFirst), files);
+
+    public static string DesignerCannotRenameFiles => Get(nameof(DesignerCannotRenameFiles));
+
+    // {0}: the file's name.
+    public static string DesignerCannotChange(string file) => Format(nameof(DesignerCannotChange), file);
+
+    public static string DesignerCannotUndo => Get(nameof(DesignerCannotUndo));
+
+    public static string DesignerEvents => Get(nameof(DesignerEvents));
+
+    public static string DesignerSnapToGrid => Get(nameof(DesignerSnapToGrid));
+
+    public static string DesignerShowGrid => Get(nameof(DesignerShowGrid));
+
+    public static string DesignerByCategory => Get(nameof(DesignerByCategory));
+
+    public static string DesignerAToZ => Get(nameof(DesignerAToZ));
+
+    public static string DesignerEventsOfOne => Get(nameof(DesignerEventsOfOne));
+
+    public static string DesignerEventIsDefault => Get(nameof(DesignerEventIsDefault));
+
+    public static string DesignerEventIsHandled => Get(nameof(DesignerEventIsHandled));
+
+    // {0}: the event's name.
+    public static string DesignerGoToEvent(string name) => Format(nameof(DesignerGoToEvent), name);
+
+    // {0}: the event's name.
+    public static string DesignerWriteEvent(string name) => Format(nameof(DesignerWriteEvent), name);
+
+    public static string DesignerToolboxBorder => Get(nameof(DesignerToolboxBorder));
+
+    public static string DesignerPropertiesBorder => Get(nameof(DesignerPropertiesBorder));
+
+    // {0}: the event's name.
+    public static string DesignerDefaultEvent(string name) => Format(nameof(DesignerDefaultEvent), name);
+
+    public static string DesignerRename => Get(nameof(DesignerRename));
+
+    // {0}: the control's or the form's name.
+    public static string DesignerNewName(string name) => Format(nameof(DesignerNewName), name);
+
+    public static string DesignerTabOrder => Get(nameof(DesignerTabOrder));
+
+    public static string DesignerFontButton => Get(nameof(DesignerFontButton));
+
+    public static string DesignerColorOf(string value) => Format(nameof(DesignerColorOf), value);
+
+    public static string DesignerPickColor(string property, string value) => Format(nameof(DesignerPickColor), property, value);
+
+    public static string DesignerValuesOf(string property) => Format(nameof(DesignerValuesOf), property);
+
+    public static string DesignerCancel => Get(nameof(DesignerCancel));
+
+    public static string DesignerFontTitle => Get(nameof(DesignerFontTitle));
+
+    public static string DesignerFontName => Get(nameof(DesignerFontName));
+
+    public static string DesignerFontSize => Get(nameof(DesignerFontSize));
+
+    public static string DesignerFontBold => Get(nameof(DesignerFontBold));
+
+    public static string DesignerFontItalic => Get(nameof(DesignerFontItalic));
+
+    public static string DesignerFontUnderline => Get(nameof(DesignerFontUnderline));
+
+    public static string DesignerFontStrikethrough => Get(nameof(DesignerFontStrikethrough));
+
+    public static string DesignerFontSample => Get(nameof(DesignerFontSample));
 
     public static string TestsNotConnected => Get(nameof(TestsNotConnected));
 

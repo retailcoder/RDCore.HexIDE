@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using RDCore.HexIDE.Platform;
 using RDCore.SDK.Platform.Protocol;
@@ -38,6 +40,10 @@ internal sealed class DesignSurface : Control
     private DesignerPicture? shown;
     private Bitmap? bitmap;
     private Size size;
+    private IReadOnlyList<DesignerControl>? gridsOf;
+    private IReadOnlyList<DesignGrid> grids = [];
+    private bool strongDots;
+    private IBrush? dots;
 
     /// <summary>
     /// The surface of <paramref name="designer"/>'s form.
@@ -60,6 +66,19 @@ internal sealed class DesignSurface : Control
     public DesignPointer Pointer { get; }
 
     /// <summary>
+    /// Whether the points controls snap to show.
+    /// </summary>
+    public bool ShowsGrid
+    {
+        get;
+        set
+        {
+            field = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
     /// The class of the toolbox that was drawn is no longer the one to draw.
     /// </summary>
     public event Action? ToolUsed;
@@ -70,6 +89,13 @@ internal sealed class DesignSurface : Control
     /// <param name="e">Where the mouse is.</param>
     public Point? PointOver(PointerEventArgs e) =>
         Parent is Visual shownIn && new Rect(shownIn.Bounds.Size).Contains(e.GetPosition(shownIn)) ? PointOf(e) : null;
+
+    /// <summary>
+    /// The control under the mouse a menu is asked for; null where there is none, or the menu is asked by the keyboard.
+    /// </summary>
+    /// <param name="e">The request.</param>
+    public DesignerControl? Under(ContextRequestedEventArgs e) =>
+        e.TryGetPosition(this, out var at) ? designer.ControlAt(at - new Point(Edge, Edge)) : null;
 
     /// <summary>
     /// Shows the designer's form as it is now.
@@ -124,11 +150,22 @@ internal sealed class DesignSurface : Control
         if (bitmap is not null)
         {
             context.DrawImage(bitmap, new Rect(size));
+            DrawGrids(context);
         }
 
         foreach (var control in designer.Selected.Where(control => control.IsShown))
         {
             context.DrawRectangle(Frame, FormDesignerViewModel.BoundsOf(control));
+        }
+
+        // Its own colours, so the numbers read over any form and in either theme.
+        foreach (var control in designer.TabStops)
+        {
+            var number = new FormattedText(control.TabIndex!.Value.ToString(CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight, Typeface.Default, 11, Brushes.White);
+            var at = FormDesignerViewModel.BoundsOf(control).TopLeft;
+            context.DrawRectangle(Brushes.MediumBlue, null, new Rect(at, new Size(number.Width + 6, number.Height + 2)));
+            context.DrawText(number, at + new Vector(3, 1));
         }
 
         if (Pointer.Resizable is { } resizable)
@@ -148,6 +185,33 @@ internal sealed class DesignSurface : Control
         if (Pointer.Band is { } band)
         {
             context.DrawRectangle(Outline, band);
+        }
+    }
+
+    private void DrawGrids(DrawingContext context)
+    {
+        if (!ShowsGrid || !designer.CanEdit)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(gridsOf, designer.Controls))
+        {
+            gridsOf = designer.Controls;
+            grids = DesignGrid.Of(gridsOf);
+        }
+
+        // Windows' high contrast. A high contrast theme picked in HexIDE alone isn't something an add-in can see.
+        var strong = Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference is ColorContrastPreference.High;
+        if (dots is null || strongDots != strong)
+        {
+            strongDots = strong;
+            dots = DesignGrid.Dots(strong);
+        }
+
+        foreach (var grid in grids)
+        {
+            grid.Draw(context, dots);
         }
     }
 

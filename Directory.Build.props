@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- the single version source for every project; a release tag must equal v<VersionPrefix>[-suffix], the suffix passed as -p:VersionSuffix. -->
-    <VersionPrefix>0.7.0</VersionPrefix>
+    <VersionPrefix>0.8.0</VersionPrefix>
     <!-- an alpha until said otherwise: the installer's default channel follows the add-in's own build, preview for a prerelease. -->
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha</VersionSuffix>
   </PropertyGroup>
@@ -37,7 +37,7 @@
   <!-- the version of the RDCore.SDK.Protocols package from nuget.org: the platform's protocol, which the add-in talks to the platform
        through. A platform's manifest names the RDCore.SDK.Protocols it was built with, which the add-in compares with this version. -->
   <PropertyGroup>
-    <RDCoreSdkProtocolsVersion>0.7.1-alpha</RDCoreSdkProtocolsVersion>
+    <RDCoreSdkProtocolsVersion>0.8.1-alpha</RDCoreSdkProtocolsVersion>
   </PropertyGroup>
 
   <!-- the version of the RDCore.UnitTesting.Protocol package from nuget.org: the test protocol of RDCore's unit testing extension,

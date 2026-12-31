@@ -74,7 +74,8 @@ public class RDCoreAddinTests
         host.Project.GetProjects().Returns([]);
         var registration = Substitute.For<IDisposable>();
         Action? invoke = null;
-        host.Menus.Add("AddIns", Arg.Any<AddinTitle>(), Arg.Any<object?>(),Arg.Do<Action>(action => invoke = action), Arg.Any<Func<bool>?>())
+        host.Menus.Add("AddIns/RDCore", Arg.Is<AddinTitle>(title => title.Text == "Port to RDForms..."), Arg.Any<object?>(), Arg.Do<Action>(action => invoke = action),
+            Arg.Any<Func<bool>?>())
             .Returns(registration);
         // As far as the command goes here: past it, it shows the user a window.
         host.Editor.GetActiveDocument().Returns(_ => throw new InvalidOperationException("no editor"));
@@ -90,6 +91,49 @@ public class RDCoreAddinTests
         registration.Received(1).Dispose();
     }
 
+    // The Add-Ins menu itself is every add-in's. HexIDE shows the items in the order they are added.
+    [TestMethod]
+    public void Every_menu_item_is_under_RDCore_in_the_order_of_the_work()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        using var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+
+        CollectionAssert.AreEqual(
+            new[] { "AddIns/RDCore > RDForms Designer", "AddIns/RDCore > New Form...", "AddIns/RDCore > Test Explorer", "AddIns/RDCore > Port to RDForms..." },
+            host.Menus.ReceivedCalls().Select(call => $"{call.GetArguments()[0]} > {((AddinTitle)call.GetArguments()[1]!).Text}").ToArray());
+    }
+
+    [TestMethod]
+    public void New_Form_keeps_its_place_in_the_menu_and_can_t_be_chosen_without_an_RDCore_project()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        var item = Substitute.For<IDisposable>();
+        var command = Substitute.For<IDisposable>();
+        AddinTitle? title = null;
+        List<Func<bool>?> offers = [];
+        host.Menus.Add("AddIns/RDCore", Arg.Is<AddinTitle>(given => given.Text == "New Form..."), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Do<Func<bool>?>(offers.Add))
+            .Returns(call =>
+            {
+                title = call.ArgAt<AddinTitle>(1);
+                return item;
+            });
+        host.RegisterCommand(RDCoreAddin.NewFormId, Arg.Any<AddinTitle>(), Arg.Any<Action>(), Arg.Any<string?>(), Arg.Do<Func<bool>?>(offers.Add)).Returns(command);
+        var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+
+        Assert.AreEqual("Nouveau formulaire...", title?.Translations?["fr"]);
+        CollectionAssert.AreEqual(new bool?[] { false, false }, offers.Select(offer => offer?.Invoke()).ToArray());
+        item.DidNotReceive().Dispose();
+        addin.Dispose();
+        item.Received(1).Dispose();
+        command.Received(1).Dispose();
+    }
+
     // HexIDE picks the text of its own language from the title. An add-in isn't told that language, and the thread's culture isn't it.
     [TestMethod]
     public void The_Add_Ins_menu_item_is_given_to_HexIDE_in_English_and_French_whatever_the_thread_s_culture()
@@ -97,7 +141,7 @@ public class RDCoreAddinTests
         var host = Substitute.For<IHexIdeHost>();
         host.Project.GetProjects().Returns([]);
         AddinTitle? title = null;
-        host.Menus.Add("AddIns", Arg.Do<AddinTitle>(given => title = given), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>())
+        host.Menus.Add("AddIns/RDCore", Arg.Do<AddinTitle>(given => title = given.Text.StartsWith("Port") ? given : title), Arg.Any<object?>(), Arg.Any<Action>(), Arg.Any<Func<bool>?>())
             .Returns(Substitute.For<IDisposable>());
         var was = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = new CultureInfo("fr-CA");

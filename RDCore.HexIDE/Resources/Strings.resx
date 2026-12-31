@@ -250,10 +250,10 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>No open RDCore project has an RDForms form.</value>
   </data>
   <data name="DesignerNotConnected" xml:space="preserve">
-    <value>RDCore's language server isn't running. It starts when you open the code of a module of the project.</value>
+    <value>RDCore's language server isn't ready. It starts when you open the code of a module of the project, and a large project takes longer.</value>
   </data>
   <data name="DesignerNotSupported" xml:space="preserve">
-    <value>The RDForms Designer needs RDCore 0.7.2 or later.</value>
+    <value>The RDForms Designer needs RDCore 0.8.0 or later.</value>
   </data>
   <data name="DesignerNoDocument" xml:space="preserve">
     <value>The form's .xaml file isn't beside its module.</value>
@@ -274,13 +274,13 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>Line {0}: {1}</value>
   </data>
   <data name="DesignerUndo" xml:space="preserve">
-    <value>Undo</value>
+    <value>Undo (Ctrl+Z)</value>
   </data>
   <data name="DesignerRedo" xml:space="preserve">
-    <value>Redo</value>
+    <value>Redo (Ctrl+Y)</value>
   </data>
   <data name="DesignerDelete" xml:space="preserve">
-    <value>Delete</value>
+    <value>Delete (Del)</value>
   </data>
   <data name="DesignerReset" xml:space="preserve">
     <value>Back to the default</value>
@@ -347,5 +347,167 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   </data>
   <data name="TestExplorerTitle" xml:space="preserve">
     <value>Test Explorer</value>
+  </data>
+  <data name="DesignerCodeChanged" xml:space="preserve">
+    <value>The code changed meanwhile, so nothing was written. Try again.</value>
+  </data>
+  <data name="DesignerCodeUnsaved" xml:space="preserve">
+    <value>{0} already had unsaved changes, so the procedure isn’t saved either. Save it in HexIDE.</value>
+  </data>
+  <data name="DesignerSaveFirst" xml:space="preserve">
+    <value>Save these files first, then rename: {0}</value>
+  </data>
+  <data name="DesignerCannotRenameFiles" xml:space="preserve">
+    <value>HexIDE can’t rename files this way, so nothing was renamed.</value>
+  </data>
+  <data name="DesignerCannotChange" xml:space="preserve">
+    <value>The rename changes {0}, which isn’t a file of the project, so nothing was renamed.</value>
+  </data>
+  <data name="DesignerCannotUndo" xml:space="preserve">
+    <value>The code changed since, so this can’t be undone here.</value>
+  </data>
+  <data name="DesignerEvents" xml:space="preserve">
+    <value>Events</value>
+  </data>
+  <data name="DesignerDefaultEvent" xml:space="preserve">
+    <value>{0} (default)</value>
+  </data>
+  <data name="DesignerRename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="DesignerNewName" xml:space="preserve">
+    <value>New name of {0}</value>
+  </data>
+  <data name="DesignerTabOrder" xml:space="preserve">
+    <value>Tab order</value>
+  </data>
+  <data name="DesignerFontButton" xml:space="preserve">
+    <value>Choose a font…</value>
+  </data>
+  <data name="DesignerFontTitle" xml:space="preserve">
+    <value>Font</value>
+  </data>
+  <data name="DesignerFontName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="DesignerFontSize" xml:space="preserve">
+    <value>Size (points)</value>
+  </data>
+  <data name="DesignerFontBold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="DesignerFontItalic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="DesignerFontUnderline" xml:space="preserve">
+    <value>Underline</value>
+  </data>
+  <data name="DesignerFontStrikethrough" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="DesignerFontSample" xml:space="preserve">
+    <value>AaBbYyZz 0123</value>
+  </data>
+  <data name="DesignerCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="NewFormMenu" xml:space="preserve">
+    <value>New Form...</value>
+  </data>
+  <data name="NewFormTitle" xml:space="preserve">
+    <value>New Form</value>
+  </data>
+  <data name="NewFormPrompt" xml:space="preserve">
+    <value>Name of the new form, in {0}</value>
+  </data>
+  <data name="NewFormNoProject" xml:space="preserve">
+    <value>Open an RDCore project to make a form in it.</value>
+  </data>
+  <data name="NewFormFileExists" xml:space="preserve">
+    <value>A file of that name is in the folder already.</value>
+  </data>
+  <data name="NewFormNotMade" xml:space="preserve">
+    <value>The form’s files weren’t made: {0}</value>
+  </data>
+  <data name="NewFormNotListed" xml:space="preserve">
+    <value>The form’s files are in the folder, but the project doesn’t list the form: {0}</value>
+  </data>
+  <data name="NewFormNotShown" xml:space="preserve">
+    <value>{0} is made and the project lists it, but HexIDE doesn’t show it yet. Open the RDForms designer once it is in the Project window.</value>
+  </data>
+  <data name="NewFormStillListed" xml:space="preserve">
+    <value>The form’s files are deleted, but the project still lists the form: {0}</value>
+  </data>
+  <data name="DesignerCodeNotShown" xml:space="preserve">
+    <value>The procedure is written and saved, but HexIDE doesn’t show it yet. Open the code of {0} to see it.</value>
+  </data>
+  <data name="DesignerTextDiffers" xml:space="preserve">
+    <value>Nothing was changed: the language server worked on another text of {0} than its file has. If the module’s window is open, close it. Then try again.</value>
+  </data>
+  <data name="DesignerCannotEncode" xml:space="preserve">
+    <value>Nothing was changed: the file’s encoding can’t write the new text of {0}. Save the file as UTF-8, then try again.</value>
+  </data>
+  <data name="NewFormNotSupported" xml:space="preserve">
+    <value>New Form needs RDCore 0.8.0 or later.</value>
+  </data>
+  <data name="NewFormNoModule" xml:space="preserve">
+    <value>{0} has no module yet, and HexIDE starts RDCore’s language server with a project’s first module. Choose Tools &gt; Language Servers, restart RDCore, then choose New Form again.</value>
+  </data>
+  <data name="NewFormNotStarted" xml:space="preserve">
+    <value>RDCore’s language server didn’t start, so no form was made. Choose Tools &gt; Language Servers to see why.</value>
+  </data>
+  <data name="NewFormNoServer" xml:space="preserve">
+    <value>RDCore’s language server isn’t set up, so no form was made. Restart HexIDE to set it up.</value>
+  </data>
+  <data name="NewFormInstalling" xml:space="preserve">
+    <value>RDCore is still being set up, so no form was made. Try again once it is installed.</value>
+  </data>
+  <data name="NewFormStarting" xml:space="preserve">
+    <value>Starting RDCore for the new form…</value>
+  </data>
+  <data name="DesignerCodeBusy" xml:space="preserve">
+    <value>Nothing was done for {0}: the procedure asked for before wasn’t shown yet. Try again once it is.</value>
+  </data>
+  <data name="DesignerByCategory" xml:space="preserve">
+    <value>By category</value>
+  </data>
+  <data name="DesignerAToZ" xml:space="preserve">
+    <value>A to Z</value>
+  </data>
+  <data name="DesignerEventsOfOne" xml:space="preserve">
+    <value>Several controls are selected. Select one to see its events.</value>
+  </data>
+  <data name="DesignerEventIsDefault" xml:space="preserve">
+    <value>default event</value>
+  </data>
+  <data name="DesignerEventIsHandled" xml:space="preserve">
+    <value>has a procedure</value>
+  </data>
+  <data name="DesignerGoToEvent" xml:space="preserve">
+    <value>Go to the procedure of {0}</value>
+  </data>
+  <data name="DesignerWriteEvent" xml:space="preserve">
+    <value>Write a procedure for {0}</value>
+  </data>
+  <data name="DesignerToolboxBorder" xml:space="preserve">
+    <value>Width of the toolbox</value>
+  </data>
+  <data name="DesignerPropertiesBorder" xml:space="preserve">
+    <value>Width of the Properties panel</value>
+  </data>
+  <data name="DesignerSnapToGrid" xml:space="preserve">
+    <value>Snap to grid</value>
+  </data>
+  <data name="DesignerShowGrid" xml:space="preserve">
+    <value>Show grid</value>
+  </data>
+  <data name="DesignerColorOf" xml:space="preserve">
+    <value>Color {0}</value>
+  </data>
+  <data name="DesignerPickColor" xml:space="preserve">
+    <value>{0}, {1}: pick a color</value>
+  </data>
+  <data name="DesignerValuesOf" xml:space="preserve">
+    <value>Values of {0}</value>
   </data>
 </root>

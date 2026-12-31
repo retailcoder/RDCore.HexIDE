@@ -1,11 +1,19 @@
+using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
@@ -14,9 +22,9 @@ using RDCore.SDK.Platform.Protocol;
 namespace RDCore.HexIDE.Designer;
 
 /// <summary>
-/// The form designer's window: the project's forms to pick from, the picture of the one shown, a list of its controls, the pages of the
-/// selected one, and the properties of the selection. With a language server that makes changes, a toolbox, Undo, Redo and Delete too, and
-/// the properties can be edited.
+/// The form designer's window: the project's forms to pick from, the picture of the one shown, the pages of the control selected, and at the
+/// right a list of the controls with the properties and the events of the selection. With a language server that makes changes, a toolbox, Undo,
+/// Redo and Delete too, and the properties can be edited.
 /// </summary>
 internal sealed class FormDesignerView : DockPanel, IDisposable
 {
@@ -25,24 +33,37 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
+    private readonly FoldedGroups folds;
+    private readonly Func<bool> makesForms;
+    private readonly Button newFormButton;
+    private readonly ToggleButton snapToGrid = BarButton(new ToggleButton(), BarIcons.SnapToGrid, Strings.DesignerSnapToGrid);
+    private readonly ToggleButton showGrid = BarButton(new ToggleButton(), BarIcons.ShowGrid, Strings.DesignerShowGrid);
+    private readonly ToggleButton tabOrder = BarButton(new ToggleButton(), BarIcons.TabOrder, Strings.DesignerTabOrder);
+    // Between what acts and what stays on or off.
+    private readonly Border separator = new() { Width = 1, Height = 16, Background = Brushes.Gray, Margin = new(4, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
+    private readonly TextBox newName = new() { MinWidth = 160, MinHeight = ControlSize.Height, Margin = new(2, 1) };
+    private readonly DockPanel renaming = new() { IsVisible = false };
+    private DesignerControl? renamed;
+    private FormItem? renamedOn;
     private readonly DesignSurface surface;
-    private readonly ComboBox forms = new() { MinWidth = 140, Margin = new(2) };
-    private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(2) };
-    private readonly ComboBox pages = new() { MinWidth = 80, Margin = new(2) };
-    private readonly StackPanel properties = new() { Margin = new(2) };
+    private readonly ComboBox forms = new() { MinWidth = 140, MinHeight = ControlSize.Height, Margin = new(2, 1) };
+    private readonly ComboBox controls = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = ControlSize.Height, Margin = new(2) };
+    private readonly ComboBox pages = new() { MinWidth = 80, MinHeight = ControlSize.Height, Margin = new(2, 1) };
+    private readonly PropertiesPanel properties;
+    private readonly PanelLayout layout;
+    private readonly SidePanels panels;
     private readonly TextBlock status = new() { Margin = new(6, 2), TextWrapping = TextWrapping.Wrap };
-    private readonly StackPanel toolbox = new() { Margin = new(2) };
+    private readonly StackPanel toolbox = new();
     private readonly ScrollViewer tools;
     private readonly Button undo;
     private readonly Button redo;
     private readonly Button delete;
+    private readonly StackPanel history;
+    private readonly StackPanel grid;
     private readonly Dictionary<string, ToggleButton> classes = [];
-    private IReadOnlyList<DesignerProperty> listed = [];
     private IReadOnlyList<DesignerClass> offered = [];
-    private bool editable;
-
-    // A property's text the user is typing: the list isn't filled again until it is saved.
-    private TextBox? typing;
+    private bool names;
 
     // The lists are being filled: what they select then isn't the user's choice.
     private bool filling;
@@ -51,11 +72,29 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     /// The window of <paramref name="designer"/>.
     /// </summary>
     /// <param name="designer">The designer it shows.</param>
-    public FormDesignerView(FormDesignerViewModel designer)
+    /// <param name="folds">The folded groups.</param>
+    /// <param name="layout">The widths of the panels and the tab shown.</param>
+    /// <param name="makesForms">Whether the server makes new forms.</param>
+    /// <param name="newForm">The New Form command.</param>
+    public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, PanelLayout layout, Func<bool> makesForms, Action newForm)
     {
+        this.makesForms = makesForms;
+        newFormButton = BarButton(new Button(), BarIcons.NewForm, Strings.NewFormMenuText);
+        newFormButton.IsVisible = makesForms();
+        newFormButton.Click += (_, _) => newForm();
         this.designer = designer;
+        this.folds = folds;
+        this.layout = layout;
+        names = layout.ShowsNames;
         surface = new DesignSurface(designer);
-        controls.ItemTemplate = new FuncDataTemplate<DesignerControl>((control, _) => new TextBlock { Text = control is null ? "" : NameOf(control) });
+        properties = new PropertiesPanel(designer, folds, layout, controls);
+        controls.ItemTemplate = new FuncDataTemplate<DesignerControl>((control, _) =>
+        {
+            var text = new TextBlock { Text = control is null ? "" : NameOf(control), TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(text, text.Text);
+            return text;
+        });
+        AutomationProperties.SetName(controls, Strings.DesignerControls);
         ToolTip.SetTip(forms, Strings.DesignerForms);
         ToolTip.SetTip(controls, Strings.DesignerControls);
         ToolTip.SetTip(pages, Strings.DesignerPages);
@@ -64,37 +103,36 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         pages.SelectionChanged += (_, _) => Chosen(pages, (string _) =>
             designer.Selected is [var control] ? designer.SelectPageAsync(control, pages.SelectedIndex) : Task.CompletedTask);
 
-        undo = Command(Strings.DesignerUndo, () => designer.UndoAsync());
-        redo = Command(Strings.DesignerRedo, () => designer.RedoAsync());
-        delete = Command(Strings.DesignerDelete, () => designer.DeleteAsync());
+        undo = Command(BarIcons.Undo, Strings.DesignerUndo, () => designer.UndoAsync());
+        redo = Command(BarIcons.Redo, Strings.DesignerRedo, () => designer.RedoAsync());
+        delete = Command(BarIcons.Delete, Strings.DesignerDelete, () => designer.DeleteAsync());
         surface.ToolUsed += ShowTool;
+        tabOrder.IsCheckedChanged += (_, _) => designer.ShowsTabOrder = tabOrder.IsChecked is true;
+        snapToGrid.IsChecked = surface.Pointer.SnapsToGrid = layout.SnapToGrid;
+        showGrid.IsChecked = surface.ShowsGrid = layout.ShowGrid;
+        snapToGrid.IsCheckedChanged += (_, _) => layout.SnapToGrid = surface.Pointer.SnapsToGrid = snapToGrid.IsChecked is true;
+        showGrid.IsCheckedChanged += (_, _) => layout.ShowGrid = surface.ShowsGrid = showGrid.IsChecked is true;
+        surface.ContextRequested += OnContextRequested;
+        newName.KeyDown += OnNewNameKey;
+        DockPanel.SetDock(newNameLabel, Dock.Left);
+        renaming.Children.AddRange([newNameLabel, newName]);
+        // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, pages, undo, redo, delete } };
-        var side = new DockPanel { Children = { controls, new ScrollViewer { Content = properties } } };
-        SetDock(controls, Dock.Top);
-        var body = new Grid
+        // The page list comes and goes with the selection: at the end, it moves no button.
+        history = Pair(undo, redo);
+        grid = Pair(snapToGrid, showGrid);
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, history, delete, separator, tabOrder, grid, pages } };
+        DockPanel.SetDock(renaming, Dock.Top);
+        var middle = new DockPanel
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,4,220"),
-            Children =
-            {
-                tools,
-                new ScrollViewer
-                {
-                    Content = surface,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                },
-                new GridSplitter { ResizeDirection = GridResizeDirection.Columns },
-                side,
-            },
+            Children = { renaming, new ScrollViewer { Content = surface, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } },
         };
-        for (var column = 0; column < body.Children.Count; column++)
-        {
-            Grid.SetColumn(body.Children[column], column);
-        }
-
+        panels = new SidePanels(layout, tools, middle, properties);
+        panels.Sizing += ShowNames;
         SetDock(bar, Dock.Top);
         SetDock(status, Dock.Bottom);
-        Children.AddRange([bar, status, body]);
+        Children.AddRange([bar, status, panels]);
 
         look = new DispatcherTimer(LookEvery, DispatcherPriority.Background, (_, _) => Look()) { IsEnabled = false };
         AttachedToVisualTree += (_, _) =>
@@ -120,6 +158,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         {
             return;
         }
+
+        // The server may have started, or gone, since the last look.
+        newFormButton.IsVisible = makesForms();
 
         try
         {
@@ -171,10 +212,22 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             filling = false;
         }
 
-        status.Text = designer.Status.Length > 0
+        status.Text = designer.UnderWay is { } underWay ? underWay : designer.Status.Length > 0
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
-        undo.IsVisible = redo.IsVisible = delete.IsVisible = tools.IsVisible = designer.CanEdit;
+        undo.IsVisible = redo.IsVisible = delete.IsVisible = separator.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
+        history.IsVisible = grid.IsVisible = designer.CanEdit;
+        if (tools.IsVisible != designer.ShowsToolbox)
+        {
+            panels.ShowToolbox(designer.ShowsToolbox);
+        }
+
+        tabOrder.IsVisible = designer.CanReachCode;
+        if (renaming.IsVisible && (designer.Form != renamedOn || !designer.CanReachCode))
+        {
+            renaming.IsVisible = false;
+        }
+
         undo.IsEnabled = designer.CanUndo;
         redo.IsEnabled = designer.CanRedo;
         delete.IsEnabled = designer.Selected.Count > 0;
@@ -184,7 +237,12 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ShowToolbox();
         }
 
-        ShowProperties();
+        foreach (var tool in classes.Values)
+        {
+            tool.IsEnabled = designer.CanEdit;
+        }
+
+        properties.Update();
 
         surface.Update();
     }
@@ -199,25 +257,133 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         list.SelectedItem = selected;
     }
 
-    private static Button Command(string label, Func<Task> invoke)
+    private static Button Command(string shape, string name, Func<Task> invoke)
     {
-        var button = new Button { Content = label, Margin = new(2) };
+        var button = BarButton(new Button(), shape, name);
         button.Click += (_, _) => _ = invoke();
         return button;
     }
 
+    /// <summary>
+    /// A square button of the bar with an icon alone. <paramref name="name"/> is its tooltip, shown while it is disabled too, and the name a screen
+    /// reader says. A toggle that is on has a border in the accent colour around a tinted background, whatever HexIDE's theme paints a checked button.
+    /// </summary>
+    /// <param name="button">The button to fill.</param>
+    /// <param name="shape">The path data of the icon.</param>
+    /// <param name="name">What the button does, with its shortcut.</param>
+    internal static T BarButton<T>(T button, string shape, string name) where T : ContentControl
+    {
+        var icon = Icon(ToolIcon.Read(shape, StreamGeometry.Parse));
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        button.Margin = new(2, 1);
+        button.Width = button.MinHeight = ControlSize.Height;
+        // A list beside it that the system's text size makes taller has it as tall.
+        button.VerticalAlignment = VerticalAlignment.Stretch;
+        button.Padding = new(0);
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Stretch;
+        button.Content = icon;
+        if (button is ToggleButton)
+        {
+            button.Styles.Add(Checked(button));
+        }
+
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name);
+        ToolTip.SetShowOnDisabled(button, true);
+        return button;
+    }
+
+    /// <summary>
+    /// Two buttons of the bar that touch, as one group, with one line between them. A toggle that is on is drawn over its neighbour.
+    /// </summary>
+    /// <param name="first">The button at the left.</param>
+    /// <param name="second">The button at the right.</param>
+    internal static StackPanel Pair(Button first, Button second)
+    {
+        foreach (var button in new[] { first, second })
+        {
+            button.Margin = default;
+            // A theme may show no edge at all, and two such buttons that touch would look like one.
+            button.Styles.Add(new Style(one => one.Is<Button>().Template().OfType<ContentPresenter>())
+            {
+                Setters =
+                {
+                    new Setter(ContentPresenter.BorderBrushProperty, button.GetResourceObservable("ThemeBorderMidBrush").ToBinding()),
+                    new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
+                },
+            });
+            if (button is ToggleButton toggle)
+            {
+                toggle.IsCheckedChanged += (_, _) => toggle.ZIndex = toggle.IsChecked is true ? 1 : 0;
+            }
+        }
+
+        // The two borders that meet are drawn one over the other.
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = -1, Margin = new(2, 1), Children = { first, second } };
+    }
+
+    // A toggle that is on. The style is the button's own and sets the part HexIDE's theme paints, so neither the theme's look of a checked button
+    // nor the pointer over it shows instead.
+    private static Style Checked(ContentControl button) => new(on => on.OfType<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>())
+    {
+        Setters =
+        {
+            new Setter(ContentPresenter.BackgroundProperty, Accent.Tint),
+            new Setter(ContentPresenter.BorderBrushProperty, Accent.Line),
+            new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(1)),
+            new Setter(ContentPresenter.ForegroundProperty, button.GetResourceObservable("ThemeForegroundBrush").ToBinding()),
+        },
+    };
+
+    // An icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin. A screen reader passes over it.
+    private static Avalonia.Controls.Shapes.Path Icon(Geometry? shape)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path { Data = shape, Width = ToolIcon.Size, Height = ToolIcon.Size, VerticalAlignment = VerticalAlignment.Center };
+        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        return icon;
+    }
+
+    // The toolbox crossed the width from which it shows names.
+    private void ShowNames()
+    {
+        if (names != layout.ShowsNames)
+        {
+            names = layout.ShowsNames;
+            ShowToolbox();
+        }
+    }
+
     private void ShowToolbox()
     {
+        // A scroll bar would hide half of an icon: the wheel and the keyboard still scroll.
+        tools.VerticalScrollBarVisibility = names ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
         toolbox.Children.Clear();
         classes.Clear();
-        foreach (var group in offered.GroupBy(offer => offer.Group))
+        if (!names)
         {
-            toolbox.Children.Add(Heading(group.Key));
-            foreach (var offer in group)
+            // Without room for a group's heading, every tool shows: nothing could open a folded group.
+            foreach (var offer in offered)
             {
                 toolbox.Children.Add(classes[offer.ClassName] = Tool(offer));
             }
+
+            ShowTool();
+            return;
         }
+
+        foreach (var group in offered.GroupBy(offer => offer.Group))
+        {
+            var classesOf = new FoldingGroup(folds, "toolbox/" + group.Key, group.Key);
+            toolbox.Children.Add(classesOf);
+            foreach (var offer in group)
+            {
+                classesOf.Rows.Children.Add(classes[offer.ClassName] = Tool(offer));
+            }
+        }
+
+        ShowTool();
     }
 
     // A class of the toolbox: a click has the next press on the form draw it, and it can be dragged onto the form.
@@ -225,11 +391,16 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     {
         var button = new ToggleButton
         {
-            Content = offer.Label,
+            Content = ToolContent(offer, names),
+            Padding = new(names ? 6 : 0, 4),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = names ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
+            IsEnabled = designer.CanEdit,
+            MinHeight = ControlSize.Height,
         };
-        ToolTip.SetTip(button, Strings.DesignerToolTip);
+        // What is shown is a panel: the button's name is its class's label still.
+        AutomationProperties.SetName(button, offer.Label);
+        ToolTip.SetTip(button, $"{offer.Label}\n{Strings.DesignerToolTip}");
         button.Click += (_, _) =>
         {
             surface.Pointer.Tool = button.IsChecked is true ? offer.ClassName : null;
@@ -266,6 +437,23 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         return button;
     }
 
+    // A class's icon, and its label where there is room or no icon.
+    private static DockPanel ToolContent(DesignerClass offer, bool named)
+    {
+        var icon = Icon(ToolIcon.Read(offer.Icon, StreamGeometry.Parse));
+        icon.IsVisible = icon.Data is not null || named;
+        var label = new TextBlock
+        {
+            Text = offer.Label,
+            Margin = new(named ? 6 : 0, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            IsVisible = named || icon.Data is null,
+        };
+        DockPanel.SetDock(icon, Dock.Left);
+        return new DockPanel { Children = { icon, label } };
+    }
+
     private static bool Snaps(PointerEventArgs e) => !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
 
     private void ShowTool()
@@ -276,137 +464,100 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         }
     }
 
-    private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeight.Bold, Margin = new(0, 6, 0, 2) };
-
-    private void ShowProperties()
+    private void Rename()
     {
-        if (typing is not null || (ReferenceEquals(listed, designer.Properties) && editable == designer.CanEdit))
+        if (designer.RenameTarget is not var (control, current))
         {
             return;
         }
 
-        listed = designer.Properties;
-        editable = designer.CanEdit;
-        // The keyboard stays on the property it was on, whose editor is a new one.
-        var focused = properties.Children.OfType<Grid>().FirstOrDefault(row => row.IsKeyboardFocusWithin)?.Tag as string;
-        properties.Children.Clear();
-        foreach (var category in listed.GroupBy(property => property.Category))
+        (renamed, renamedOn) = (control, designer.Form);
+        newNameLabel.Text = Strings.DesignerNewName(current);
+        newName.Text = current;
+        renaming.IsVisible = true;
+        // Once the menu it may come from is closed.
+        Dispatcher.UIThread.Post(() =>
         {
-            properties.Children.Add(Heading(category.Key));
-            foreach (var property in category)
+            newName.Focus();
+            newName.SelectAll();
+        });
+    }
+
+    private async void OnNewNameKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Escape)
+        {
+            e.Handled = true;
+            CloseRename();
+        }
+        else if (e.Key is Key.Enter && renamed is { } control)
+        {
+            e.Handled = true;
+            try
             {
-                var row = Row(property);
-                properties.Children.Add(row);
-                if (property.Name == focused)
+                // Open while it is refused: the name can be changed and tried again.
+                if (await designer.RenameAsync(control.Control, newName.Text ?? string.Empty))
                 {
-                    row.Children[1].Focus();
+                    CloseRename();
                 }
             }
-        }
-    }
-
-    private Grid Row(DesignerProperty property)
-    {
-        var name = new TextBlock { Text = property.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var value = editable && !property.IsReadOnly ? Editor(property) : new TextBlock { Text = Label(property), TextTrimming = TextTrimming.CharacterEllipsis };
-        name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
-        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,Auto"), Background = Brushes.Transparent, Children = { name, value } };
-        Grid.SetColumn(value, 1);
-        if (editable && property is { IsReadOnly: false, IsDefault: false, Editor: not DesignerEditor.None })
-        {
-            var (form, of) = (designer.Form, designer.PropertiesOf);
-            var reset = Command("↺", () => SetAsync(form, of, property, null));
-            ToolTip.SetTip(reset, Strings.DesignerReset);
-            row.Children.Add(reset);
-            Grid.SetColumn(reset, 2);
-        }
-
-        if (property.Description.Length > 0)
-        {
-            ToolTip.SetTip(name, property.Description);
-        }
-
-        return row;
-    }
-
-    private Control Editor(DesignerProperty property)
-    {
-        var (form, of) = (designer.Form, designer.PropertiesOf);
-        switch (property.Editor)
-        {
-            case DesignerEditor.None:
-                return new TextBlock { Text = Label(property), TextTrimming = TextTrimming.CharacterEllipsis };
-            case DesignerEditor.YesNo:
-                // Neither yes nor no while the selected controls differ.
-                var check = new CheckBox { IsChecked = bool.TryParse(property.Value, out var yes) ? yes : null };
-                check.IsCheckedChanged += (_, _) =>
-                {
-                    if (check.IsChecked is { } value)
-                    {
-                        _ = SetAsync(form, of, property, value ? bool.TrueString : bool.FalseString);
-                    }
-                };
-                return check;
-            case DesignerEditor.Choice:
-                var choices = new ComboBox
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    ItemsSource = property.Choices,
-                    ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
-                    SelectedItem = property.Choices.FirstOrDefault(choice => choice.Value == property.Value),
-                };
-                choices.SelectionChanged += (_, _) =>
-                {
-                    if (choices.SelectedItem is DesignerChoice choice)
-                    {
-                        _ = SetAsync(form, of, property, choice.Value);
-                    }
-                };
-                return choices;
-            default:
-                return TextEditor(form, of, property);
-        }
-    }
-
-    // Saved by Enter or when the keyboard goes elsewhere; Escape brings the value back.
-    private TextBox TextEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
-    {
-        var original = property.Value ?? string.Empty;
-        var text = new TextBox { Text = original };
-        text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
-        void Save()
-        {
-            if (typing == text)
+            catch (Exception ex)
             {
-                typing = null;
-                _ = SetAsync(form, of, property, text.Text ?? string.Empty);
-                // The list may have waited for this text.
-                Dispatcher.UIThread.Post(ShowProperties);
+                Failures.Record(ex);
             }
         }
-
-        text.LostFocus += (_, _) => Save();
-        text.KeyDown += (_, e) =>
-        {
-            if (e.Key is Key.Enter)
-            {
-                Save();
-                e.Handled = true;
-            }
-            else if (e.Key is Key.Escape)
-            {
-                text.Text = original;
-                e.Handled = true;
-            }
-        };
-        return text;
     }
 
-    // What the user began on another form isn't this one's.
-    private Task SetAsync(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string? value) =>
-        form == designer.Form ? designer.SetAsync(of, property, value) : Task.CompletedTask;
+    private void CloseRename()
+    {
+        // Only from the name box: the keyboard may have gone to the property list since the rename was asked.
+        var here = renaming.IsKeyboardFocusWithin;
+        renaming.IsVisible = false;
+        if (here)
+        {
+            surface.Focus();
+        }
+    }
 
-    // Only ever shown: an editor starts from the value itself.
-    private static string Label(DesignerProperty property) =>
-        property.Display ?? property.Choices.FirstOrDefault(choice => choice.Value == property.Value)?.Label ?? property.Value ?? string.Empty;
+    // The right button, Shift+F10 and the Menu key: the control under the mouse is selected first.
+    private async void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        e.Handled = true;
+        try
+        {
+            var target = surface.Under(e) ?? (e.TryGetPosition(surface, out _) ? designer.FormControl : designer.RenameTarget?.Control);
+            if (target is null || !designer.CanReachCode)
+            {
+                return;
+            }
+
+            surface.Focus();
+            if (!designer.Selected.Contains(target))
+            {
+                await designer.SelectAsync(target.Control is null ? [] : [target]);
+            }
+
+            var rename = new MenuItem { Header = Strings.DesignerRename, InputGesture = new KeyGesture(Key.F2) };
+            rename.Click += (_, _) => Rename();
+            new MenuFlyout { Items = { rename } }.ShowAt(surface, showAtPointer: true);
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+        }
+    }
+
+    // A key of the form: it does nothing while the keyboard is elsewhere, in the property list above all.
+    private sealed class OnTheForm(Control form, Action invoke) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public bool CanExecute(object? parameter) => form.IsFocused;
+
+        public void Execute(object? parameter) => invoke();
+    }
 }

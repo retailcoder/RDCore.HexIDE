@@ -205,6 +205,8 @@ try {
         Copy-Item $file.FullName $target
     }
     Copy-Item $logo (Join-Path $layout $logoPath)
+    # The notices of what the add-in carries from others travel with it.
+    Copy-Item (Join-Path $repository 'NOTICE.md') (Join-Path $layout 'NOTICE.md')
 
     $assembly = Join-Path $layout $entry
     $id = Get-PackAddinId $assembly

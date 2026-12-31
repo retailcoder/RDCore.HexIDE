@@ -1,4 +1,5 @@
 using System.Reflection;
+using RDCore.HexIDE.Designer;
 using RDCore.PlatformInstaller;
 using RDCore.PlatformInstaller.Tests;
 using RDCore.SDK.Client;
@@ -44,5 +45,33 @@ public sealed class AddinSettingsTests : IDisposable
         File.WriteAllText(path, "{ not json");
         Assert.AreEqual(new AddinSettings(), AddinSettings.Load(path));
         Assert.AreEqual(new AddinSettings(), AddinSettings.Load(path + ".missing"));
+    }
+
+    // Real files, so out of the pull request's run.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public void The_folded_groups_are_kept_in_the_settings_file_beside_what_it_holds()
+    {
+        File.WriteAllText(path, """{ "developmentFeed": "C:/feed" }""");
+
+        AddinSettings.SaveFoldedGroups(path, ["property/Font", "toolbox/Data"]);
+
+        var settings = AddinSettings.Load(path);
+        Assert.AreEqual("C:/feed", settings.DevelopmentFeed);
+        CollectionAssert.AreEqual(new[] { "property/Font", "toolbox/Data" }, settings.FoldedGroups?.ToArray());
+    }
+
+    [TestMethod]
+    [TestCategory("Slow")]
+    public void The_designer_s_panels_are_saved_beside_the_other_settings_and_read_back()
+    {
+        File.WriteAllText(path, """{ "developmentFeed": "C:/feed" }""");
+        var panels = new PanelSettings { Toolbox = 60, Properties = 300.5, Tab = "Events", Form = "C:/boats/Boats.rdform" };
+
+        AddinSettings.SaveDesignerPanels(path, panels);
+
+        var settings = AddinSettings.Load(path);
+        Assert.AreEqual("C:/feed", settings.DevelopmentFeed);
+        Assert.AreEqual(panels, settings.DesignerPanels);
     }
 }

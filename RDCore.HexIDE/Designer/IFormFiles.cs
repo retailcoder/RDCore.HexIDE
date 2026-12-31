@@ -19,6 +19,25 @@ internal interface IFormFiles
     void Write(string path, byte[] bytes);
 
     /// <summary>
+    /// Writes a new file whole. It never writes over one that is there, and a failure leaves none.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="bytes">What it will hold.</param>
+    void Create(string path, byte[] bytes);
+
+    /// <summary>
+    /// Deletes a file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    void Delete(string path);
+
+    /// <summary>
+    /// Whether there is a file.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    bool Exists(string path);
+
+    /// <summary>
     /// A file's size and time, empty when it has none: it differs once the file was written. It doesn't throw.
     /// </summary>
     /// <param name="path">The file.</param>
@@ -34,14 +53,25 @@ internal sealed class FormFiles : IFormFiles
     public byte[] Read(string path) => File.ReadAllBytes(path);
 
     /// <inheritdoc/>
-    public void Write(string path, byte[] bytes)
+    public void Write(string path, byte[] bytes) => Put(path, bytes, overwrite: true);
+
+    /// <inheritdoc/>
+    public void Create(string path, byte[] bytes) => Put(path, bytes, overwrite: false);
+
+    /// <inheritdoc/>
+    public void Delete(string path) => File.Delete(path);
+
+    /// <inheritdoc/>
+    public bool Exists(string path) => File.Exists(path);
+
+    private static void Put(string path, byte[] bytes, bool overwrite)
     {
         // Written beside the file, then put in its place, so a full disk or a crash never leaves half a form.
         var written = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             File.WriteAllBytes(written, bytes);
-            File.Move(written, path, overwrite: true);
+            File.Move(written, path, overwrite);
         }
         catch
         {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using HexIDE.Addins;
 using HexIDE.Lsp;
 using NSubstitute;
+using RDCore.HexIDE.Designer;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.HexIDE.Server;
@@ -12,6 +13,7 @@ using RDCore.SDK.Client;
 using RDCore.SDK.Platform;
 using RDCore.SDK.Semantics.Refactoring;
 using RDCore.UnitTesting.Protocol;
+using StreamJsonRpc;
 
 namespace RDCore.HexIDE.Tests;
 
@@ -165,6 +167,36 @@ public sealed class RDCoreServerTests : IDisposable
         Assert.IsNull(server.Connection);
     }
 
+    // No server runs before a module is opened. The one that starts answers the designer's version with initialize, which an add-in doesn't see: it
+    // has the request for a new form, or it hasn't.
+    [TestMethod]
+    [DataRow("answers", true)]
+    [DataRow("refuses", true)]
+    [DataRow("lacks", false)]
+    public async Task New_Form_can_be_chosen_while_a_project_is_open_unless_its_server_lacks_it(string newForm, bool offered)
+    {
+        using var server = Server(BuiltPlatform());
+        Assert.IsFalse(server.MakesForms);
+        await server.ProjectLoadedAsync(ProjectFile());
+        var unknown = await StandInDesigner.UnknownAsync(RDCorePlatformProtocol.DesignerNewForm);
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        connection.IsRunning.Returns(true);
+        if (newForm != "answers")
+        {
+            connection.RequestAsync(RDCorePlatformProtocol.DesignerNewForm, Arg.Any<JsonElement?>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromException<JsonElement?>(newForm == "lacks" ? unknown : new RemoteInvocationException("no folder", -32000, errorData: null)));
+        }
+
+        Assert.IsTrue(server.MakesForms, "before the server has started");
+        Assert.IsNull(server.Designer, "HexIDE says the server runs before the add-in has its connection");
+        await registered!.AfterStart!(connection, TestContext.CancellationToken);
+
+        Assert.IsNotNull(server.Designer);
+        Assert.AreEqual(offered, server.MakesForms);
+        server.ProjectUnloaded(ProjectFile());
+        Assert.IsFalse(server.MakesForms);
+    }
+
     [TestMethod]
     public async Task After_each_start_the_add_in_says_hello_to_the_platform_over_HexIDE_s_connection()
     {
@@ -185,8 +217,15 @@ public sealed class RDCoreServerTests : IDisposable
         using var server = Server(BuiltPlatform());
         await server.ProjectLoadedAsync(ProjectFile());
         JsonElement? hello = null;
-        connection.RequestAsync(RDCorePlatformProtocol.PlatformInitialize, Arg.Do<JsonElement?>(sent => hello = sent?.Clone()), default, default)
-            .ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(call =>
+        {
+            if (call.ArgAt<string>(0) == RDCorePlatformProtocol.PlatformInitialize)
+            {
+                hello = call.ArgAt<JsonElement?>(1)?.Clone();
+            }
+
+            return JsonDocument.Parse("{}").RootElement;
+        });
         JsonElement? stored = null;
         connection.SetSettingsAsync(Arg.Do<JsonElement>(settings => stored = settings.Clone()), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
@@ -291,6 +330,33 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(1, prompts.Told.Count);
         host.DidNotReceiveWithAnyArgs().RegisterLanguageServer(default!);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
+    }
+
+    // What New Form says at once, rather than wait for a server that isn't coming.
+    [TestMethod]
+    [TestCategory("Slow")]
+    public async Task A_start_that_fails_is_noted_until_one_succeeds()
+    {
+        var root = BuiltPlatform();
+        using var server = Server(root);
+        await server.ProjectLoadedAsync(ProjectFile());
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
+
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(Task.FromException<JsonElement?>(new IOException("gone")));
+        await Assert.ThrowsAsync<Exception>(() => registered!.AfterStart!(connection, TestContext.CancellationToken));
+        Assert.AreEqual(ServerOutlook.FailedToStart, server.Outlook, "the hello failed");
+
+        connection.RequestAsync(default!, default, default, default).ReturnsForAnyArgs(JsonDocument.Parse("{}").RootElement);
+        await registered!.AfterStart!(connection, TestContext.CancellationToken);
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
+
+        Directory.Delete(Path.Combine(root, "RDCore.LanguageServer"), recursive: true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => registered!.BeforeLaunch!(TestContext.CancellationToken));
+        Assert.AreEqual(ServerOutlook.FailedToStart, server.Outlook, "the gate before the launch failed");
+
+        server.ProjectUnloaded(ProjectFile());
+        Assert.AreEqual(ServerOutlook.Coming, server.Outlook);
     }
 
     [TestMethod]
@@ -371,6 +437,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(1, prompts.Asked.Count);
         host.DidNotReceiveWithAnyArgs().RegisterLanguageServer(default!);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     [TestMethod]
@@ -383,6 +450,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(Strings.ServerNotRegistered("the id is taken"), prompts.Told.Single());
         Assert.IsNull(server.Connection);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     [TestMethod]
@@ -395,6 +463,7 @@ public sealed class RDCoreServerTests : IDisposable
 
         Assert.AreEqual(Strings.ServerNotSetUp(Strings.AddinIncomplete("OmniSharp.Extensions.LanguageProtocol")), prompts.Told.Single());
         Assert.IsNull(server.Connection);
+        Assert.AreEqual(ServerOutlook.NotSetUp, server.Outlook);
     }
 
     // Only Windows keeps a file that is open from being deleted, which is how this sees the lease.

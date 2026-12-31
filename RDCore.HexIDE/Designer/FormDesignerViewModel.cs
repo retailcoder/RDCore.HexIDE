@@ -46,13 +46,19 @@ internal sealed record FormItem(string Name, string ModulePath, string? Project)
 /// <param name="host">HexIDE: its projects and its code windows.</param>
 /// <param name="client">The designer's requests while the language server runs; null while it doesn't.</param>
 /// <param name="files">The forms' files.</param>
-internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files) : IDisposable
+/// <param name="reload">Has HexIDE read modules that were written again.</param>
+/// <param name="delay">Waits, between two looks at what HexIDE has read again.</param>
+/// <param name="refreshProjects">Has HexIDE read the projects' files again.</param>
+/// <param name="panels">Keeps which form is shown, for the next session.</param>
+internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatformClient?> client, IFormFiles files,
+    Action<IReadOnlySet<string>> reload, Func<TimeSpan, Task> delay, Action? refreshProjects = null,
+    PanelLayout? panels = null) : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly EditHistory history = new();
     private readonly Dictionary<DesignerControlName, int> pages = [];
     private CancellationTokenSource form = new();
-    private FormDocument? document;
+    private ProjectText? document;
 
     // The file as the last look at it found it; empty makes the next look read it.
     private string stamp = string.Empty;
@@ -65,6 +71,9 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     private RDCorePlatformClient? toolboxOf;
     private RDCorePlatformClient? showsOnly;
     private string? lastFront;
+
+    // Whether a form has been shown since HexIDE started: one that is closed since leaves the window empty.
+    private bool hasShown;
     private double scale = 1;
     private int actions;
     private int reading;
@@ -75,6 +84,12 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     public int Reading => reading;
 
     private int selection;
+    private readonly OpenModules modules = new(host, files.Read);
+    private readonly Dictionary<string, string> renames = [];
+
+    // HexIDE rereads a module on later turns of its UI thread.
+    private const int Looks = 50;
+    private static readonly TimeSpan Between = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     /// Anything the window shows changed.
@@ -112,6 +127,11 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     public IReadOnlyList<DesignerProperty> Properties { get; private set; } = [];
 
     /// <summary>
+    /// The same properties by name, whatever their categories.
+    /// </summary>
+    public IReadOnlyList<DesignerProperty> PropertiesByName => [.. Properties.OrderBy(property => property.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     /// The controls <see cref="Properties"/> are of; none for the form.
     /// </summary>
     public IReadOnlyList<DesignerControlName> PropertiesOf { get; private set; } = [];
@@ -127,9 +147,28 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     public string Status { get; private set; } = string.Empty;
 
     /// <summary>
+    /// What is under way, which the window shows in place of <see cref="Status"/> until it is over; null when nothing is.
+    /// </summary>
+    public string? UnderWay
+    {
+        get;
+        set
+        {
+            field = value;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// Whether the language server makes changes too, or only shows the form.
     /// </summary>
     public bool CanEdit => document is not null && client() is { } server && server == toolboxOf;
+
+    /// <summary>
+    /// Whether the window has the toolbox: a form is chosen and its server gave one. It stays while the next form opens, so that nothing moves
+    /// under the mouse; its tools add only while <see cref="CanEdit"/>.
+    /// </summary>
+    public bool ShowsToolbox => Form is not null && client() is { } server && server == toolboxOf;
 
     /// <summary>
     /// Whether an action of this window can be undone.
@@ -142,12 +181,16 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     public bool CanRedo => CanEdit && history.CanRedo;
 
     /// <summary>
-    /// The user asked for the designer: the form whose code is in front, or the one already shown, or the first of the open projects.
+    /// The user asked for the designer: the form whose code is in front, or the one already shown, or the last session's, or the first of the open
+    /// projects.
     /// </summary>
-    public Task OpenAsync()
+    /// <param name="bringForward">Brings the window to the front: at once, and again when a code window had to be opened.</param>
+    public Task OpenAsync(Action? bringForward = null)
     {
         ReadForms();
         var front = Front();
+        // The code in front is known: the window takes its place.
+        bringForward?.Invoke();
         lastFront = front?.ModulePath ?? lastFront;
         if (Status.Length > 0)
         {
@@ -155,9 +198,9 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             drawnBy = null;
         }
 
-        if ((front ?? Form ?? Forms.FirstOrDefault()) is { } shown)
+        if ((front ?? Form ?? LastOrFirst()) is { } shown)
         {
-            return ShowAsync(shown);
+            return ShowAsync(shown, bringForward);
         }
 
         Say(Strings.DesignerNoForm);
@@ -168,12 +211,16 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     /// Shows a form, unless it is the one shown.
     /// </summary>
     /// <param name="shown">One of <see cref="Forms"/>.</param>
-    public async Task ShowAsync(FormItem shown)
+    /// <param name="bringForward">Brings the window to the front, after a code window was opened.</param>
+    public async Task ShowAsync(FormItem shown, Action? bringForward = null)
     {
         if (shown != Form)
         {
             Reset(shown);
-            await StartServerAsync(shown);
+            if (await StartServerAsync(shown))
+            {
+                bringForward?.Invoke();
+            }
         }
 
         await LookAsync();
@@ -185,6 +232,13 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     /// </summary>
     public async Task LookAsync()
     {
+        // An action or an earlier look is under way: the next look is soon enough. While HexIDE rereads a module an action wrote, the project
+        // doesn't list it.
+        if (gate.CurrentCount == 0)
+        {
+            return;
+        }
+
         ReadForms();
         if (Form is not null && !Forms.Contains(Form))
         {
@@ -201,6 +255,19 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             }
         }
 
+        if (Form is null && !hasShown)
+        {
+            // HexIDE opened the window by itself, as the last session left it.
+            if (LastOrFirst() is { } again)
+            {
+                Reset(again);
+            }
+            else if (Status.Length == 0)
+            {
+                Say(Strings.DesignerNoForm);
+            }
+        }
+
         if (Form is not { } shown)
         {
             return;
@@ -213,7 +280,6 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             return;
         }
 
-        // An action or an earlier look is under way: the next look is soon enough.
         if (!gate.Wait(0))
         {
             return;
@@ -231,6 +297,8 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             {
                 await ReadToolboxAsync(server, token);
             }
+
+            await FollowCodeAsync(shown, token);
         });
     }
 
@@ -273,7 +341,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     {
         Selected = controls;
         Changed?.Invoke();
-        return ReadPropertiesAsync(form.Token);
+        return Task.WhenAll(ReadPropertiesAsync(form.Token), ReadEventsAsync(form.Token));
     }
 
     /// <summary>
@@ -424,106 +492,212 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         });
 
     /// <summary>
-    /// Undoes this window's last action.
+    /// The control a rename is for, the one selected or the form, and its name; null while several are selected or nothing renames. The
+    /// property list may not have caught up with the selection: it has no say.
     /// </summary>
-    public Task UndoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
-        history.CanUndo ? new Change(history.Earlier, null, () => history.Undid(current.Text)) : null));
+    public (DesignerControl Control, string Name)? RenameTarget =>
+        CanReachCode && Selected switch { [] => FormControl, [var one] => one, _ => null } is { } control
+            ? (control, control.Control?.Name ?? Form?.Name ?? string.Empty)
+            : null;
 
-    /// <summary>
-    /// Does the last undone action again.
-    /// </summary>
-    public Task RedoAsync() => ChangeAsync((_, current, _) => Task.FromResult<Change?>(
-        history.CanRedo ? new Change(history.Later, null, () => history.Redid(current.Text)) : null));
-
-    /// <summary>
-    /// Shows the code that answers a control's usual event, or the form's, written first when there is none.
-    /// </summary>
-    /// <param name="control">The control; null for the form.</param>
-    public async Task GoToHandlerAsync(DesignerControl? control)
+    // A control as it is named now: what was listed, drawn or held by a drag before a rename still means the control. Asked once the actions
+    // before have ended, as a rename under way is one of them.
+    internal DesignerControlName Current(DesignerControlName name)
     {
-        if (Form is not { } shown || !CanEdit || client() is not { } server)
+        for (var steps = 0; steps < renames.Count && Find(name) is null && renames.TryGetValue(name.Name, out var next); steps++)
         {
-            return;
+            name = name with { Name = next };
         }
 
-        await WithGateAsync(async token =>
-        {
-            if (await DropIfChangedAsync(shown, token))
-            {
-                return;
-            }
-
-            DesignerHandlerResult handler;
-            try
-            {
-                handler = await server.DesignerHandlerAsync(
-                    new DesignerHandlerParams { Uri = new Uri(document!.Path), Text = document.Text, Control = control?.Control }, token);
-            }
-            catch (RemoteMethodNotFoundException)
-            {
-                // A server may make changes and not know the event procedures: a double-click does nothing then.
-                return;
-            }
-
-            if (handler.Problem is { } problem)
-            {
-                Say(problem);
-                return;
-            }
-
-            foreach (var (uri, edits) in handler.Edit?.Changes ?? new Dictionary<string, IReadOnlyList<RefactorTextEdit>>())
-            {
-                if (!Uri.TryCreate(uri, UriKind.Absolute, out var changed) || ModuleAt(changed) is not { } module)
-                {
-                    Say(Strings.DesignerCannotOpenCode(shown.Name));
-                    return;
-                }
-
-                // HexIDE counts lines and columns from 1.
-                var applied = await host.Editor.TryApplyEdits(module.FileName, [.. edits.Select(edit => new AddinTextEdit(
-                    edit.Range.Start.Line + 1, edit.Range.Start.Character + 1, edit.Range.End.Line + 1, edit.Range.End.Character + 1, edit.NewText))],
-                    module.Project);
-                // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
-                await Task.Yield();
-                if (!applied.Succeeded)
-                {
-                    Say(Strings.DesignerCannotOpenCode(shown.Name));
-                    return;
-                }
-            }
-
-            if (handler.Uri is { } at && handler.Position is { } position)
-            {
-                var shownCode = ModuleAt(at) is { } module
-                    && (await host.Editor.TryNavigateTo(module.FileName, position.Line + 1, position.Character + 1, module.Project)).Succeeded;
-                await Task.Yield();
-                Say(shownCode ? string.Empty : Strings.DesignerCannotOpenCode(shown.Name));
-            }
-        });
+        return name;
     }
 
-    private Task ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
+    // The renamed control is the same control: selected still, and the property list's still.
+    private void Renamed(DesignerControlName from, DesignerControlName to)
     {
+        renames.Remove(to.Name);
+        renames[from.Name] = to.Name;
+        DesignerControlName Named(DesignerControlName name) => name.Name == from.Name ? name with { Name = to.Name } : name;
+        // What is inside it still is: the rename's picture isn't drawn while another action waits.
+        DesignerControl Same(DesignerControl control) => control with
+        {
+            Control = control.Control is { } name ? Named(name) : null,
+            Parent = control.Parent is { } parent ? Named(parent) : null,
+        };
+        foreach (var (name, page) in pages.Where(page => page.Key.Name == from.Name).ToList())
+        {
+            pages.Remove(name);
+            pages[Named(name)] = page;
+        }
+
+        Controls = [.. Controls.Select(Same)];
+        Selected = [.. Selected.Select(Same)];
+        PropertiesOf = [.. PropertiesOf.Select(Named)];
+    }
+
+    /// <summary>
+    /// Whether changing a property renames: the Name of one control or of the form, with a server that renames.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public bool Renames(DesignerProperty property) => property.Name == "Name" && CanReachCode && PropertiesOf.Count <= 1;
+
+    /// <summary>
+    /// Sets a property as the property list had it when the user began; a Name renames. False when the rename was refused.
+    /// </summary>
+    /// <param name="on">The form it was listed for: nothing is done once another is shown.</param>
+    /// <param name="controls">The controls it was listed for; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="value">The value, or null for the default.</param>
+    public async Task<bool> SetPropertyAsync(FormItem? on, IReadOnlyList<DesignerControlName> controls, DesignerProperty property, string? value)
+    {
+        if (on != Form)
+        {
+            return true;
+        }
+
+        if (Renames(property))
+        {
+            return await RenameAsync(controls is [var one] ? one : null, value ?? string.Empty);
+        }
+
+        await SetAsync(controls, property, value);
+        return true;
+    }
+
+    /// <summary>
+    /// Asks for a font and sets it.
+    /// </summary>
+    /// <param name="on">The form the property was listed for: nothing is set once another is shown.</param>
+    /// <param name="controls">The controls it was listed for; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="ask">Asks, from the font the property has; null when the user cancels.</param>
+    public async Task ChooseFontAsync(FormItem? on, IReadOnlyList<DesignerControlName> controls, DesignerProperty property,
+        Func<DesignerFont?, Task<DesignerFont?>> ask)
+    {
+        if (await ask(property.Font) is { } font && on == Form)
+        {
+            await SetFontAsync(controls, property, font);
+        }
+    }
+
+    /// <summary>
+    /// Sets a font of controls, or of the form: the whole of it, of which the server writes what the document needs.
+    /// </summary>
+    /// <param name="controls">The controls, as <see cref="PropertiesOf"/> had them when the user began; none for the form.</param>
+    /// <param name="property">The property.</param>
+    /// <param name="font">The font.</param>
+    public Task SetFontAsync(IReadOnlyList<DesignerControlName> controls, DesignerProperty property, DesignerFont font) => property.IsReadOnly || font == property.Font
+        ? Task.CompletedTask
+        : ActAsync(new DesignerAction { Kind = DesignerActionKind.Set, Controls = controls, Property = property.Name, Font = font });
+
+    /// <summary>
+    /// Whether the picture shows the tab order.
+    /// </summary>
+    public bool ShowsTabOrder
+    {
+        get;
+        set
+        {
+            field = value;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The controls the Tab key stops at, each with its place in the order, while the tab order shows.
+    /// </summary>
+    public IReadOnlyList<DesignerControl> TabStops => ShowsTabOrder && CanReachCode
+        ? [.. Controls.Where(control => control is { IsShown: true, IsTabStop: true, TabIndex: not null })]
+        : [];
+
+    private Task<bool> ActAsync(DesignerAction action) => ChangeAsync(async (server, current, token) =>
+    {
+        action = action with
+        {
+            Controls = [.. action.Controls.Select(Current)],
+            Moves = [.. action.Moves.Select(move => move.Control is { } moved ? move with { Control = Current(moved) } : move)],
+            Container = action.Container is { } container ? Current(container) : null,
+        };
         var answer = await server.DesignerEditAsync(new DesignerEditParams { Uri = new Uri(current.Path), Text = current.Text, Action = action }, token);
         if (answer.Problem is { } problem)
         {
             throw new RefusedException(problem);
         }
 
-        return answer.Edits.Count == 0
-            ? null
-            : new Change(RefactorTextEdit.Apply(current.Text, answer.Edits), answer.Select, () => history.Did(current.Text));
+        if (answer.Edits.Count == 0)
+        {
+            return null;
+        }
+
+        FileChange[] made = [new(current.Path, current.Bytes, current.With(answer.Edits).Bytes)];
+        return new Change(made, answer.Select, () => history.Did(made));
     });
 
-    // A change of the form's text, saved at once. It is dropped when the file changed since the user saw it.
-    private async Task ChangeAsync(Func<RDCorePlatformClient, FormDocument, CancellationToken, Task<Change?>> change)
+    /// <summary>
+    /// Shows a form that was just made, with its making as the first action of its history, so Undo deletes it.
+    /// </summary>
+    /// <param name="modulePath">The new form's module, which an open project lists.</param>
+    /// <param name="made">The files that were created.</param>
+    public async Task OpenNewAsync(string modulePath, IReadOnlyList<FileChange> made)
     {
-        if (Form is not { } shown || !CanEdit || client() is not { } server)
+        ReadForms();
+        if (Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, modulePath)) is not { } created)
         {
             return;
         }
 
+        // The code that is in front now doesn't take the window from the new form.
+        lastFront = Front()?.ModulePath ?? lastFront;
+        await ShowAsync(created);
+        await WithGateAsync(async token =>
+        {
+            if (Form == created)
+            {
+                // Read first: reading a form for the first time starts its history over.
+                await ReadIfChangedAsync(created, token);
+                history.Did(made);
+                Changed?.Invoke();
+            }
+        });
+    }
+
+    // Tells the language server that an Undo deleted a new form's files, and leaves the form.
+    private async Task ForgetFormAsync(RDCorePlatformClient server, FormItem shown, IReadOnlyList<string> deleted)
+    {
+        string? problem;
+        try
+        {
+            problem = (await server.DesignerFilesAsync(
+                new DesignerFilesParams { Deleted = [.. deleted.Select(path => new Uri(path))] }, CancellationToken.None)).Problem;
+        }
+        catch (Exception ex)
+        {
+            problem = ReasonOf(ex);
+        }
+
+        refreshProjects?.Invoke();
+        if (Form == shown)
+        {
+            Reset(null);
+            lastFront = Front()?.ModulePath ?? lastFront;
+        }
+
+        if (problem is not null)
+        {
+            Say(Strings.NewFormStillListed(problem));
+        }
+    }
+
+    // A change of the form's files, saved at once; whether it was. It is dropped when the form changed since the user saw it.
+    private async Task<bool> ChangeAsync(Func<RDCorePlatformClient, ProjectText, CancellationToken, Task<Change?>> change)
+    {
+        if (Form is not { } shown || !CanEdit || client() is not { } server)
+        {
+            return false;
+        }
+
         var seen = reading;
+        var saved = false;
         actions++;
         try
         {
@@ -546,9 +720,20 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
                 {
                     if (await change(server, document!, token) is { } made)
                     {
-                        if (!await SaveAsync(document!.With(made.Text), token))
+                        if (!await WriteAsync(made.Files, token, made.Deleted))
                         {
-                            await DropIfChangedAsync(shown, token);
+                            if (!await DropIfChangedAsync(shown, token))
+                            {
+                                Say(Strings.DesignerCodeChanged);
+                            }
+
+                            return;
+                        }
+
+                        saved = true;
+                        // The form is gone, with its history.
+                        if (made.Deleted is not null)
+                        {
                             return;
                         }
 
@@ -580,33 +765,56 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         {
             actions--;
         }
-    }
-
-    // Saves the document unless the file isn't what was read any more.
-    private async Task<bool> SaveAsync(FormDocument changed, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var read = document!;
-        var saved = await Task.Run(() =>
-        {
-            if (!read.IsSameAs(files.Read(read.Path)))
-            {
-                return false;
-            }
-
-            files.Write(read.Path, changed.Bytes);
-            return true;
-        }, CancellationToken.None);
-        // Another form may have been shown while the file was written: this one is saved, and is no longer this window's.
-        token.ThrowIfCancellationRequested();
-        stamp = string.Empty;
-        if (saved)
-        {
-            document = changed;
-        }
 
         return saved;
     }
+
+    // Writes the files of an action, all of them or none; false when one isn't what the action was made on. HexIDE rereads the modules written.
+    // An action that deletes runs what tells of it, whatever has been shown meanwhile.
+    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token, Func<Task>? deleted = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var written = await Task.Run(() => FileChanges.Write(files, changes), CancellationToken.None);
+        if (written && deleted is not null)
+        {
+            await deleted();
+            return true;
+        }
+
+        if (written)
+        {
+            var code = changes.Select(change => change.Path).Where(path => !IsDocument(path)).ToHashSet(WorkspacePaths.Comparer);
+            if (code.Count > 0)
+            {
+                var listed = Listed(code).Count;
+                reload(code);
+                for (var look = 0; look < Looks && !token.IsCancellationRequested && !await HasRereadAsync(code, listed); look++)
+                {
+                    await delay(Between);
+                }
+
+                // A window the reread closed brings another to the front: the designer stays on its form.
+                lastFront = Front()?.ModulePath ?? lastFront;
+            }
+        }
+
+        // Another form may have been shown while the files were written: they are saved, and are no longer this window's.
+        token.ThrowIfCancellationRequested();
+        stamp = string.Empty;
+        if (written && changes.FirstOrDefault(change => IsDocument(change.Path)) is { } drawn)
+        {
+            document = ProjectText.From(drawn.Path, drawn.After!);
+        }
+
+        return written;
+    }
+
+    // Whether HexIDE lists modules that were written as often as it did, each with the text of its file.
+    private async Task<bool> HasRereadAsync(IReadOnlyCollection<string> code, int listed) =>
+        Listed(code).Count >= listed && (await UnsavedAsync(code)).Count == 0;
+
+    // Whether a path is the document of the form shown, as against a module.
+    private bool IsDocument(string path) => Form is { } shown && WorkspacePaths.Comparer.Equals(path, shown.DocumentPath);
 
     // The form is read and shown again when its file isn't what was read, and the action that found it so is dropped.
     private async Task<bool> DropIfChangedAsync(FormItem shown, CancellationToken token)
@@ -644,9 +852,10 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             return false;
         }
 
-        document = FormDocument.From(shown.DocumentPath, bytes);
+        document = ProjectText.From(shown.DocumentPath, bytes);
         stamp = now;
         history.Clear();
+        renames.Clear();
         reading++;
         return true;
     }
@@ -686,6 +895,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
             ? Strings.DesignerError(answer.Errors[0].Range.Start.Line + 1, answer.Errors[0].Message)
             : string.Empty));
         await ReadPropertiesAsync(token);
+        await ReadEventsAsync(token);
     }
 
     // A server that doesn't know the toolbox makes no changes: the window shows the form, and that is all.
@@ -781,15 +991,24 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         form.Cancel();
         form = new CancellationTokenSource();
         Form = shown;
+        if (shown is not null)
+        {
+            hasShown = true;
+            panels?.Form = shown.ModulePath;
+        }
+
+        (codeSeen, codeMoved) = (null, false);
         document = null;
         drawnBy = null;
         stamp = string.Empty;
         history.Clear();
+        renames.Clear();
         pages.Clear();
         Picture = null;
         Controls = [];
         Selected = [];
         Properties = [];
+        Events = [];
         Say(string.Empty);
     }
 
@@ -804,21 +1023,27 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         }
     }
 
+    private FormItem? LastOrFirst() =>
+        Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, panels?.Form ?? string.Empty)) ?? Forms.FirstOrDefault();
+
     private FormItem? Front() => host.Editor.GetActiveDocument()?.FilePath is { } path && IsForm(path)
         ? Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, path))
         : null;
 
     private static bool IsForm(string path) => string.Equals(Path.GetExtension(path), ProjectModuleKinds.RDFormsModuleExtension, StringComparison.OrdinalIgnoreCase);
 
-    // HexIDE starts a language server with the first document it serves: a form picked before any code was opened has its own opened.
-    private async Task StartServerAsync(FormItem shown)
+    // HexIDE starts a language server with the first document it serves: a form picked before any code was opened has its own opened; whether it was.
+    private async Task<bool> StartServerAsync(FormItem shown)
     {
         if (client() is null && host.Editor.GetActiveDocument() is null)
         {
             await host.Editor.TryNavigateTo(shown.Name, 1, 1, shown.Project);
             // HexIDE may answer while it holds its dispatcher's lock: the rest is a job of its own.
             await Task.Yield();
+            return true;
         }
+
+        return false;
     }
 
     private AddinFileInfo? ModuleAt(Uri uri) => host.Project.GetProjects().SelectMany(project => project.Files)
@@ -853,7 +1078,7 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
         Changed?.Invoke();
     }
 
-    private static string ReasonOf(Exception failure) => failure switch
+    internal static string ReasonOf(Exception failure) => failure switch
     {
         RefusedException => failure.Message,
         RemoteMethodNotFoundException => Strings.DesignerNotSupported,
@@ -868,8 +1093,12 @@ internal sealed class FormDesignerViewModel(IHexIdeHost host, Func<RDCorePlatfor
     /// <inheritdoc/>
     public void Dispose() => form.Cancel();
 
-    // A form's text once it changed, the controls to select then, and what the history does once it is saved.
-    private sealed record Change(string Text, IReadOnlyList<DesignerControlName>? Select, Action Saved);
+    // The files an action writes, the controls to select then, and what the history does once they are saved.
+    private sealed record Change(IReadOnlyList<FileChange> Files, IReadOnlyList<DesignerControlName>? Select, Action Saved)
+    {
+        // Set when the action deletes the form: what tells of it, in place of Saved and the new picture.
+        public Func<Task>? Deleted { get; init; }
+    }
 
     // The language server refused an action, and says why in the user's language.
     private sealed class RefusedException(string problem) : Exception(problem);
