@@ -502,7 +502,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     // A control as it is named now: what was listed, drawn or held by a drag before a rename still means the control. Asked once the actions
     // before have ended, as a rename under way is one of them.
-    private DesignerControlName Current(DesignerControlName name)
+    internal DesignerControlName Current(DesignerControlName name)
     {
         for (var steps = 0; steps < renames.Count && Find(name) is null && renames.TryGetValue(name.Name, out var next); steps++)
         {

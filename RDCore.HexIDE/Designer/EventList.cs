@@ -21,6 +21,8 @@ internal sealed class EventList : DockPanel
     private readonly FormDesignerViewModel designer;
     private readonly TextBlock note = new() { Margin = new(6, 4), TextWrapping = TextWrapping.Wrap };
     private readonly ListBox list = new() { BorderThickness = new(0) };
+    // The rows by the event's name, which stay from one answer to the next.
+    private Dictionary<string, ListBoxItem> rows = [];
     private IReadOnlyList<DesignerEvent> listed = [];
 
     /// <param name="designer">The designer.</param>
@@ -79,30 +81,26 @@ internal sealed class EventList : DockPanel
 
         listed = events;
         var (picked, focused) = (Picked, list.IsKeyboardFocusWithin);
-        list.Items.Clear();
+        var before = rows;
+        rows = events.ToDictionary(offered => offered.Name, offered => before.GetValueOrDefault(offered.Name) ?? Row(offered.Name));
         foreach (var offered in events)
         {
-            list.Items.Add(Row(offered));
+            Show(rows[offered.Name], offered);
         }
 
-        list.SelectedItem = list.Items.OfType<ListBoxItem>().FirstOrDefault(row => row.Tag as string == picked);
-        if (focused)
+        Keep.Only(list.Items, [.. events.Select(offered => rows[offered.Name])]);
+        list.SelectedItem = picked is null ? null : rows.GetValueOrDefault(picked);
+        // The row that had the keyboard is gone.
+        if (focused && !list.IsKeyboardFocusWithin)
         {
             list.UpdateLayout();
             (list.SelectedItem as ListBoxItem)?.Focus();
         }
     }
 
-    private ListBoxItem Row(DesignerEvent offered)
+    private ListBoxItem Row(string name)
     {
-        var name = new TextBlock
-        {
-            Text = offered.IsDefault ? Strings.DesignerDefaultEvent(offered.Name) : offered.Name,
-            FontWeight = offered.IsHandled ? FontWeight.Bold : FontWeight.Normal,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var action = offered.IsHandled ? Strings.DesignerGoToEvent(offered.Name) : Strings.DesignerWriteEvent(offered.Name);
+        var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         var go = new Button
         {
             Content = "…",
@@ -113,20 +111,31 @@ internal sealed class EventList : DockPanel
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(go, action);
-        ToolTip.SetTip(go, action);
-        go.Click += (_, _) => GoTo(offered.Name);
+        go.Click += (_, _) => GoTo(name);
         SetDock(go, Dock.Right);
-        var row = new ListBoxItem
+        return new ListBoxItem
         {
-            Tag = offered.Name,
+            Tag = name,
             Padding = new(4, ControlSize.RowGap / 2),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = new DockPanel { Children = { go, name } },
+            Content = new DockPanel { Children = { go, text } },
         };
+    }
+
+    private static void Show(ListBoxItem row, DesignerEvent offered)
+    {
+        if (row.Content is not DockPanel { Children: [Button go, TextBlock text] })
+        {
+            return;
+        }
+
+        text.Text = offered.IsDefault ? Strings.DesignerDefaultEvent(offered.Name) : offered.Name;
+        text.FontWeight = offered.IsHandled ? FontWeight.Bold : FontWeight.Normal;
+        var action = offered.IsHandled ? Strings.DesignerGoToEvent(offered.Name) : Strings.DesignerWriteEvent(offered.Name);
+        AutomationProperties.SetName(go, action);
+        ToolTip.SetTip(go, action);
         AutomationProperties.SetName(row, NameOf(offered));
         ToolTip.SetTip(row, offered.Description.Length > 0 ? $"{NameOf(offered)}\n{offered.Description}" : NameOf(offered));
-        return row;
     }
 
     private void GoTo(string? name)

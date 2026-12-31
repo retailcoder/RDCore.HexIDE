@@ -17,7 +17,7 @@ namespace RDCore.HexIDE.Designer;
 /// </summary>
 internal sealed class ChoiceBox : Grid
 {
-    private readonly ChoiceList list;
+    private ChoiceList list;
     private readonly Action began;
     private readonly Action<string?> done;
     private readonly Popup popup;
@@ -31,9 +31,8 @@ internal sealed class ChoiceBox : Grid
     {
         (this.began, this.done) = (began, done);
         list = new(property.Choices, property.Value);
-        Field = new TextBox { Text = list.Text, MinHeight = ControlSize.Row, Padding = new(3, 0, 18, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        Field = new TextBox { MinHeight = ControlSize.Row, Padding = new(3, 0, 18, 0), VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(Field, property.Name);
-        ToolTip.SetTip(Field, list.Text.Length > 0 ? list.Text : null);
         AutomationProperties.SetName(listed, Strings.DesignerValuesOf(property.Name));
         // The keyboard stays in the text while the mouse is in the list.
         listed.Styles.Add(new Style(any => any.OfType<ListBoxItem>()) { Setters = { new Setter(FocusableProperty, false), new Setter(ListBoxItem.PaddingProperty, new Thickness(6, 2)) } });
@@ -53,6 +52,7 @@ internal sealed class ChoiceBox : Grid
         AutomationProperties.SetName(arrow, Strings.DesignerValuesOf(property.Name));
         ToolTip.SetTip(arrow, Strings.DesignerValuesOf(property.Name));
         Children.AddRange([Field, arrow, popup]);
+        Refresh(property);
 
         arrow.Click += (_, _) => Open();
         Field.AddHandler(PointerReleasedEvent, (_, _) => Open(), RoutingStrategies.Bubble, handledEventsToo: true);
@@ -86,6 +86,21 @@ internal sealed class ChoiceBox : Grid
     /// The text, which takes the keyboard.
     /// </summary>
     public TextBox Field { get; }
+
+    /// <summary>
+    /// Shows the property's value and choices as they are now; not while the user is at it.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public void Refresh(DesignerProperty property)
+    {
+        list = new(property.Choices, property.Value);
+        if (Field.Text != list.Text)
+        {
+            Field.Text = list.Text;
+        }
+
+        ToolTip.SetTip(Field, list.Text.Length > 0 ? list.Text : null);
+    }
 
     private void Open()
     {

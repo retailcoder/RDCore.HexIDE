@@ -33,11 +33,9 @@ internal static class ColorSwatch
     {
         var square = Square(value);
         square.Margin = Beside;
-        var name = Strings.DesignerColorOf(value);
-        AutomationProperties.SetName(square, name);
+        Name(square, Strings.DesignerColorOf(value));
         AutomationProperties.SetAccessibilityView(square, AccessibilityView.Content);
         AutomationProperties.SetControlTypeOverride(square, AutomationControlType.Image);
-        ToolTip.SetTip(square, name);
         return square;
     }
 
@@ -45,15 +43,14 @@ internal static class ColorSwatch
     /// The color of a value, as a button that opens the picker.
     /// </summary>
     /// <param name="property">The property's name.</param>
-    /// <param name="value">The value.</param>
+    /// <param name="value">The value as it is when the button is clicked.</param>
     /// <param name="began">The picker opens: the button stays where it is until <paramref name="done"/>.</param>
     /// <param name="done">The picker is closed, with a value to set or null.</param>
-    public static Button Picker(string property, string value, Action began, Action<string?> done)
+    public static Button Picker(string property, Func<string> value, Action began, Action<string?> done)
     {
-        var name = Strings.DesignerPickColor(property, value);
         var button = new Button
         {
-            Content = Square(value),
+            Content = Square(value()),
             // The color alone shows, as big as the toolbox's icons; the row's whole height takes the click.
             Background = Brushes.Transparent,
             BorderThickness = new(0),
@@ -62,14 +59,31 @@ internal static class ColorSwatch
             Padding = new(0),
             VerticalContentAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(button, name);
-        ToolTip.SetTip(button, name);
+        Name(button, Strings.DesignerPickColor(property, value()));
         button.Click += (_, _) =>
         {
             began();
-            Pick(button, value, done);
+            Pick(button, value(), done);
         };
         return button;
+    }
+
+    /// <summary>
+    /// Shows another value on a swatch that stays.
+    /// </summary>
+    /// <param name="swatch">What <see cref="Shown"/> or <see cref="Picker"/> made.</param>
+    /// <param name="property">The property's name.</param>
+    /// <param name="value">The value.</param>
+    public static void Show(Control swatch, string property, string value)
+    {
+        Paint((Border)(swatch is Button button ? button.Content! : swatch), value);
+        Name(swatch, swatch is Button ? Strings.DesignerPickColor(property, value) : Strings.DesignerColorOf(value));
+    }
+
+    private static void Name(Control swatch, string name)
+    {
+        AutomationProperties.SetName(swatch, name);
+        ToolTip.SetTip(swatch, name);
     }
 
     private static void Pick(Button from, string value, Action<string?> done)
@@ -105,18 +119,24 @@ internal static class ColorSwatch
     {
         var square = new Border { Width = 16, Height = 16, BorderThickness = new(1), VerticalAlignment = VerticalAlignment.Center };
         square.Bind(Border.BorderBrushProperty, square.GetObservable(TextElement.ForegroundProperty));
+        Paint(square, value);
+        return square;
+    }
+
+    private static void Paint(Border square, string value)
+    {
         if (ColorText.Of(value) is { } color)
         {
             square.Background = new SolidColorBrush(color);
+            square.Child = null;
         }
-        else
+        else if (square.Child is null)
         {
+            square.Background = null;
             var line = new Line { StartPoint = new Point(0, 0), EndPoint = new Point(14, 14), StrokeThickness = 1 };
             line.Bind(Shape.StrokeProperty, line.GetObservable(TextElement.ForegroundProperty));
             square.Child = line;
         }
-
-        return square;
     }
 }
 

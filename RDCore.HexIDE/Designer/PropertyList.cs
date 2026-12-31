@@ -22,7 +22,11 @@ internal sealed class PropertyList : StackPanel
 
     // Kept from one list to the next: a new group isn't in the window yet, and nothing in it could take the keyboard.
     private readonly Dictionary<string, FoldingGroup> groups = [];
-    private IEnumerable<Grid> rows = [];
+
+    // The rows by the property's name, all of one form and one selection: another has rows of its own.
+    private Dictionary<string, PropertyRow> rows = [];
+    private FormItem? on;
+    private IReadOnlyList<DesignerControlName> of = [];
     private IReadOnlyList<DesignerProperty> listed = [];
     private bool editable;
     private bool reaching;
@@ -40,7 +44,8 @@ internal sealed class PropertyList : StackPanel
     }
 
     /// <summary>
-    /// Shows the view model's properties as they are now, leaving the keyboard on the property it was on.
+    /// Shows the view model's properties as they are now. The rows of the same selection stay, each with the new values in it, so that the
+    /// keyboard, the caret, an open list and a click pressed on one stay too.
     /// </summary>
     public void Update()
     {
@@ -52,26 +57,34 @@ internal sealed class PropertyList : StackPanel
         listed = designer.Properties;
         editable = designer.CanEdit;
         reaching = designer.CanReachCode;
-        var last = rows.FirstOrDefault(row => row.IsKeyboardFocusWithin);
-        var focused = last?.Tag as string;
-        var onText = last?.Children[1] is DockPanel { Children: [_, ChoiceBox { IsKeyboardFocusWithin: true }] };
+        var last = rows.Values.FirstOrDefault(row => row.IsKeyboardFocusWithin);
+        var (focused, onText) = (last?.Property.Name, last?.OnText is true);
+
+        // A control that was renamed is the same control still.
+        var same = designer.Form == on && of.Select(designer.Current).SequenceEqual(designer.PropertiesOf);
+        (on, of) = (designer.Form, designer.PropertiesOf);
+        var before = same ? rows : [];
+        rows = listed.ToDictionary(property => property.Name, property =>
+            before.GetValueOrDefault(property.Name) is { } row && row.Property.Category == property.Category ? row : new PropertyRow(this));
+        foreach (var property in listed)
+        {
+            rows[property.Name].Show(property);
+        }
+
         if (folds is null)
         {
-            rows = [.. designer.PropertiesByName.Select(Row)];
-            Children.Clear();
-            Children.AddRange(rows);
+            Keep.Only(Children, [.. designer.PropertiesByName.Select(property => rows[property.Name])]);
         }
         else
         {
             ShowGroups(folds);
         }
 
-        var again = rows.FirstOrDefault(row => row.Tag as string == focused)?.Children[1];
-        again = again is DockPanel line ? line.Children[onText ? 1 : 0] : again;
-        again = again is ChoiceBox box ? box.Field : again;
-        if (again is not null && !again.Focus())
+        // The row that had the keyboard is another one now, or what had it is gone from it.
+        if (focused is not null && rows.TryGetValue(focused, out var again) && again.HasLostKeyboard(last!)
+            && again.Target(onText) is { } target && !target.Focus())
         {
-            Dispatcher.UIThread.Post(() => again.Focus(), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => target.Focus(), DispatcherPriority.Loaded);
         }
     }
 
@@ -87,181 +100,27 @@ internal sealed class PropertyList : StackPanel
             }
 
             shown.Add(group);
-            group.Rows.Children.Clear();
-            group.Rows.Children.AddRange(category.Select(Row));
+            Keep.Only(group.Rows.Children, [.. category.Select(property => rows[property.Name])]);
         }
 
-        rows = [.. shown.SelectMany(group => group.Rows.Children.OfType<Grid>())];
-        if (!Children.SequenceEqual(shown))
+        foreach (var hidden in groups.Values.Except(shown))
         {
-            Children.Clear();
-            Children.AddRange(shown);
-        }
-    }
-
-    private Grid Row(DesignerProperty property)
-    {
-        var (form, of) = (designer.Form, designer.PropertiesOf);
-        var renames = designer.Renames(property);
-        var writable = editable && !property.IsReadOnly;
-        var name = new TextBlock { Text = property.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
-        var value = writable || renames ? Editor(property, renames) : Shown(property);
-        // Controls that differ have no color to show.
-        if (property is { Editor: DesignerEditor.Color, Value: { } color })
-        {
-            var swatch = writable ? Picker(form, of, property, color) : ColorSwatch.Shown(color);
-            DockPanel.SetDock(swatch, Dock.Left);
-            value = new DockPanel { Children = { swatch, value } };
+            hidden.Rows.Children.Clear();
         }
 
-        if (writable && property.Editor is DesignerEditor.Font)
-        {
-            var choose = Command("…", () => designer.ChooseFontAsync(form, of, property, AskFontAsync));
-            ToolTip.SetTip(choose, Strings.DesignerFontButton);
-            DockPanel.SetDock(choose, Dock.Right);
-            // The button is what takes the keyboard: the text beside it can't.
-            value = new DockPanel { Children = { choose, value } };
-        }
-
-        var row = new Grid
-        {
-            Tag = property.Name,
-            ColumnDefinitions = new ColumnDefinitions("*,*,24"),
-            MinHeight = ControlSize.Row,
-            Margin = new(0, ControlSize.RowGap / 2),
-            Background = Brushes.Transparent,
-            Children = { name, value },
-        };
-        Grid.SetColumn(value, 1);
-        if (writable && !renames && property is { IsDefault: false, Editor: not DesignerEditor.None })
-        {
-            var reset = Command("↺", () => designer.SetPropertyAsync(form, of, property, null));
-            ToolTip.SetTip(reset, Strings.DesignerReset);
-            row.Children.Add(reset);
-            Grid.SetColumn(reset, 2);
-        }
-
-        // The whole name, which may be cut.
-        ToolTip.SetTip(name, property.Description.Length > 0 ? $"{property.Name}\n{property.Description}" : property.Name);
-        return row;
-    }
-
-    private Control Editor(DesignerProperty property, bool renames)
-    {
-        var (form, of) = (designer.Form, designer.PropertiesOf);
-        switch (renames ? DesignerEditor.Text : property.Editor)
-        {
-            case DesignerEditor.None:
-            // The value is the document's own text of the font, which only its button sets.
-            case DesignerEditor.Font:
-                return Shown(property);
-            case DesignerEditor.YesNo:
-                // Neither yes nor no while the selected controls differ.
-                var check = new CheckBox { MinHeight = ControlSize.Row, Padding = new(0), IsChecked = bool.TryParse(property.Value, out var yes) ? yes : null };
-                check.IsCheckedChanged += (_, _) =>
-                {
-                    if (check.IsChecked is { } value)
-                    {
-                        _ = designer.SetPropertyAsync(form, of, property, value ? bool.TrueString : bool.FalseString);
-                    }
-                };
-                return check;
-            case DesignerEditor.Choice:
-                var choices = new ComboBox
-                {
-                    MinHeight = ControlSize.Row,
-                    Padding = new(3, 0),
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    ItemsSource = property.Choices,
-                    ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
-                    SelectedItem = property.Choices.FirstOrDefault(choice => choice.Value == property.Value),
-                };
-                choices.SelectionChanged += (_, _) =>
-                {
-                    if (choices.SelectedItem is DesignerChoice choice)
-                    {
-                        _ = designer.SetPropertyAsync(form, of, property, choice.Value);
-                    }
-                };
-                return choices;
-            default:
-                return property.Choices.Count > 0 && !renames ? ChoiceEditor(form, of, property) : TextEditor(form, of, property);
-        }
-    }
-
-    private ChoiceBox ChoiceEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
-    {
-        ChoiceBox box = null!;
-        return box = new ChoiceBox(property, () => typing = box, value => Done(form, of, property, value));
-    }
-
-    private Button Picker(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string value)
-    {
-        Button swatch = null!;
-        return swatch = ColorSwatch.Picker(property.Name, value, () => typing = swatch, chosen => Done(form, of, property, chosen));
+        Keep.Only(Children, [.. shown]);
     }
 
     // A list or a picker is closed, with a value to set or null. The properties may have waited for it.
-    private void Done(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property, string? value)
+    private void Done(PropertyRow row, string? value)
     {
         typing = null;
         if (value is not null)
         {
-            _ = designer.SetPropertyAsync(form, of, property, value);
+            _ = row.SetAsync(value);
         }
 
         Dispatcher.UIThread.Post(Update);
-    }
-
-    // Saved by Enter or when the keyboard goes elsewhere; Escape brings the value back, and so does a refusal.
-    private TextBox TextEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
-    {
-        var original = property.Value ?? string.Empty;
-        var text = new TextBox { Text = original, MinHeight = ControlSize.Row, Padding = new(3, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(text, original.Length > 0 ? original : null);
-        text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
-        async void Save()
-        {
-            if (typing != text)
-            {
-                return;
-            }
-
-            typing = null;
-            var typed = text.Text ?? string.Empty;
-            var saving = designer.SetPropertyAsync(form, of, property, typed);
-            // The list may have waited for this text.
-            Dispatcher.UIThread.Post(Update);
-            try
-            {
-                if (!await saving && text.Text == typed)
-                {
-                    text.Text = original;
-                }
-            }
-            catch (Exception ex)
-            {
-                Failures.Record(ex);
-            }
-        }
-
-        text.LostFocus += (_, _) => Save();
-        text.KeyDown += (_, e) =>
-        {
-            if (e.Key is Key.Enter)
-            {
-                Save();
-                e.Handled = true;
-            }
-            else if (e.Key is Key.Escape)
-            {
-                text.Text = original;
-                e.Handled = true;
-            }
-        };
-        return text;
     }
 
     private async Task<DesignerFont?> AskFontAsync(DesignerFont? font) =>
@@ -273,13 +132,6 @@ internal sealed class PropertyList : StackPanel
     /// <param name="property">The property.</param>
     public static string TextOf(DesignerProperty property) =>
         property.Display ?? property.Choices.FirstOrDefault(choice => choice.Value == property.Value)?.Label ?? property.Value ?? string.Empty;
-
-    private static TextBlock Shown(DesignerProperty property)
-    {
-        var text = new TextBlock { Text = TextOf(property), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(text, text.Text.Length > 0 ? text.Text : null);
-        return text;
-    }
 
     private static Button Command(string label, Func<Task> invoke)
     {
@@ -295,5 +147,252 @@ internal sealed class PropertyList : StackPanel
         };
         button.Click += (_, _) => _ = invoke();
         return button;
+    }
+
+    // What decides which controls a row is made of. A row whose property changes in one of these gets new ones for its value.
+    private readonly record struct RowKind(bool Writable, bool Renames, DesignerEditor Editor, bool HasChoices);
+
+    // One property's row. It stays from one answer to the next: its handlers are attached once, and read the property as it is then.
+    private sealed class PropertyRow : Grid
+    {
+        private readonly PropertyList list;
+        private readonly TextBlock name = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        private RowKind? built;
+        private Action fill = () => { };
+        private Button? reset;
+        private Control? main;
+        private Control? swatch;
+
+        // The value is being put in its control, which isn't the user's doing.
+        private bool filling;
+
+        public PropertyRow(PropertyList list)
+        {
+            this.list = list;
+            ColumnDefinitions = new ColumnDefinitions("*,*,24");
+            MinHeight = ControlSize.Row;
+            Margin = new(0, ControlSize.RowGap / 2);
+            Background = Brushes.Transparent;
+            Children.Add(name);
+        }
+
+        public DesignerProperty Property { get; private set; } = null!;
+
+        // Whether the keyboard is on the text beside a swatch.
+        public bool OnText => (main as ChoiceBox)?.IsKeyboardFocusWithin is true;
+
+        public Task<bool> SetAsync(string? value) => list.designer.SetPropertyAsync(list.on, list.of, Property, value);
+
+        public void Show(DesignerProperty property)
+        {
+            Property = property;
+            Tag = property.Name;
+            var renames = list.designer.Renames(property);
+            var writable = list.editable && !property.IsReadOnly;
+            name.Text = property.Name;
+            name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
+            // The whole name, which may be cut.
+            ToolTip.SetTip(name, property.Description.Length > 0 ? $"{property.Name}\n{property.Description}" : property.Name);
+            var kind = new RowKind(writable, renames, property.Editor, property.Choices.Count > 0);
+            if (kind != built)
+            {
+                Build(kind);
+                built = kind;
+            }
+
+            filling = true;
+            fill();
+            filling = false;
+            reset?.IsVisible = !property.IsDefault;
+        }
+
+        // What takes the keyboard when the row had it: the text beside a swatch when it was there, else the first control of the value.
+        public Control? Target(bool onText)
+        {
+            var target = onText || swatch is not { IsVisible: true } ? main : swatch;
+            return target is ChoiceBox box ? box.Field : target;
+        }
+
+        // Another row had the keyboard, or this one did and its controls changed or the reset button it was on is gone.
+        public bool HasLostKeyboard(PropertyRow had) => had != this || !IsKeyboardFocusWithin || reset is { IsVisible: false, IsFocused: true };
+
+        private void Build(RowKind kind)
+        {
+            Children.RemoveRange(1, Children.Count - 1);
+            (reset, swatch) = (null, null);
+            var value = kind.Writable || kind.Renames ? Editor(kind) : Shown();
+            main = value;
+            if (kind.Editor is DesignerEditor.Color)
+            {
+                value = Colored(kind.Writable, value);
+            }
+
+            if (kind is { Writable: true, Editor: DesignerEditor.Font })
+            {
+                var choose = Command("…", () => list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync));
+                ToolTip.SetTip(choose, Strings.DesignerFontButton);
+                DockPanel.SetDock(choose, Dock.Right);
+                // The button is what takes the keyboard: the text beside it can't.
+                main = choose;
+                value = new DockPanel { Children = { choose, value } };
+            }
+
+            Grid.SetColumn(value, 1);
+            Children.Add(value);
+            if (kind is { Writable: true, Renames: false, Editor: not DesignerEditor.None })
+            {
+                reset = Command("↺", () => SetAsync(null));
+                ToolTip.SetTip(reset, Strings.DesignerReset);
+                Grid.SetColumn(reset, 2);
+                Children.Add(reset);
+            }
+        }
+
+        // The color beside its value. Controls that differ have no color to show.
+        private DockPanel Colored(bool writable, Control value)
+        {
+            Control square = null!;
+            square = writable
+                ? ColorSwatch.Picker(Property.Name, () => Property.Value ?? string.Empty, () => list.typing = square, chosen => list.Done(this, chosen))
+                : ColorSwatch.Shown(Property.Value ?? string.Empty);
+            DockPanel.SetDock(square, Dock.Left);
+            swatch = square;
+            var inner = fill;
+            fill = () =>
+            {
+                inner();
+                square.IsVisible = Property.Value is not null;
+                ColorSwatch.Show(square, Property.Name, Property.Value ?? string.Empty);
+            };
+            return new DockPanel { Children = { square, value } };
+        }
+
+        private Control Editor(RowKind kind)
+        {
+            switch (kind.Renames ? DesignerEditor.Text : kind.Editor)
+            {
+                case DesignerEditor.None:
+                // The value is the document's own text of the font, which only its button sets.
+                case DesignerEditor.Font:
+                    return Shown();
+                case DesignerEditor.YesNo:
+                    var check = new CheckBox { MinHeight = ControlSize.Row, Padding = new(0) };
+                    check.IsCheckedChanged += (_, _) =>
+                    {
+                        if (!filling && check.IsChecked is { } value)
+                        {
+                            _ = SetAsync(value ? bool.TrueString : bool.FalseString);
+                        }
+                    };
+                    // Neither yes nor no while the selected controls differ.
+                    fill = () => check.IsChecked = bool.TryParse(Property.Value, out var yes) ? yes : null;
+                    return check;
+                case DesignerEditor.Choice:
+                    var choices = new ComboBox
+                    {
+                        MinHeight = ControlSize.Row,
+                        Padding = new(3, 0),
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
+                    };
+                    choices.SelectionChanged += (_, _) =>
+                    {
+                        if (!filling && choices.SelectedItem is DesignerChoice choice)
+                        {
+                            _ = SetAsync(choice.Value);
+                        }
+                    };
+                    fill = () =>
+                    {
+                        // The same choices keep their items, and an open list with them.
+                        if (choices.ItemsSource is not IEnumerable<DesignerChoice> offered || !offered.SequenceEqual(Property.Choices))
+                        {
+                            choices.ItemsSource = Property.Choices;
+                        }
+
+                        choices.SelectedItem = Property.Choices.FirstOrDefault(choice => choice.Value == Property.Value);
+                    };
+                    return choices;
+                default:
+                    return kind.HasChoices && !kind.Renames ? ChoiceEditor() : TextEditor();
+            }
+        }
+
+        private TextBlock Shown()
+        {
+            var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            fill = () =>
+            {
+                text.Text = TextOf(Property);
+                ToolTip.SetTip(text, text.Text.Length > 0 ? text.Text : null);
+            };
+            return text;
+        }
+
+        private ChoiceBox ChoiceEditor()
+        {
+            ChoiceBox box = null!;
+            box = new ChoiceBox(Property, () => list.typing = box, value => list.Done(this, value));
+            fill = () => box.Refresh(Property);
+            return box;
+        }
+
+        // Saved by Enter or when the keyboard goes elsewhere; Escape brings the value back, and so does a refusal.
+        private TextBox TextEditor()
+        {
+            var text = new TextBox { MinHeight = ControlSize.Row, Padding = new(3, 0), VerticalContentAlignment = VerticalAlignment.Center };
+            string Original() => Property.Value ?? string.Empty;
+            fill = () =>
+            {
+                if (text.Text != Original())
+                {
+                    text.Text = Original();
+                }
+
+                ToolTip.SetTip(text, Original().Length > 0 ? Original() : null);
+            };
+            text.TextChanged += (_, _) => list.typing = text.IsKeyboardFocusWithin && text.Text != Original() ? text : list.typing == text ? null : list.typing;
+            async void Save()
+            {
+                if (list.typing != text)
+                {
+                    return;
+                }
+
+                list.typing = null;
+                var typed = text.Text ?? string.Empty;
+                var saving = SetAsync(typed);
+                // The list may have waited for this text.
+                Dispatcher.UIThread.Post(list.Update);
+                try
+                {
+                    if (!await saving && text.Text == typed)
+                    {
+                        text.Text = Original();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Failures.Record(ex);
+                }
+            }
+
+            text.LostFocus += (_, _) => Save();
+            text.KeyDown += (_, e) =>
+            {
+                if (e.Key is Key.Enter)
+                {
+                    Save();
+                    e.Handled = true;
+                }
+                else if (e.Key is Key.Escape)
+                {
+                    text.Text = Original();
+                    e.Handled = true;
+                }
+            };
+            return text;
+        }
     }
 }

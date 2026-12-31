@@ -1,4 +1,9 @@
 using System.Text;
+using Avalonia.Media;
+using Avalonia.Interactivity;
+using Avalonia.Automation;
+using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -211,7 +216,7 @@ public sealed class FormDesignerTests
 
         var heights = list.GetLogicalDescendants().OfType<Control>().Where(control => control is Grid { Tag: string } or ComboBox or TextBox or Button)
             // Text can't be measured without a platform.
-            .Select(control => (Kind: control.GetType().Name, Height: control.MinHeight))
+            .Select(control => (Kind: control is Grid { Tag: string } ? nameof(Grid) : control.GetType().Name, Height: control.MinHeight))
             .ToList();
 
         CollectionAssert.IsSubsetOf(new[] { "Grid", "ComboBox", "Button", "TextBox", "CheckBox" }, heights.Select(one => one.Kind).Distinct().ToArray());
@@ -1798,6 +1803,271 @@ public sealed class FormDesignerTests
         Assert.IsFalse(files.Exists(NewDocument));
         Assert.AreEqual(Strings.NewFormStillListed(fails ? Strings.DesignerNotConnected : "the project is read-only"), designer.Status);
     }
+
+    // The answer of an edit comes while the mouse is down somewhere else: what is taken out of the window loses the click.
+    private static List<string> TakenOut(IEnumerable<Control> controls)
+    {
+        List<string> taken = [];
+        foreach (var control in controls)
+        {
+            control.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == StyledElement.ParentProperty)
+                {
+                    taken.Add($"{control.GetType().Name} {control.Tag}");
+                }
+            };
+        }
+
+        return taken;
+    }
+
+    // A control is of the thread that made it: what the designer awaits comes back to that thread, as it does to the window's in HexIDE.
+    private static void OnOneThread(Func<Task> test)
+    {
+        using var posted = new BlockingCollection<(SendOrPostCallback Callback, object? State)>();
+        var before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new QueuedContext(posted));
+        try
+        {
+            var running = test();
+            _ = running.ContinueWith(_ => posted.CompleteAdding(), TaskScheduler.Default);
+            foreach (var (callback, state) in posted.GetConsumingEnumerable())
+            {
+                callback(state);
+            }
+
+            running.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+    }
+
+    private sealed class QueuedContext(BlockingCollection<(SendOrPostCallback, object?)> posted) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => posted.Add((d, state));
+    }
+
+    private static Control[] EveryControl(Control of) => [.. of.GetLogicalDescendants().OfType<Control>().Where(control => control is Button or CheckBox or ComboBox or TextBox or Grid or ChoiceBox or ListBoxItem or Expander)];
+
+    private static DesignerProperty[] EveryEditor(string word, bool on) =>
+    [
+        new() { Name = "Caption", Category = "A", Value = word, Editor = DesignerEditor.Text, IsDefault = !on },
+        new() { Name = "Enabled", Category = "A", Value = on ? "True" : "false", Editor = DesignerEditor.YesNo },
+        new() { Name = "Mode", Category = "B", Value = word, Editor = DesignerEditor.Choice, Choices = [new() { Value = "one", Label = "One" }, new() { Value = "two", Label = "Two" }] },
+        new() { Name = "Pick", Category = "B", Value = word, Editor = DesignerEditor.Text, Choices = [new() { Value = "one", Label = "One" }, new() { Value = "two", Label = "Two" }] },
+        new() { Name = "BackColor", Category = "B", Value = on ? "#FF0000" : "#00FF00", Editor = DesignerEditor.Color },
+        new() { Name = "Font", Category = "B", Value = word, Display = word + " pt", Editor = DesignerEditor.Font },
+        new() { Name = "Kind", Category = "B", Value = word, IsReadOnly = true },
+    ];
+
+    private async Task<PropertyList> ListedAsync(bool byCategory)
+    {
+        await designer.OpenAsync();
+        await designer.SelectAsync([Control("ok")]);
+        var list = new PropertyList(designer, byCategory ? new FoldedGroups([], _ => { }) : null);
+        list.Update();
+        return list;
+    }
+
+    private async Task AnswerAsync(PropertyList list, params DesignerProperty[] properties)
+    {
+        server.Properties = properties;
+        await designer.SelectAsync(designer.Selected);
+        list.Update();
+    }
+
+    // A click's action ends before another one that is asked for after it.
+    private Task DoneAsync() => designer.ScaleAsync(server.Shown[^1].Scale + 1);
+
+    private static Grid RowOf(PropertyList list, string name) => list.GetLogicalDescendants().OfType<Grid>().Single(row => row.Tag as string == name);
+
+    private static T In<T>(PropertyList list, string name) where T : Control => RowOf(list, name).GetLogicalDescendants().OfType<T>().First();
+
+    private static Button Reset(PropertyList list, string name) => RowOf(list, name).Children.OfType<Button>().Single();
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void An_answer_changes_the_properties_rows_where_they_are_and_takes_nothing_out(bool byCategory) => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory);
+        var before = EveryControl(list);
+        var taken = TakenOut(before);
+
+        await AnswerAsync(list, EveryEditor("two", on: false));
+
+        CollectionAssert.AreEqual(before, EveryControl(list));
+        Assert.IsEmpty(taken, string.Join(", ", taken));
+        Assert.AreEqual(("two", false, 1, "two", "two pt", "two"), (In<TextBox>(list, "Caption").Text, In<CheckBox>(list, "Enabled").IsChecked,
+            In<ComboBox>(list, "Mode").SelectedIndex, In<ChoiceBox>(list, "Pick").Field.Text,
+            RowOf(list, "Font").GetLogicalDescendants().OfType<TextBlock>().Last().Text, RowOf(list, "Kind").Children.OfType<TextBlock>().Last().Text));
+        StringAssert.Contains(AutomationProperties.GetName(RowOf(list, "BackColor").GetLogicalDescendants().OfType<Button>().First()), "#00FF00");
+        Assert.IsFalse(Reset(list, "Caption").IsVisible, "the default has nothing to reset");
+        // Putting the values in isn't the user setting them.
+        await DoneAsync();
+        Assert.IsEmpty(server.Edited);
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void A_row_that_stays_sends_one_edit_of_the_property_as_it_is_now() => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory: true);
+        var reset = Reset(list, "Caption");
+        // At its default, and no longer.
+        await AnswerAsync(list, EveryEditor("two", on: false));
+        await AnswerAsync(list, EveryEditor("two", on: true));
+        Assert.AreSame(reset, Reset(list, "Caption"));
+
+        Click(reset);
+        await DoneAsync();
+
+        Assert.AreEqual(("Caption", null, "ok"), (server.Edited.Single().Action.Property, server.Edited.Single().Action.Value, server.Edited.Single().Action.Controls.Single().Name));
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void A_refused_value_is_taken_back_in_the_same_row() => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory: false);
+        var check = In<CheckBox>(list, "Enabled");
+        server.Refusal = "no";
+
+        check.IsChecked = false;
+        await DoneAsync();
+        list.Update();
+
+        Assert.AreSame(check, In<CheckBox>(list, "Enabled"));
+        Assert.IsTrue(check.IsChecked);
+        Assert.HasCount(1, server.Edited);
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void Choices_that_change_their_order_set_nothing() => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory: false);
+
+        await AnswerAsync(list, [.. EveryEditor("one", on: true).Select(property => property with { Choices = [.. property.Choices.Reverse()] })]);
+        await DoneAsync();
+
+        Assert.AreEqual(1, In<ComboBox>(list, "Mode").SelectedIndex);
+        Assert.IsEmpty(server.Edited);
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_property_that_comes_or_goes_leaves_the_other_rows_where_they_are(bool byCategory) => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory);
+        var before = EveryControl(list);
+        var gone = RowOf(list, "Caption");
+        var taken = TakenOut(before.Where(control => control != gone));
+
+        await AnswerAsync(list, [.. EveryEditor("one", on: true).Skip(1), new DesignerProperty { Name = "Zoom", Category = "C", Editor = DesignerEditor.Text }]);
+
+        Assert.IsNull(gone.Parent);
+        Assert.IsNotNull(RowOf(list, "Zoom"));
+        Assert.IsEmpty(taken, string.Join(", ", taken));
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void Another_control_s_properties_have_rows_of_their_own_and_a_renamed_one_keeps_its_rows() => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory: true);
+        var row = RowOf(list, "Caption");
+
+        server.Rename = Renaming();
+        Assert.IsTrue(await designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go"));
+        await AnswerAsync(list, EveryEditor("two", on: true));
+        Assert.AreSame(row, RowOf(list, "Caption"));
+
+        await designer.SelectAsync([Control("fra")]);
+        list.Update();
+        Assert.AreNotSame(row, RowOf(list, "Caption"));
+        Assert.IsNull(row.Parent);
+
+        Click(Reset(list, "Caption"));
+        await DoneAsync();
+        Assert.AreEqual("fra", server.Edited[^1].Action.Controls.Single().Name);
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void No_row_of_a_form_that_is_gone_stays_in_the_list_or_comes_back() => OnOneThread(async () =>
+    {
+        server.Properties = EveryEditor("one", on: true);
+        var list = await ListedAsync(byCategory: true);
+        var row = RowOf(list, "Caption");
+
+        await designer.ShowAsync(designer.Forms[1]);
+        await designer.SelectAsync([Control("crew")]);
+        list.Update();
+        Assert.IsNull(row.Parent);
+        Assert.AreNotSame(row, RowOf(list, "Caption"));
+
+        var projects = host.Project.GetProjects();
+        host.Project.GetProjects().Returns([]);
+        await designer.LookAsync();
+        list.Update();
+        Assert.IsEmpty(list.GetLogicalDescendants().OfType<Grid>());
+        Assert.IsEmpty(list.Children);
+        host.Project.GetProjects().Returns(projects);
+    });
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void An_answer_changes_the_events_rows_where_they_are_and_each_still_goes_to_its_procedure_once() => OnOneThread(async () =>
+    {
+        server.Events = [new DesignerEvent { Name = "Click" }, new DesignerEvent { Name = "Load" }];
+        designer.FollowsCode = true;
+        await designer.OpenAsync();
+        var events = new EventList(designer);
+        events.Update();
+        var list = events.Children.OfType<ListBox>().Single();
+        ListBoxItem[] Rows() => [.. list.Items.OfType<ListBoxItem>()];
+        var before = Rows();
+        var buttons = before.Select(row => ((DockPanel)row.Content!).Children.OfType<Button>().Single()).ToArray();
+        list.SelectedItem = before[1];
+        var taken = TakenOut([.. before, .. buttons]);
+        var removed = 0;
+        ((INotifyCollectionChanged)list.Items).CollectionChanged += (_, e) => removed += e.OldItems?.Count ?? 0;
+
+        server.Events = [new DesignerEvent { Name = "Click", IsHandled = true }, new DesignerEvent { Name = "Load" }, new DesignerEvent { Name = "Move" }];
+        await designer.RefreshEventsAsync();
+        events.Update();
+
+        CollectionAssert.AreEqual(before, Rows().Take(2).ToArray());
+        Assert.AreEqual((0, 0), (removed, taken.Count));
+        Assert.AreSame(before[1], list.SelectedItem);
+        Assert.AreEqual(FontWeight.Bold, ((DockPanel)before[0].Content!).Children.OfType<TextBlock>().Single().FontWeight);
+        Assert.AreEqual(Strings.DesignerGoToEvent("Click"), AutomationProperties.GetName(buttons[0]));
+
+        Click(buttons[0]);
+        await DoneAsync();
+        Assert.AreEqual("Click", server.HandlersAsked.Single().Event);
+
+        server.Events = [new DesignerEvent { Name = "Move" }];
+        await designer.RefreshEventsAsync();
+        events.Update();
+        Assert.AreEqual("Move", Rows().Single().Tag);
+        Assert.IsNull(before[0].Parent);
+    });
 
     internal sealed class MemoryFiles : IFormFiles
     {
