@@ -1,0 +1,97 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Styling;
+using RDCore.HexIDE.Designer;
+
+namespace RDCore.HexIDE;
+
+/// <summary>
+/// The highlight of a row of a list: faint under the pointer, stronger where the row is chosen, so that the first never reads as the second.
+/// It is the theme's text color, mostly transparent, which shows on a light theme, a dark one and a high contrast one; it changes a row's
+/// background alone.
+/// </summary>
+internal static class RowHighlight
+{
+    /// <summary>The strength under the pointer.</summary>
+    public const double Hover = 0.08;
+
+    /// <summary>The strength of the row chosen.</summary>
+    public const double Chosen = 0.18;
+
+    /// <summary>The strength of the row chosen, under the pointer.</summary>
+    public const double ChosenHover = 0.22;
+
+    /// <summary>
+    /// A row of the add-in's own: it is chosen while the keyboard is in it.
+    /// </summary>
+    /// <param name="row">The row, whose background is this style's to set.</param>
+    public static void OfRow(Panel row)
+    {
+        row.Styles.Add(new Style(on => on.Is<Panel>()) { Setters = { new Setter(Panel.BackgroundProperty, Brushes.Transparent) } });
+        Add(row, on => on.Is<Panel>().Class(":pointerover"), Panel.BackgroundProperty, Hover);
+        Add(row, on => on.Is<Panel>().Class(":focus-within"), Panel.BackgroundProperty, Chosen);
+        Add(row, on => on.Is<Panel>().Class(":focus-within").Class(":pointerover"), Panel.BackgroundProperty, ChosenHover);
+    }
+
+    /// <summary>
+    /// A row of a list box.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    public static void OfItem(ListBoxItem row)
+    {
+        Add(row, on => on.Is<ListBoxItem>().Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Hover);
+        Add(row, on => on.Is<ListBoxItem>().Class(":selected").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Chosen);
+        Add(row, on => on.Is<ListBoxItem>().Class(":selected").Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, ChosenHover);
+    }
+
+    /// <summary>
+    /// A tool of the toolbox: it is chosen while it is checked.
+    /// </summary>
+    /// <param name="tool">The tool's button.</param>
+    public static void OfTool(ToggleButton tool)
+    {
+        Add(tool, on => on.Is<ToggleButton>().Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Hover);
+        Add(tool, on => on.Is<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Chosen);
+        Add(tool, on => on.Is<ToggleButton>().Class(":checked").Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, ChosenHover);
+    }
+
+    /// <summary>
+    /// A group's heading, which is never chosen: it has the highlight of the pointer alone.
+    /// </summary>
+    /// <param name="group">The group.</param>
+    public static void OfHeading(FoldingGroup group) => Add(group,
+        on => on.Is<FoldingGroup>().Template().OfType<ToggleButton>().Class(":pointerover"), TemplatedControl.BackgroundProperty, Hover);
+
+    /// <summary>
+    /// The rows of a tree, each one the whole width of the tree's line.
+    /// </summary>
+    /// <param name="tree">The tree.</param>
+    public static void OfTree(TreeView tree)
+    {
+        Add(tree, on => on.OfType<TreeViewItem>().Template().OfType<Border>().Name("SelectionBorder").Class(":pointerover"), Border.BackgroundProperty, Hover);
+        Add(tree, on => on.OfType<TreeViewItem>().Class(":selected").Template().OfType<Border>().Name("SelectionBorder"), Border.BackgroundProperty, Chosen);
+        Add(tree, on => on.OfType<TreeViewItem>().Class(":selected").Template().OfType<Border>().Name("SelectionBorder").Class(":pointerover"), Border.BackgroundProperty, ChosenHover);
+        // The theme paints the name of a chosen row too, which would be one highlight on another.
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>().Template().OfType<ContentPresenter>().Name("PART_HeaderPresenter"))
+        {
+            Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent) },
+        });
+    }
+
+    /// <summary>
+    /// The brush of a highlight of one strength, from the theme's text brush.
+    /// </summary>
+    /// <param name="text">The theme's text brush.</param>
+    /// <param name="strength">The strength, from 0 to 1.</param>
+    internal static object? Of(object? text, double strength) => text is ISolidColorBrush brush ? new ImmutableSolidColorBrush(brush.Color, strength) : text;
+
+    private static void Add(Control control, Func<Selector?, Selector> selector, AvaloniaProperty property, double strength) =>
+        control.Styles.Add(new Style(selector)
+        {
+            Setters = { new Setter(property, control.GetResourceObservable("ThemeForegroundBrush", text => Of(text, strength)).ToBinding()) },
+        });
+}

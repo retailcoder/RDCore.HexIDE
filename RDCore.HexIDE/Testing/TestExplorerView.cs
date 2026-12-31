@@ -48,6 +48,7 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
             SelectionMode = SelectionMode.Multiple,
             ItemTemplate = new FuncTreeDataTemplate<TestNode>((node, _) => Row(node), node => node.Children),
         };
+        RowHighlight.OfTree(tree);
         tree.SelectionChanged += (_, _) => ShowDetails();
         tree.DoubleTapped += (_, _) => GoTo();
         // before the tree's rows see the key: a row's Enter would fold the module the test is in.

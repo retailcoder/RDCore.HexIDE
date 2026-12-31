@@ -312,6 +312,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             IsEnabled = designer.CanEdit,
             MinHeight = ControlSize.Height,
         };
+        RowHighlight.OfTool(button);
         // What is shown is a panel: the button's name is its class's label still.
         AutomationProperties.SetName(button, offer.Label);
         ToolTip.SetTip(button, $"{offer.Label}\n{Strings.DesignerToolTip}");

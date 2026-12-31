@@ -172,7 +172,7 @@ internal sealed class PropertyList : StackPanel
             ColumnDefinitions = new ColumnDefinitions("*,*,24");
             MinHeight = ControlSize.Row;
             Margin = new(0, ControlSize.RowGap / 2);
-            Background = Brushes.Transparent;
+            RowHighlight.OfRow(this);
             Children.Add(name);
         }
 

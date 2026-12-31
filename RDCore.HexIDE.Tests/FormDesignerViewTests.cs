@@ -134,6 +134,19 @@ public sealed class FormDesignerViewTests
     }
 
     [TestMethod]
+    public void A_row_under_the_pointer_is_highlighted_less_than_one_that_is_chosen()
+    {
+        var text = new SolidColorBrush(Colors.White);
+
+        var hover = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.Hover)!;
+        var chosen = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.Chosen)!;
+        var both = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.ChosenHover)!;
+
+        Assert.IsTrue(hover.Opacity > 0 && hover.Opacity * 2 <= chosen.Opacity && chosen.Opacity < both.Opacity && both.Opacity < 0.5);
+        Assert.AreEqual(Colors.White, chosen.Color);
+    }
+
+    [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {
         var snap = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
