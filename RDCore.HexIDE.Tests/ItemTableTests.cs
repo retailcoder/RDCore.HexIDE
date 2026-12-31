@@ -167,6 +167,19 @@ public sealed class ItemTableTests
     }
 
     [TestMethod]
+    [DataRow(0, false, true, true)]
+    [DataRow(1, true, true, true)]
+    [DataRow(2, true, false, true)]
+    // The last row is no item yet.
+    [DataRow(3, false, false, false)]
+    public void A_command_is_off_where_it_can_t_act(int row, bool up, bool down, bool delete)
+    {
+        var table = Trees();
+
+        Assert.AreEqual((up, down, delete), (table.CanMove(row, -1), table.CanMove(row, 1), table.CanDelete(row)));
+    }
+
+    [TestMethod]
     [DataRow("a\r\nb\r\n", "a|b")]
     [DataRow("a\nb", "a|b")]
     [DataRow("a\n\nb", "a||b")]

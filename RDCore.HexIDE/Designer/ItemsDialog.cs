@@ -214,10 +214,9 @@ internal sealed class ItemsDialog : Window
     private void Enable()
     {
         var index = table.Rows.IndexOf(current);
-        var item = !applying && index >= 0 && !current.IsNew;
-        up.IsEnabled = item && index > 0;
-        down.IsEnabled = item && index < table.Rows.Count - 2;
-        delete.IsEnabled = item;
+        up.IsEnabled = !applying && table.CanMove(index, -1);
+        down.IsEnabled = !applying && table.CanMove(index, 1);
+        delete.IsEnabled = !applying && table.CanDelete(index);
         ok.IsEnabled = cancel.IsEnabled = body.IsEnabled = !applying;
     }
 

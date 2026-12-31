@@ -137,11 +137,17 @@ internal sealed class ItemTable
         };
     }
 
+    /// <summary>Whether a row is an item, which can be deleted.</summary>
+    public bool CanDelete(int row) => row >= 0 && !Rows[row].IsNew;
+
+    /// <summary>Whether a row is an item with another item that way, to move past.</summary>
+    public bool CanMove(int row, int by) => CanDelete(row) && row + by >= 0 && row + by < Rows.Count - 1;
+
     /// <summary>Deletes an item; the new row stays.</summary>
     /// <returns>The row to go to.</returns>
     public int Delete(int row)
     {
-        if (!Rows[row].IsNew)
+        if (CanDelete(row))
         {
             Rows.RemoveAt(row);
         }
@@ -153,14 +159,13 @@ internal sealed class ItemTable
     /// <returns>Where it is now.</returns>
     public int Move(int row, int by)
     {
-        var to = row + by;
-        if (Rows[row].IsNew || to < 0 || to >= Rows.Count - 1)
+        if (!CanMove(row, by))
         {
             return row;
         }
 
-        Rows.Move(row, to);
-        return to;
+        Rows.Move(row, row + by);
+        return row + by;
     }
 
     /// <summary>
