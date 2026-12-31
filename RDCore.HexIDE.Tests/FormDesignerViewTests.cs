@@ -147,6 +147,17 @@ public sealed class FormDesignerViewTests
     }
 
     [TestMethod]
+    public void The_font_s_size_steps_by_a_point_from_the_size_shown_and_is_named()
+    {
+        var box = FontDialog.SizeBox(8.25);
+
+        Assert.AreEqual((8.25m, 1m, 1m, 2048m), (box.Value, box.Increment, box.Minimum, box.Maximum));
+        Assert.AreEqual(8.25.ToString(CultureInfo.CurrentCulture), box.Text);
+        Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(box));
+        Assert.IsNull(FontDialog.SizeBox(null).Value);
+    }
+
+    [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {
         var snap = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
