@@ -151,10 +151,26 @@ public sealed class FormDesignerViewTests
     {
         var box = FontDialog.SizeBox(8.25);
 
-        Assert.AreEqual((8.25m, 1m, 1m, 2048m), (box.Value, box.Increment, box.Minimum, box.Maximum));
+        Assert.AreEqual((8.25m, 1m, 0m, 2048m), (box.Value, box.Increment, box.Minimum, box.Maximum));
         Assert.AreEqual(8.25.ToString(CultureInfo.CurrentCulture), box.Text);
         Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(box));
         Assert.IsNull(FontDialog.SizeBox(null).Value);
+    }
+
+    [TestMethod]
+    [DataRow(8.25, SpinDirection.Increase, 9.25)]
+    [DataRow(9.25, SpinDirection.Decrease, 8.25)]
+    [DataRow(1.25, SpinDirection.Decrease, 0.25)]
+    [DataRow(1.0, SpinDirection.Decrease, 1.0)]
+    [DataRow(2048.0, SpinDirection.Increase, 2048.0)]
+    [DataRow(null, SpinDirection.Increase, 1.0)]
+    public void A_step_of_the_font_s_size_is_a_point_and_stays_among_a_font_s_sizes(double? from, SpinDirection direction, double to)
+    {
+        var box = FontDialog.SizeBox(from);
+
+        box.Step(direction);
+
+        Assert.AreEqual((decimal)to, box.Value);
     }
 
     [TestMethod]

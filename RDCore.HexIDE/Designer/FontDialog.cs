@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RDCore.HexIDE.Resources;
@@ -32,6 +33,8 @@ internal sealed class FontDialog : Window
     {
         this.original = original;
         size = SizeBox(original?.Size);
+        // As tall as the name's box, whatever the text's size: the theme's spinner alone is taller.
+        size.Bind(HeightProperty, name.GetObservable(BoundsProperty, bounds => bounds.Height > 0 ? bounds.Height : double.NaN));
         Title = Strings.DesignerFontTitle;
         Width = 360;
         SizeToContent = SizeToContent.Height;
@@ -95,15 +98,16 @@ internal sealed class FontDialog : Window
     }
 
     /// <summary>
-    /// The box of the size, in points: its buttons and the Up and Down keys step by one point, from 1 to the most a font takes. What is typed is
+    /// The box of the size, in points: its buttons and the Up and Down keys step by one point, above 0 and up to the most a font takes. What is typed is
     /// read from its text, in the user's number format, so a fraction stays as it is.
     /// </summary>
     /// <param name="points">The size it starts with; null where the selected controls differ.</param>
-    internal static NumericUpDown SizeBox(double? points)
+    internal static FontSizeBox SizeBox(double? points)
     {
-        var box = new NumericUpDown
+        var box = new FontSizeBox
         {
-            Minimum = 1,
+            // The box puts its limits on a text once it is left: a size under 1 stays as it was typed.
+            Minimum = 0,
             Maximum = (decimal)FontChoice.LargestSize,
             Increment = 1,
             NumberFormat = CultureInfo.CurrentCulture.NumberFormat,
@@ -148,6 +152,44 @@ internal sealed class FontDialog : Window
         }
 
         sample.TextDecorations = decorations;
+    }
+}
+
+/// <summary>
+/// A box of a font's size: a step never leaves the sizes a font takes.
+/// </summary>
+internal sealed class FontSizeBox : NumericUpDown
+{
+    // The theme's template is a NumericUpDown's.
+    protected override Type StyleKeyOverride => typeof(NumericUpDown);
+
+    /// <summary>
+    /// A step up or down, as a button or a key makes it.
+    /// </summary>
+    /// <param name="direction">Which way.</param>
+    public void Step(SpinDirection direction) => OnSpin(new SpinEventArgs(Spinner.SpinEvent, direction));
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        // The theme puts room around the field in the box's own edge: without it the box is as tall as the name's box above it.
+        if (e.NameScope.Find<TextBox>("PART_TextBox") is { } field)
+        {
+            field.Margin = default;
+        }
+    }
+
+    protected override void OnSpin(SpinEventArgs e)
+    {
+        if (Value is null)
+        {
+            // Nothing shown, as where the selected controls differ: the first step is 1 point.
+            Value = 1;
+        }
+        else if (e.Direction is SpinDirection.Increase || Value > Increment)
+        {
+            base.OnSpin(e);
+        }
     }
 }
 
