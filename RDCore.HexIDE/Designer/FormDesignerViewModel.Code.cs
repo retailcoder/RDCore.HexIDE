@@ -168,7 +168,10 @@ internal sealed partial class FormDesignerViewModel
         SeeCaret();
         var module = ModuleAt(new Uri(shown.ModulePath));
         var (line, column) = module is not null && carets.TryGetValue(module.FilePath, out var seen) ? seen : (1, 1);
-        Say(module is null || !await NavigateAsync(module, line, column) ? Strings.DesignerCannotOpenCode(shown.Name) : string.Empty);
+        // The module may be shorter than when its caret was seen: its start is shown then.
+        var opened = module is not null
+            && (await NavigateAsync(module, line, column) || (line, column) != (1, 1) && await NavigateAsync(module, 1, 1));
+        Say(opened ? string.Empty : Strings.DesignerCannotOpenCode(shown.Name));
         Changed?.Invoke();
     });
 

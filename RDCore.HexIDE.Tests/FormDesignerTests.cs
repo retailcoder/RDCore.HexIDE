@@ -899,6 +899,50 @@ public sealed class FormDesignerTests
         Assert.AreEqual(Strings.DesignerCannotOpenCode(designer.Form!.Name), designer.Status);
     }
 
+    [TestMethod]
+    public async Task View_Code_shows_the_module_s_start_when_the_line_last_seen_is_gone()
+    {
+        await designer.OpenAsync();
+        Front(Module);
+        host.Editor.GetSelection().Returns(new AddinSelection("Boats", "", 30, 1, 30, 1, "Work"));
+        await designer.LookAsync();
+        host.Editor.TryNavigateTo("Boats", 30, 1, "Work").Returns(new AddinEditResult(false));
+        host.Editor.TryNavigateTo("Boats", 1, 1, "Work").Returns(new AddinEditResult(true));
+
+        await designer.ViewCodeAsync();
+
+        await host.Editor.Received(1).TryNavigateTo("Boats", 1, 1, "Work");
+        Assert.AreEqual("", designer.Status);
+    }
+
+    [TestMethod]
+    [DataRow("Boats.rdform", true)]
+    [DataRow("Boats.bas", false)]
+    [DataRow("Boats.cls", false)]
+    [DataRow("Boats.frm", false)]
+    [DataRow(null, false)]
+    public void View_Designer_is_for_the_code_of_an_RDForms_form_alone(string? file, bool offered)
+    {
+        Front(file is null ? null : Path.Combine(Root, file));
+
+        Assert.AreEqual(offered, designer.IsFormInFront);
+    }
+
+    [TestMethod]
+    public async Task View_Designer_shows_the_form_whose_code_is_in_front_and_View_Code_comes_back_to_the_caret_left_there()
+    {
+        await designer.OpenAsync();
+        Front(Module);
+        host.Editor.GetSelection().Returns(new AddinSelection("Boats", "", 5, 2, 5, 2, "Work"));
+
+        // the designer's window takes the code's place.
+        await designer.OpenAsync(() => Front(null));
+        await designer.ViewCodeAsync();
+
+        Assert.AreEqual(Module, designer.Form?.ModulePath);
+        await host.Editor.Received(1).TryNavigateTo("Boats", 5, 2, "Work");
+    }
+
     // The list is made of controls, without a window: only what is made again, and what isn't, is seen here.
     [TestMethod]
     public async Task A_color_s_open_list_stays_when_the_properties_come_again_and_shows_them_once_it_is_closed()

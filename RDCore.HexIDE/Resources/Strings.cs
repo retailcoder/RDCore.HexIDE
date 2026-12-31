@@ -244,6 +244,8 @@ internal static class Strings
 
     public static string DesignerForms => Get(nameof(DesignerForms));
 
+    public static AddinTitle DesignerViewDesigner => Title(nameof(DesignerViewDesigner));
+
     public static string DesignerControls => Get(nameof(DesignerControls));
 
     public static string DesignerPages => Get(nameof(DesignerPages));

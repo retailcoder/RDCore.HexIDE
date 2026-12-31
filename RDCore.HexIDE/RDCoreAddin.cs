@@ -56,6 +56,13 @@ public sealed class RDCoreAddin : IAddin
     /// </summary>
     internal const string NewFormId = "rdcore.newForm";
 
+    private IDisposable? viewDesignerCommand;
+
+    /// <summary>
+    /// The command that shows the designer of the form whose code is in front.
+    /// </summary>
+    internal const string ViewDesignerId = "rdcore.viewDesigner";
+
     private TestExplorerViewModel? tests;
     private IDisposable? testsView;
     private IToolWindowHandle? testExplorer;
@@ -126,6 +133,9 @@ public sealed class RDCoreAddin : IAddin
         // HexIDE shows a menu's items in the order they are added. New Form keeps its place while no RDCore project is open, and can't be chosen then.
         designerMenu = host.Menus.Add(MenuPath, Strings.DesignerTitle, null, ShowDesigner);
         designerCommand = host.RegisterCommand(FormDesignerId, Strings.DesignerTitle, ShowDesigner);
+        // Back from a form's code, as VB6's View Object: anywhere else the key stays HexIDE's.
+        viewDesignerCommand = host.RegisterCommand(ViewDesignerId, Strings.DesignerViewDesigner, ShowDesigner, Gestures.ViewDesigner,
+            () => designer?.IsFormInFront is true);
 
         newFormMenu = host.Menus.Add(MenuPath, Strings.NewFormMenu, null, makeForm, makesForms);
         newFormCommand = host.RegisterCommand(NewFormId, Strings.NewFormMenu, makeForm, canExecute: makesForms);
@@ -191,6 +201,7 @@ public sealed class RDCoreAddin : IAddin
         newFormMenu?.Dispose();
         newFormCommand?.Dispose();
         designerCommand?.Dispose();
+        viewDesignerCommand?.Dispose();
         designerMenu?.Dispose();
         designerWindow?.Dispose();
         designerView?.Dispose();

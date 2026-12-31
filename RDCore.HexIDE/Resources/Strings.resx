@@ -237,6 +237,9 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerTitle" xml:space="preserve">
     <value>RDForms Designer</value>
   </data>
+  <data name="DesignerViewDesigner" xml:space="preserve">
+    <value>View Designer</value>
+  </data>
   <data name="DesignerForms" xml:space="preserve">
     <value>The RDForms forms of the open projects</value>
   </data>

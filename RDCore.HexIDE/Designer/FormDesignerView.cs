@@ -114,7 +114,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         // View Code, from anywhere in the window: HexIDE's F7 is its own designer's and its code windows'.
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F7), Command = new Act(ViewCode) });
+        KeyBindings.Add(new KeyBinding { Gesture = KeyGesture.Parse(Gestures.ViewCode), Command = new Act(ViewCode) });
         tools = new ScrollViewer { Content = toolbox };
         // The page list comes and goes with the selection: at the end, it moves no button.
         history = Bar.Group(undo, redo);

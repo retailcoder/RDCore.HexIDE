@@ -201,6 +201,8 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     /// <param name="bringForward">Brings the window to the front: at once, and again when a code window had to be opened.</param>
     public Task OpenAsync(Action? bringForward = null)
     {
+        // Before the window takes the code's place: View Code comes back to it.
+        SeeCaret();
         ReadForms();
         var front = Front();
         // The code in front is known: the window takes its place.
@@ -1044,6 +1046,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     private FormItem? Front() => host.Editor.GetActiveDocument()?.FilePath is { } path && IsForm(path)
         ? Forms.FirstOrDefault(item => WorkspacePaths.Comparer.Equals(item.ModulePath, path))
         : null;
+
+    /// <summary>
+    /// Whether the code in front is a form's, so that View Designer is for it.
+    /// </summary>
+    public bool IsFormInFront => host.Editor.GetActiveDocument()?.FilePath is { } path && IsForm(path);
 
     private static bool IsForm(string path) => string.Equals(Path.GetExtension(path), ProjectModuleKinds.RDFormsModuleExtension, StringComparison.OrdinalIgnoreCase);
 

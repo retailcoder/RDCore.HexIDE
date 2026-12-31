@@ -217,6 +217,26 @@ public class RDCoreAddinTests
     }
 
     [TestMethod]
+    public void View_Designer_is_a_command_on_Shift_F7_named_in_both_languages_and_off_without_a_form_in_front()
+    {
+        var host = Substitute.For<IHexIdeHost>();
+        host.Project.GetProjects().Returns([]);
+        var command = Substitute.For<IDisposable>();
+        AddinTitle? title = null;
+        Func<bool>? offered = null;
+        host.RegisterCommand(RDCoreAddin.ViewDesignerId, Arg.Do<AddinTitle>(given => title = given), Arg.Any<Action>(), "Shift+F7", Arg.Do<Func<bool>?>(ask => offered = ask))
+            .Returns(command);
+        var addin = new RDCoreAddin();
+
+        addin.Initialize(host);
+
+        Assert.AreEqual(("View Designer", "Afficher le concepteur"), (title?.Text, title?.Translations?["fr"]));
+        Assert.IsFalse(offered!());
+        addin.Dispose();
+        command.Received(1).Dispose();
+    }
+
+    [TestMethod]
     [DataRow("en", "RDCore projects")]
     [DataRow("fr-CA", "Projets RDCore")]
     public void The_project_type_is_named_in_the_user_s_language(string culture, string title)

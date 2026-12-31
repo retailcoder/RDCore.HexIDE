@@ -237,6 +237,9 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerTitle" xml:space="preserve">
     <value>Concepteur RDForms</value>
   </data>
+  <data name="DesignerViewDesigner" xml:space="preserve">
+    <value>Afficher le concepteur</value>
+  </data>
   <data name="DesignerForms" xml:space="preserve">
     <value>Les formulaires RDForms des projets ouverts</value>
   </data>
