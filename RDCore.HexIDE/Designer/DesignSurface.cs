@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -43,7 +42,7 @@ internal sealed class DesignSurface : Control
     private Size size;
     private IReadOnlyList<DesignerControl>? gridsOf;
     private IReadOnlyList<DesignGrid> grids = [];
-    private IBrush? ink;
+    private bool strongDots;
     private IBrush? dots;
 
     /// <summary>
@@ -204,11 +203,10 @@ internal sealed class DesignSurface : Control
 
         // Windows' high contrast. A high contrast theme picked in HexIDE alone isn't something an add-in can see.
         var strong = Application.Current?.PlatformSettings?.GetColorValues().ContrastPreference is ColorContrastPreference.High;
-        var wanted = strong ? GetValue(TextElement.ForegroundProperty) ?? DesignGrid.Subtle : DesignGrid.Subtle;
-        if (dots is null || ink != wanted)
+        if (dots is null || strongDots != strong)
         {
-            ink = wanted;
-            dots = DesignGrid.Dots(wanted);
+            strongDots = strong;
+            dots = DesignGrid.Dots(strong);
         }
 
         foreach (var grid in grids)

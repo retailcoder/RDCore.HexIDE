@@ -38,15 +38,11 @@ internal sealed record DesignGrid(Point Origin, Rect Area, IReadOnlyList<Rect> C
     }
 
     /// <summary>
-    /// The dots' own colour: low in contrast on a light form and on a dark one.
+    /// The pattern <see cref="Draw"/> repeats: a dot of one pixel, on the pixel a control's corner snaps to. Its gray shows on a light form and
+    /// on a dark one, at half its strength unless the system is in high contrast.
     /// </summary>
-    public static readonly IBrush Subtle = new ImmutableSolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80), 0.5);
-
-    /// <summary>
-    /// The pattern <see cref="Draw"/> repeats: a dot of one pixel, on the pixel a control's corner snaps to.
-    /// </summary>
-    /// <param name="ink">The dot's colour.</param>
-    public static DrawingBrush Dots(IBrush ink) => new()
+    /// <param name="strong">Whether the dots have their full strength.</param>
+    public static DrawingBrush Dots(bool strong) => new()
     {
         TileMode = TileMode.Tile,
         Stretch = Stretch.None,
@@ -58,7 +54,7 @@ internal sealed record DesignGrid(Point Origin, Rect Area, IReadOnlyList<Rect> C
             [
                 // The tile's own size, which the dot alone wouldn't give it.
                 new GeometryDrawing { Brush = Brushes.Transparent, Geometry = new RectangleGeometry(new Rect(0, 0, DesignGesture.Grid, DesignGesture.Grid)) },
-                new GeometryDrawing { Brush = ink, Geometry = new RectangleGeometry(new Rect(0, 0, 1, 1)) },
+                new GeometryDrawing { Brush = new ImmutableSolidColorBrush(Colors.Gray, strong ? 1 : 0.5), Geometry = new RectangleGeometry(new Rect(0, 0, 1, 1)) },
             ],
         },
     };
