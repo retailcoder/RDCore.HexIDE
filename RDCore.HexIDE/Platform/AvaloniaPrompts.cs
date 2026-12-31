@@ -172,9 +172,8 @@ internal sealed class AvaloniaPrompts : IUserPrompts
             await ShowAsync(window);
         });
 
-    private static Window Dialog(string message, string? title = null) => new()
+    private static Window Dialog(string message, string? title = null) => new RDCoreDialog(title ?? Strings.DownloadTitle)
     {
-        Title = title ?? Strings.DownloadTitle,
         SizeToContent = SizeToContent.WidthAndHeight,
         CanResize = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner,

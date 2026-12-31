@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Platform.Protocol;
 
@@ -13,7 +14,7 @@ namespace RDCore.HexIDE.Designer;
 /// <summary>
 /// The dialog behind a font's <c>[...]</c>: its name, size, styles, and a sample of them.
 /// </summary>
-internal sealed class FontDialog : Window
+internal sealed class FontDialog : RDCoreDialog
 {
     private readonly DesignerFont? original;
     private readonly TextBox name = new();
@@ -29,13 +30,12 @@ internal sealed class FontDialog : Window
     /// The dialog over a font, empty where the selected controls differ. It closes with the font chosen, or with null.
     /// </summary>
     /// <param name="original">The font, or null.</param>
-    public FontDialog(DesignerFont? original)
+    public FontDialog(DesignerFont? original) : base(Strings.DesignerFontTitle)
     {
         this.original = original;
         size = SizeBox(original?.Size);
         // As tall as the name's box, whatever the text's size: the theme's spinner alone is taller.
         size.Bind(HeightProperty, name.GetObservable(BoundsProperty, bounds => bounds.Height > 0 ? bounds.Height : double.NaN));
-        Title = Strings.DesignerFontTitle;
         Width = 360;
         SizeToContent = SizeToContent.Height;
         CanResize = false;

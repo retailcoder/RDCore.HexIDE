@@ -21,7 +21,7 @@ namespace RDCore.HexIDE.Designer;
 /// The dialog behind the <c>[...]</c> of a collection: a row for each item, a cell for each column the language server lists, and a last row
 /// that becomes an item when something is typed in it.
 /// </summary>
-internal sealed class ItemsDialog : Window
+internal sealed class ItemsDialog : RDCoreDialog
 {
     private const double NumberWidth = 32;
 
@@ -47,13 +47,12 @@ internal sealed class ItemsDialog : Window
     /// <param name="title">The window's title.</param>
     /// <param name="items">The items, which <see cref="ItemTable.CanEdit"/> says a dialog can change.</param>
     /// <param name="apply">Saves the items: null when it did, else why it did not, and the dialog stays.</param>
-    public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply)
+    public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply) : base(title)
     {
         table = new ItemTable(items);
         this.apply = apply;
         current = table.Rows[0];
         column = table.FirstWritable;
-        Title = title;
         Width = 560;
         Height = 380;
         MinWidth = 380;
