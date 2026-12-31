@@ -856,6 +856,18 @@ public sealed class FormDesignerTests
         CollectionAssert.AreEqual(new[] { "back", "Left", "Width" }, designer.PropertiesByName.Select(property => property.Name).ToArray());
     }
 
+    [TestMethod]
+    public async Task The_Name_is_listed_first_as_in_VB6_and_is_Name_still()
+    {
+        server.Properties = [new DesignerProperty { Name = "(Extra)" }, new DesignerProperty { Name = "Width" }, new DesignerProperty { Name = "Name" }, new DesignerProperty { Name = "Back" }];
+
+        await designer.OpenAsync();
+
+        var listed = designer.PropertiesByName;
+        CollectionAssert.AreEqual(new[] { "Name", "(Extra)", "Back", "Width" }, listed.Select(property => property.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "(Name)", "(Extra)", "Back", "Width" }, listed.Select(FormDesignerViewModel.LabelOf).ToArray());
+    }
+
     // The list is made of controls, without a window: only what is made again, and what isn't, is seen here.
     [TestMethod]
     public async Task A_color_s_open_list_stays_when_the_properties_come_again_and_shows_them_once_it_is_closed()

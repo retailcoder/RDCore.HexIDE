@@ -129,7 +129,21 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     /// <summary>
     /// The same properties by name, whatever their categories.
     /// </summary>
-    public IReadOnlyList<DesignerProperty> PropertiesByName => [.. Properties.OrderBy(property => property.Name, StringComparer.OrdinalIgnoreCase)];
+    public IReadOnlyList<DesignerProperty> PropertiesByName => [.. Properties.OrderBy(PlaceOf).ThenBy(property => property.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// Where a property goes in a list, before the order of the list: the Name is first, as in VB6, and the others after it.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public static int PlaceOf(DesignerProperty property) => IsName(property) ? 0 : 1;
+
+    /// <summary>
+    /// The text the property list shows for a property's name: the Name is (Name), as in VB6. The document and the edits have it as Name.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    public static string LabelOf(DesignerProperty property) => IsName(property) ? $"({property.Name})" : property.Name;
+
+    private static bool IsName(DesignerProperty property) => string.Equals(property.Name, "Name", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The controls <see cref="Properties"/> are of; none for the form.
