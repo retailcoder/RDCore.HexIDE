@@ -24,6 +24,7 @@ namespace RDCore.HexIDE.Designer;
 internal sealed class ItemsDialog : RDCoreDialog
 {
     private const double NumberWidth = 32;
+    private const double CellPadding = 4;
 
     private readonly ItemTable table;
     private readonly Func<IReadOnlyList<DesignerItem>, Task<string?>> apply;
@@ -60,13 +61,15 @@ internal sealed class ItemsDialog : RDCoreDialog
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         header.ColumnDefinitions = Columns();
+        header.Children.Add(Line(Heading("#", HorizontalAlignment.Center), new(1)));
         for (var index = 0; index < table.Columns.Count; index++)
         {
             var of = table.Columns[index];
-            var name = new TextBlock { Text = of.Name, Margin = new(4, 0), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = Heading(of.Name, HorizontalAlignment.Left);
             ToolTip.SetTip(name, of.Description.Length > 0 ? of.Description : of.Name);
-            Grid.SetColumn(name, index + 1);
-            header.Children.Add(name);
+            var cell = Line(name, new(0, 1, 1, 1));
+            Grid.SetColumn(cell, index + 1);
+            header.Children.Add(cell);
         }
 
         list = new ItemsControl
@@ -121,7 +124,8 @@ internal sealed class ItemsDialog : RDCoreDialog
     }
 
     /// <summary>
-    /// Takes a text pasted in a cell: one line of one cell goes into the cell, anything more makes items.
+    /// Takes a text pasted in a cell: one line of one cell goes into the cell, anything more makes items or fills columns
+    /// (<see cref="ItemTable.Paste"/>).
     /// </summary>
     /// <param name="box">The cell's box.</param>
     /// <param name="text">The text.</param>
@@ -138,8 +142,14 @@ internal sealed class ItemsDialog : RDCoreDialog
             return;
         }
 
-        var last = table.Paste(table.Rows.IndexOf(current), lines);
-        Go(new ItemCell(last, table.FirstWritable));
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        var at = box.Tag is int of ? of : column;
+        var last = table.Paste(table.Rows.IndexOf(current), at, lines);
+        Go(new ItemCell(last, Math.Max(at, table.FirstWritable)));
     }
 
     private ColumnDefinitions Columns()
@@ -152,6 +162,25 @@ internal sealed class ItemsDialog : RDCoreDialog
 
         return columns;
     }
+
+    // A cell of the table, with its share of the lines: each draws its right and bottom one, and the first row and column the others.
+    private static Border Line(Control content, Thickness lines)
+    {
+        var cell = new Border { Child = content, BorderThickness = lines };
+        cell.Bind(Border.BorderBrushProperty, cell.GetResourceObservable("ThemeBorderMidBrush").ToBinding());
+        return cell;
+    }
+
+    private static TextBlock Heading(string text, HorizontalAlignment alignment) => new()
+    {
+        Text = text,
+        Margin = new(CellPadding, 0),
+        MinHeight = ControlSize.Row,
+        Padding = new(0, 3),
+        HorizontalAlignment = alignment,
+        FontWeight = FontWeight.SemiBold,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+    };
 
     // A button of the dialog's bar, as the designer's are.
     private static Button Command(string shape, string name, Action act)
@@ -281,10 +310,10 @@ internal sealed class ItemsDialog : RDCoreDialog
             this.row = row;
             ColumnDefinitions = dialog.Columns();
             MinHeight = ControlSize.Row;
-            Margin = new(0, ControlSize.RowGap / 2);
-            Children.Add(number);
-            Cells = [.. Enumerable.Range(0, dialog.table.Columns.Count).Select(Cell)];
-            Children.AddRange(Cells);
+            Children.Add(Line(number, new(1, 0, 1, 1)));
+            var cells = Enumerable.Range(0, dialog.table.Columns.Count).Select(Cell).ToList();
+            Cells = [.. cells.Select(cell => cell.Box)];
+            Children.AddRange(cells.Select(cell => cell.Place));
             RowHighlight.OfRow(this);
             Show();
         }
@@ -312,21 +341,28 @@ internal sealed class ItemsDialog : RDCoreDialog
             }
         }
 
-        private TextBox Cell(int column)
+        private (TextBox Box, Control Place) Cell(int column)
         {
             var box = new TextBox
             {
                 Tag = column,
                 MinHeight = ControlSize.Row,
                 MinWidth = 0,
-                Margin = new(1, 0),
-                Padding = new(3, 0),
+                // The table's lines are the cell's edges: the box has none of its own.
+                BorderThickness = default,
+                Background = Brushes.Transparent,
+                Padding = new(CellPadding, 0),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 IsReadOnly = !dialog.table.Writable(column),
             };
-            Grid.SetColumn(box, column + 1);
+            // The cell that has the keyboard has a ring inside its lines, which every theme shows.
+            var ring = new Border { BorderBrush = Accent.Line, BorderThickness = new(2), IsHitTestVisible = false, IsVisible = false };
+            var place = Line(new Panel { Children = { box, ring } }, new(0, 0, 1, 1));
+            Grid.SetColumn(place, column + 1);
+            box.LostFocus += (_, _) => ring.IsVisible = false;
             box.GotFocus += (_, _) =>
             {
+                ring.IsVisible = true;
                 (dialog.current, dialog.column) = (row, column);
                 dialog.Enable();
             };
@@ -360,7 +396,7 @@ internal sealed class ItemsDialog : RDCoreDialog
                     Failures.Record(ex);
                 }
             };
-            return box;
+            return (box, place);
         }
     }
 }

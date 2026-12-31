@@ -107,7 +107,7 @@ public sealed class ItemTableTests
 
         table.Type(0, 1, "x");
         Assert.HasCount(1, table.Rows);
-        table.Paste(0, ItemTable.Cells("a\tb"));
+        table.Paste(0, 0, ItemTable.Cells("a\tb"));
 
         Assert.AreEqual(("a", null), (table.Items[0].Values["Text"], table.Items[0].Values["Name"]));
     }
@@ -186,6 +186,9 @@ public sealed class ItemTableTests
     [DataRow("a\r\n", "a")]
     [DataRow("a\tb\tc\r\nd", "a,b,c|d")]
     [DataRow("a\t\r\n", "a,")]
+    // Empty lines at the end add nothing.
+    [DataRow("a\n\r\n\t\r\n", "a")]
+    [DataRow("\r\n\r\n", "")]
     [DataRow("\"one\ntwo\"\t5\r\n", "one\ntwo,5")]
     [DataRow("\"say \"\"hi\"\"\nthen\"", "say \"hi\"\nthen")]
     // Quotes that hold no line break or tab are the cell's own.
@@ -209,7 +212,7 @@ public sealed class ItemTableTests
     {
         var table = Trees();
 
-        var last = table.Paste(0, ItemTable.Cells("Fir\t3\r\nLarch\r\n"));
+        var last = table.Paste(0, 0, ItemTable.Cells("Fir\t3\r\nLarch\r\n"));
 
         Assert.AreEqual("Oak Fir Larch Pine Elm", Texts(table));
         Assert.AreEqual(2, last);
@@ -221,7 +224,7 @@ public sealed class ItemTableTests
     {
         var table = Trees();
 
-        table.Paste(3, ItemTable.Cells("Fir\nLarch"));
+        table.Paste(3, 0, ItemTable.Cells("Fir\nLarch"));
 
         Assert.AreEqual("Oak Pine Elm Fir Larch", Texts(table));
         Assert.IsTrue(table.Rows[^1].IsNew);
@@ -233,9 +236,32 @@ public sealed class ItemTableTests
     {
         var table = new ItemTable(ItemsOf(Item(0, "Oak"), Item(1, ""), Item(2, "Elm")));
 
-        table.Paste(1, ItemTable.Cells("Fir\nLarch"));
+        table.Paste(1, 0, ItemTable.Cells("Fir\nLarch"));
 
         Assert.AreEqual("0:Oak,~,~,~ / new:Fir,~,~,~ / new:Larch,~,~,~ / 2:Elm,~,~,~", Shape(table.Items));
+    }
+
+    [TestMethod]
+    // Past the last row the lines are new items, and the last row stays.
+    public void Lines_pasted_in_a_column_after_the_first_fill_it_downwards()
+    {
+        var table = Trees();
+
+        var last = table.Paste(0, 1, ItemTable.Cells("7\n\n9\n8\n6\n\n"));
+
+        Assert.AreEqual("0:Oak,7,oak,~ / 1:Pine,~,~,evergreen / 2:Elm,9,~,~ / new:~,8,~,~ / new:~,6,~,~", Shape(table.Items));
+        Assert.AreEqual(4, last);
+        Assert.IsTrue(table.Rows[^1].IsNew);
+    }
+
+    [TestMethod]
+    public void Columns_pasted_after_the_first_fill_the_columns_to_the_right_and_an_empty_line_clears_them()
+    {
+        var table = Trees();
+
+        table.Paste(0, 2, ItemTable.Cells("n0\tt0\n\nn2\tt2\tmore"));
+
+        Assert.AreEqual("0:Oak,12,n0,t0 / 1:Pine,15,~,~ / 2:Elm,~,n2,t2", Shape(table.Items));
     }
 
     [TestMethod]
@@ -243,7 +269,7 @@ public sealed class ItemTableTests
     {
         var table = new ItemTable(ItemsOf(Item(0, "a\nb", "say \"x\"", null, "t\tu")));
 
-        table.Paste(1, ItemTable.Cells(table.Copied()));
+        table.Paste(1, 0, ItemTable.Cells(table.Copied()));
 
         Assert.AreEqual("0:a\nb,say \"x\",~,t\tu / new:a\nb,say \"x\",~,t\tu", Shape(table.Items));
     }

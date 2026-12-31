@@ -19,7 +19,7 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 - déplacer et redimensionner les contrôles à la souris, sur une grille de 8 pixels (**Aligner sur la grille** la désactive, **Afficher la grille** cache ses points, et **Alt** l'ignore pendant que vous glissez un contrôle), ou avec les touches fléchées : **Maj** redimensionne, et **Ctrl** avance d'un pixel;
 - sélectionner plusieurs contrôles avec **Ctrl** ou **Maj** et un clic, ou en traçant un cadre autour d'eux;
 - modifier les propriétés et supprimer des contrôles. Une couleur se choisit avec le carré qui la précède, se tape, ou se prend dans la liste des couleurs système, que la saisie filtre;
-- modifier les éléments d'un ComboBox ou d'un ListBox : **…** à côté de **Items** ouvre un tableau avec une ligne par élément. **Entrée** passe à l'élément suivant, et chaque ligne collée crée un élément;
+- modifier les éléments d'un ComboBox ou d'un ListBox : **…** à côté de **Items** ouvre un tableau avec une ligne par élément. **Entrée** passe à l'élément suivant. Les lignes collées dans **Text** créent chacune un élément; collées dans une autre colonne, elles la remplissent vers le bas;
 - glisser les bordures de la boîte à outils et des propriétés, ou les déplacer avec les touches fléchées. Une boîte à outils étroite ne montre que ses icônes.
 
 Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres boutons Annuler et Rétablir (Ctrl+Z et Ctrl+Y sur le formulaire), qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.

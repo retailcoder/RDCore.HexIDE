@@ -169,13 +169,26 @@ internal sealed class ItemTable
     }
 
     /// <summary>
-    /// Adds a new item for each line pasted, after a row, or in its place when it is empty.
+    /// Takes pasted lines at a cell. In the first column that can be typed in, each line is a new item after the row, or in its place when it
+    /// is empty. In a later column, the lines fill that column downwards from the row, and the columns to its right, as a worksheet does, with
+    /// new items past the last one; an empty line clears the cells.
     /// </summary>
     /// <param name="row">The row that has the keyboard.</param>
-    /// <param name="lines">The lines, each with its cells from the first column on (<see cref="Cells"/>).</param>
+    /// <param name="column">The column that has the keyboard.</param>
+    /// <param name="lines">The lines, each with its cells (<see cref="Cells"/>).</param>
     /// <returns>The last row pasted.</returns>
-    public int Paste(int row, IReadOnlyList<IReadOnlyList<string>> lines)
+    public int Paste(int row, int column, IReadOnlyList<IReadOnlyList<string>> lines)
     {
+        if (lines.Count == 0)
+        {
+            return row;
+        }
+
+        if (column > FirstWritable)
+        {
+            return Fill(row, column, lines);
+        }
+
         var empty = Enumerable.Range(0, Columns.Count).All(column => !Writable(column) || Rows[row].Values[column] == Columns[column].Value
             || TextOf(row, column).Length == 0);
         var start = empty ? row : row + 1;
@@ -188,11 +201,11 @@ internal sealed class ItemTable
         {
             var item = Blank();
             item.IsNew = false;
-            for (var column = 0; column < Math.Min(Columns.Count, lines[line].Count); column++)
+            for (var cell = 0; cell < Math.Min(Columns.Count, lines[line].Count); cell++)
             {
-                if (Writable(column) && lines[line][column].Length > 0)
+                if (Writable(cell) && lines[line][cell].Length > 0)
                 {
-                    item.Values[column] = lines[line][column];
+                    item.Values[cell] = lines[line][cell];
                 }
             }
 
@@ -200,6 +213,42 @@ internal sealed class ItemTable
         }
 
         return start + lines.Count - 1;
+    }
+
+    private int Fill(int row, int column, IReadOnlyList<IReadOnlyList<string>> lines)
+    {
+        var width = lines.Max(line => line.Count);
+        for (var line = 0; line < lines.Count; line++)
+        {
+            var at = row + line;
+            if (at >= Rows.Count - 1)
+            {
+                var added = Blank();
+                added.IsNew = false;
+                Rows.Insert(at, added);
+            }
+
+            IReadOnlyList<string> cells = lines[line] is [""] ? [.. Enumerable.Repeat(string.Empty, width)] : lines[line];
+            for (var cell = 0; cell < cells.Count && column + cell < Columns.Count; cell++)
+            {
+                var to = column + cell;
+                if (!Writable(to))
+                {
+                    continue;
+                }
+
+                if (cells[cell].Length > 0)
+                {
+                    Rows[at].Values[to] = cells[cell];
+                }
+                else if (TextOf(at, to).Length > 0)
+                {
+                    Rows[at].Values[to] = null;
+                }
+            }
+        }
+
+        return row + lines.Count - 1;
     }
 
     /// <summary>The items as OK leaves them, each with the number it had in the document.</summary>
@@ -223,7 +272,7 @@ internal sealed class ItemTable
 
     /// <summary>
     /// The lines and cells of a pasted text, as a worksheet copies them: tabs between cells, and quotes around a cell that holds a line break
-    /// or a tab. A line end at the very end adds no line.
+    /// or a tab. Empty lines at the end, a line end at the very end among them, add none.
     /// </summary>
     /// <param name="text">The text.</param>
     public static IReadOnlyList<IReadOnlyList<string>> Cells(string text)
@@ -267,6 +316,11 @@ internal sealed class ItemTable
         }
 
         lines.Add(line);
+        while (lines.Count > 0 && lines[^1].All(cell => cell.Length == 0))
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
         return lines;
     }
 
