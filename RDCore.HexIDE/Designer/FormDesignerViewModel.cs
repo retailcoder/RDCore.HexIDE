@@ -165,6 +165,12 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public bool CanEdit => document is not null && client() is { } server && server == toolboxOf;
 
     /// <summary>
+    /// Whether the window has the toolbox: a form is chosen and its server gave one. It stays while the next form opens, so that nothing moves
+    /// under the mouse; its tools add only while <see cref="CanEdit"/>.
+    /// </summary>
+    public bool ShowsToolbox => Form is not null && client() is { } server && server == toolboxOf;
+
+    /// <summary>
     /// Whether an action of this window can be undone.
     /// </summary>
     public bool CanUndo => CanEdit && history.CanUndo;

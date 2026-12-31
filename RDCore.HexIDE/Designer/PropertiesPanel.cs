@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -125,7 +127,7 @@ internal sealed class PropertiesPanel : DockPanel
 
     private static Geometry? Shape(string data) => ToolIcon.Read(data, StreamGeometry.Parse);
 
-    private static TabItem Tab(TabNames names, Geometry? shape, string name, Control content)
+    internal static TabItem Tab(TabNames names, Geometry? shape, string name, Control content)
     {
         Path? icon = null;
         if (shape is not null)
@@ -141,6 +143,39 @@ internal sealed class PropertiesPanel : DockPanel
         // The header is a control: the tab's name is its text still.
         AutomationProperties.SetName(tab, name);
         ToolTip.SetTip(tab, name);
+        // A theme greys a tab's text: it has HexIDE's own.
+        tab.Bind(TemplatedControl.ForegroundProperty, tab.GetResourceObservable("ThemeForegroundBrush"));
+        Underline(tab);
         return tab;
+    }
+
+    // The chosen tab is semibold with a line under it, on no background; the others are a little faded. The template is the add-in's own: a theme's
+    // filled tab reads as a disabled one.
+    private static void Underline(TabItem tab)
+    {
+        var line = new Border { Background = Brushes.Transparent, BorderThickness = new(0, 0, 0, 2) };
+        tab.Template = new FuncControlTemplate<TabItem>((of, _) =>
+        {
+            var header = new ContentPresenter { HorizontalContentAlignment = HorizontalAlignment.Center };
+            header.Bind(ContentPresenter.ContentProperty, of.GetObservable(HeaderedContentControl.HeaderProperty));
+            header.Bind(ContentPresenter.PaddingProperty, of.GetObservable(TemplatedControl.PaddingProperty));
+            line.Child = header;
+            return line;
+        });
+        void Mark()
+        {
+            tab.FontWeight = tab.IsSelected ? FontWeight.SemiBold : FontWeight.Normal;
+            line.BorderBrush = tab.IsSelected ? Accent.Line : Brushes.Transparent;
+            line.Opacity = tab.IsSelected ? 1 : 0.75;
+        }
+
+        tab.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TabItem.IsSelectedProperty)
+            {
+                Mark();
+            }
+        };
+        Mark();
     }
 }

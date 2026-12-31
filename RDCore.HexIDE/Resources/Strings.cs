@@ -220,6 +220,7 @@ internal static class Strings
     public static string NewFormNoModule(string project) => Format(nameof(NewFormNoModule), project);
 
     public static string NewFormNotStarted => Get(nameof(NewFormNotStarted));
+    public static string NewFormInstalling => Get(nameof(NewFormInstalling));
 
     public static string NewFormNoServer => Get(nameof(NewFormNoServer));
 

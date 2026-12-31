@@ -274,13 +274,13 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>Line {0}: {1}</value>
   </data>
   <data name="DesignerUndo" xml:space="preserve">
-    <value>Undo</value>
+    <value>Undo (Ctrl+Z)</value>
   </data>
   <data name="DesignerRedo" xml:space="preserve">
-    <value>Redo</value>
+    <value>Redo (Ctrl+Y)</value>
   </data>
   <data name="DesignerDelete" xml:space="preserve">
-    <value>Delete</value>
+    <value>Delete (Del)</value>
   </data>
   <data name="DesignerReset" xml:space="preserve">
     <value>Back to the default</value>
@@ -458,6 +458,9 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   </data>
   <data name="NewFormNoServer" xml:space="preserve">
     <value>RDCore’s language server isn’t set up, so no form was made. Restart HexIDE to set it up.</value>
+  </data>
+  <data name="NewFormInstalling" xml:space="preserve">
+    <value>RDCore is still being set up, so no form was made. Try again once it is installed.</value>
   </data>
   <data name="NewFormStarting" xml:space="preserve">
     <value>Starting RDCore for the new form…</value>

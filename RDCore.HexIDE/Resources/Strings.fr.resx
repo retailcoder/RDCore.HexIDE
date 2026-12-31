@@ -274,13 +274,13 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Ligne {0} : {1}</value>
   </data>
   <data name="DesignerUndo" xml:space="preserve">
-    <value>Annuler</value>
+    <value>Annuler (Ctrl+Z)</value>
   </data>
   <data name="DesignerRedo" xml:space="preserve">
-    <value>Rétablir</value>
+    <value>Rétablir (Ctrl+Y)</value>
   </data>
   <data name="DesignerDelete" xml:space="preserve">
-    <value>Supprimer</value>
+    <value>Supprimer (Suppr)</value>
   </data>
   <data name="DesignerReset" xml:space="preserve">
     <value>Revenir à la valeur par défaut</value>
@@ -458,6 +458,9 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   </data>
   <data name="NewFormNoServer" xml:space="preserve">
     <value>Le serveur de langage de RDCore n’est pas configuré : aucun formulaire n’a été créé. Redémarrez HexIDE pour le configurer.</value>
+  </data>
+  <data name="NewFormInstalling" xml:space="preserve">
+    <value>RDCore est encore en cours de configuration : aucun formulaire n’a été créé. Réessayez une fois l’installation terminée.</value>
   </data>
   <data name="NewFormStarting" xml:space="preserve">
     <value>Démarrage de RDCore pour le nouveau formulaire…</value>

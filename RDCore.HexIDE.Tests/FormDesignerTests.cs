@@ -188,6 +188,19 @@ public sealed class FormDesignerTests
     }
 
     [TestMethod]
+    public async Task The_toolbox_stays_while_another_form_opens()
+    {
+        await designer.OpenAsync();
+        var shows = new List<bool>();
+        designer.Changed += () => shows.Add(designer.ShowsToolbox);
+
+        await designer.ShowAsync(designer.Forms[1]);
+
+        Assert.IsNotEmpty(shows);
+        CollectionAssert.DoesNotContain(shows, false);
+    }
+
+    [TestMethod]
     public async Task A_server_without_the_designer_is_too_old_and_one_that_only_shows_forms_changes_nothing()
     {
         server.Edits = false;

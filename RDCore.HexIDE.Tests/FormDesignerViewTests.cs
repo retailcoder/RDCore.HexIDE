@@ -1,8 +1,12 @@
 using System.Globalization;
 using System.Resources;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using HexIDE.Addins;
 using NSubstitute;
 using RDCore.HexIDE.Designer;
@@ -112,6 +116,55 @@ public sealed class FormDesignerViewTests
     [DataRow("fr", "Aligner sur la grille", "Afficher la grille")]
     public void The_grid_s_two_boxes_are_named_in_both_languages(string language, string snap, string show) =>
         Assert.AreEqual((snap, show), (Texts.GetString(nameof(Strings.DesignerSnapToGrid), new(language)), Texts.GetString(nameof(Strings.DesignerShowGrid), new(language))));
+
+    // Without a picture of the icon here (no platform to draw with): what the button says is what is checked.
+    [TestMethod]
+    public void A_button_of_the_bar_is_square_with_an_icon_alone_and_says_its_name_while_disabled_too()
+    {
+        var button = FormDesignerView.BarButton(new Button(), BarIcons.Undo, "Undo (Ctrl+Z)");
+
+        Assert.AreEqual(("Undo (Ctrl+Z)", "Undo (Ctrl+Z)", true),
+            (AutomationProperties.GetName(button), ToolTip.GetTip(button), ToolTip.GetShowOnDisabled(button)));
+        Assert.AreEqual(button.Width, button.Height);
+        Assert.IsInstanceOfType<Avalonia.Controls.Shapes.Path>(button.Content);
+    }
+
+    [TestMethod]
+    public void A_toggle_of_the_bar_has_a_border_while_it_is_on_only()
+    {
+        var toggle = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var mark = (Border)toggle.Content!;
+        Assert.IsNull(mark.BorderBrush);
+
+        toggle.IsChecked = true;
+        Assert.AreEqual((true, true), (mark.BorderBrush is not null, mark.Background is not null));
+
+        toggle.IsChecked = false;
+        Assert.IsNull(mark.BorderBrush);
+        Assert.AreEqual("Snap to grid", AutomationProperties.GetName(toggle));
+    }
+
+    [TestMethod]
+    public void The_chosen_tab_is_semibold_with_a_line_under_it_and_the_others_are_not()
+    {
+        var tab = PropertiesPanel.Tab(new TabNames(), null, "Events", new Panel());
+        tab.ApplyTemplate();
+        var line = (Border)tab.GetVisualChildren().Single();
+
+        tab.IsSelected = true;
+        Assert.AreEqual((FontWeight.SemiBold, 1.0, Accent.Line), (tab.FontWeight, line.Opacity, line.BorderBrush));
+
+        tab.IsSelected = false;
+        Assert.AreEqual((FontWeight.Normal, true), (tab.FontWeight, line.Opacity < 1));
+        Assert.AreNotEqual(Accent.Line, line.BorderBrush);
+    }
+
+    [TestMethod]
+    [DataRow("en", "Undo (Ctrl+Z)", "Redo (Ctrl+Y)", "Delete (Del)")]
+    [DataRow("fr", "Annuler (Ctrl+Z)", "Rétablir (Ctrl+Y)", "Supprimer (Suppr)")]
+    public void The_bar_s_names_have_their_shortcuts_in_both_languages(string language, string undo, string redo, string delete) =>
+        Assert.AreEqual((undo, redo, delete), (Texts.GetString(nameof(Strings.DesignerUndo), new(language)),
+            Texts.GetString(nameof(Strings.DesignerRedo), new(language)), Texts.GetString(nameof(Strings.DesignerDelete), new(language))));
 
     private static readonly ResourceManager Texts = new("RDCore.HexIDE.Resources.Strings", typeof(Strings).Assembly);
 

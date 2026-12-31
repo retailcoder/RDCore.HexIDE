@@ -62,6 +62,7 @@ public sealed class AddinSettingsTests : IDisposable
     }
 
     [TestMethod]
+    [TestCategory("Slow")]
     public void The_designer_s_panels_are_saved_beside_the_other_settings_and_read_back()
     {
         File.WriteAllText(path, """{ "developmentFeed": "C:/feed" }""");

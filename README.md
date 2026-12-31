@@ -21,7 +21,7 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 - change properties and delete controls;
 - drag the borders of the toolbox and of the properties, or move them with the arrow keys. A narrow toolbox shows its icons only.
 
-Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo**, which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
+Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo** buttons (Ctrl+Z and Ctrl+Y on the form), which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
 
 **Add-Ins → RDCore → New Form...** makes an empty RDForms form in the folder of the module in front, or else in the project's folder, under the name it proposes or one you type, and opens it in the designer. It is also a HexIDE command, and a button in the designer. It can be chosen while an RDCore project is open. If RDCore's language server hasn't started yet, the command opens one of the project's modules, which starts it. **Undo** in the designer deletes the two new files, as long as nothing else has changed them.
 

@@ -183,6 +183,18 @@ public sealed class NewFormCommandTests
     }
 
     [TestMethod]
+    public async Task A_server_still_being_installed_is_said_at_once()
+    {
+        client = null;
+        outlook = ServerOutlook.Installing;
+
+        await command.RunAsync();
+
+        CollectionAssert.AreEqual(new[] { Strings.NewFormInstalling }, prompts.Told);
+        Assert.IsEmpty(waited);
+    }
+
+    [TestMethod]
     public async Task A_start_that_fails_while_it_is_waited_for_ends_the_wait()
     {
         client = null;

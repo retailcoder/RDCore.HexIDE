@@ -28,14 +28,19 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     // HexIDE raises no event for a file that changed, nor for the code window that came to the front.
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
 
+    // The side of the bar's square buttons: the height of its lists.
+    private const double BarButtonSize = 32;
+
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
     private readonly FoldedGroups folds;
     private readonly Func<bool> makesForms;
     private readonly Button newFormButton;
-    private readonly CheckBox snapToGrid = new() { Content = Strings.DesignerSnapToGrid, Margin = new(6, 2, 2, 2) };
-    private readonly CheckBox showGrid = new() { Content = Strings.DesignerShowGrid, Margin = new(6, 2, 2, 2) };
-    private readonly ToggleButton tabOrder = new() { Content = Strings.DesignerTabOrder, Margin = new(2) };
+    private readonly ToggleButton snapToGrid = BarButton(new ToggleButton(), BarIcons.SnapToGrid, Strings.DesignerSnapToGrid);
+    private readonly ToggleButton showGrid = BarButton(new ToggleButton(), BarIcons.ShowGrid, Strings.DesignerShowGrid);
+    private readonly ToggleButton tabOrder = BarButton(new ToggleButton(), BarIcons.TabOrder, Strings.DesignerTabOrder);
+    // Between what acts and what stays on or off.
+    private readonly Border separator = new() { Width = 1, Height = 20, Background = Brushes.Gray, Margin = new(4, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock newNameLabel = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new(6, 2) };
     private readonly TextBox newName = new() { MinWidth = 160, Margin = new(2) };
     private readonly DockPanel renaming = new() { IsVisible = false };
@@ -72,7 +77,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
     public FormDesignerView(FormDesignerViewModel designer, FoldedGroups folds, PanelLayout layout, Func<bool> makesForms, Action newForm)
     {
         this.makesForms = makesForms;
-        newFormButton = new Button { Content = Strings.NewFormMenuText, Margin = new(2), IsVisible = makesForms() };
+        newFormButton = BarButton(new Button(), BarIcons.NewForm, Strings.NewFormMenuText);
+        newFormButton.IsVisible = makesForms();
         newFormButton.Click += (_, _) => newForm();
         this.designer = designer;
         this.folds = folds;
@@ -95,9 +101,9 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         pages.SelectionChanged += (_, _) => Chosen(pages, (string _) =>
             designer.Selected is [var control] ? designer.SelectPageAsync(control, pages.SelectedIndex) : Task.CompletedTask);
 
-        undo = Command(Strings.DesignerUndo, () => designer.UndoAsync());
-        redo = Command(Strings.DesignerRedo, () => designer.RedoAsync());
-        delete = Command(Strings.DesignerDelete, () => designer.DeleteAsync());
+        undo = Command(BarIcons.Undo, Strings.DesignerUndo, () => designer.UndoAsync());
+        redo = Command(BarIcons.Redo, Strings.DesignerRedo, () => designer.RedoAsync());
+        delete = Command(BarIcons.Delete, Strings.DesignerDelete, () => designer.DeleteAsync());
         surface.ToolUsed += ShowTool;
         tabOrder.IsCheckedChanged += (_, _) => designer.ShowsTabOrder = tabOrder.IsChecked is true;
         snapToGrid.IsChecked = surface.Pointer.SnapsToGrid = layout.SnapToGrid;
@@ -111,7 +117,8 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         // HexIDE's window has F2 for its Object Browser: a binding nearer the keyboard is taken first.
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F2), Command = new OnTheForm(surface, () => Rename()) });
         tools = new ScrollViewer { Content = toolbox };
-        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, pages, undo, redo, delete, tabOrder, snapToGrid, showGrid } };
+        // The page list comes and goes with the selection: at the end, it moves no button.
+        var bar = new WrapPanel { Orientation = Orientation.Horizontal, Children = { forms, newFormButton, undo, redo, delete, separator, tabOrder, snapToGrid, showGrid, pages } };
         DockPanel.SetDock(renaming, Dock.Top);
         var middle = new DockPanel
         {
@@ -204,10 +211,10 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         status.Text = designer.UnderWay is { } underWay ? underWay : designer.Status.Length > 0
             ? designer.Status
             : designer.Selected.Select(control => control.StandIn).FirstOrDefault(why => why is not null) ?? string.Empty;
-        undo.IsVisible = redo.IsVisible = delete.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
-        if (tools.IsVisible != designer.CanEdit)
+        undo.IsVisible = redo.IsVisible = delete.IsVisible = separator.IsVisible = snapToGrid.IsVisible = showGrid.IsVisible = designer.CanEdit;
+        if (tools.IsVisible != designer.ShowsToolbox)
         {
-            panels.ShowToolbox(designer.CanEdit);
+            panels.ShowToolbox(designer.ShowsToolbox);
         }
 
         tabOrder.IsVisible = designer.CanReachCode;
@@ -225,6 +232,11 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             ShowToolbox();
         }
 
+        foreach (var tool in classes.Values)
+        {
+            tool.IsEnabled = designer.CanEdit;
+        }
+
         properties.Update();
 
         surface.Update();
@@ -240,11 +252,59 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         list.SelectedItem = selected;
     }
 
-    private static Button Command(string label, Func<Task> invoke)
+    private static Button Command(string shape, string name, Func<Task> invoke)
     {
-        var button = new Button { Content = label, Margin = new(2) };
+        var button = BarButton(new Button(), shape, name);
         button.Click += (_, _) => _ = invoke();
         return button;
+    }
+
+    /// <summary>
+    /// A square button of the bar with an icon alone. <paramref name="name"/> is its tooltip, shown while it is disabled too, and the name a screen
+    /// reader says. A toggle that is on has a border in the accent colour around a tinted background.
+    /// </summary>
+    /// <param name="button">The button to fill.</param>
+    /// <param name="shape">The path data of the icon.</param>
+    /// <param name="name">What the button does, with its shortcut.</param>
+    internal static T BarButton<T>(T button, string shape, string name) where T : ContentControl
+    {
+        var icon = Icon(ToolIcon.Read(shape, StreamGeometry.Parse));
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        button.Margin = new(2);
+        button.Width = button.Height = BarButtonSize;
+        button.Padding = new(0);
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.VerticalContentAlignment = VerticalAlignment.Stretch;
+        if (button is not ToggleButton toggle)
+        {
+            button.Content = icon;
+        }
+        else
+        {
+            // The mark is the add-in's own, inside the button: it shows the same whatever HexIDE's theme does with a checked button.
+            var mark = new Border { BorderThickness = new(1), Child = icon };
+            button.Content = mark;
+            toggle.IsCheckedChanged += (_, _) =>
+            {
+                var on = toggle.IsChecked is true;
+                mark.BorderBrush = on ? Accent.Line : null;
+                mark.Background = on ? Accent.Tint : null;
+            };
+        }
+
+        AutomationProperties.SetName(button, name);
+        ToolTip.SetTip(button, name);
+        ToolTip.SetShowOnDisabled(button, true);
+        return button;
+    }
+
+    // An icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin. A screen reader passes over it.
+    private static Avalonia.Controls.Shapes.Path Icon(Geometry? shape)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path { Data = shape, Width = ToolIcon.Size, Height = ToolIcon.Size, VerticalAlignment = VerticalAlignment.Center };
+        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        return icon;
     }
 
     // The toolbox crossed the width from which it shows names.
@@ -297,6 +357,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
             Padding = new(names ? 6 : 0, 4),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = names ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
+            IsEnabled = designer.CanEdit,
         };
         // What is shown is a panel: the button's name is its class's label still.
         AutomationProperties.SetName(button, offer.Label);
@@ -337,19 +398,11 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         return button;
     }
 
-    // A class's icon, and its label where there is room or no icon. The icon takes the text's color, in a box of the icons' own size: it is not stretched, so a line stays thin.
+    // A class's icon, and its label where there is room or no icon.
     private static DockPanel ToolContent(DesignerClass offer, bool named)
     {
-        var icon = new Avalonia.Controls.Shapes.Path
-        {
-            Data = ToolIcon.Read(offer.Icon, StreamGeometry.Parse),
-            Width = ToolIcon.Size,
-            Height = ToolIcon.Size,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var icon = Icon(ToolIcon.Read(offer.Icon, StreamGeometry.Parse));
         icon.IsVisible = icon.Data is not null || named;
-        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
-        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
         var label = new TextBlock
         {
             Text = offer.Label,

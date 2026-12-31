@@ -21,7 +21,7 @@ Ce dépôt contient **RDCore pour HexIDE**, l'add-in qui amène la plateforme [R
 - modifier les propriétés et supprimer des contrôles;
 - glisser les bordures de la boîte à outils et des propriétés, ou les déplacer avec les touches fléchées. Une boîte à outils étroite ne montre que ses icônes.
 
-Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres commandes pour annuler et rétablir, qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
+Chaque modification est enregistrée aussitôt dans le fichier `.xaml` du formulaire. La fenêtre a ses propres boutons Annuler et Rétablir (Ctrl+Z et Ctrl+Y sur le formulaire), qui repartent de zéro quand autre chose modifie le fichier. HexIDE ouvre la fenêtre sur le côté : glissez-la parmi les fenêtres de code pour avoir plus d'espace.
 
 **Modules complémentaires → RDCore → Nouveau formulaire...** crée un formulaire RDForms vide dans le dossier du module au premier plan, sinon dans le dossier du projet, sous le nom proposé ou un nom que vous saisissez, et l'ouvre dans le concepteur. C'est aussi une commande de HexIDE et un bouton du concepteur. La commande peut être choisie tant qu'un projet RDCore est ouvert. Si le serveur de langage de RDCore n'est pas encore démarré, elle ouvre un module du projet, ce qui le démarre. **Annuler**, dans le concepteur, supprime les deux nouveaux fichiers, tant que rien d'autre ne les a modifiés.
 

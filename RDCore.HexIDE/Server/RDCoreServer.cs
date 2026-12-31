@@ -20,6 +20,9 @@ internal enum ServerOutlook
     /// <summary>It runs, or may yet: it is being set up, or starts with the first module opened.</summary>
     Coming,
 
+    /// <summary>The platform is being found or installed, or deployed again: the server won't start before that is over.</summary>
+    Installing,
+
     /// <summary>It was never registered in HexIDE: the platform was declined or can't be used.</summary>
     NotSetUp,
 
@@ -109,7 +112,7 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
     private async Task RegisterAsync(string projectPath)
     {
         var attempt = registering = new CancellationTokenSource();
-        Outlook = ServerOutlook.Coming;
+        Outlook = ServerOutlook.Installing;
         var choice = await platform.GetAsync(attempt.Token);
         // Closed while the platform was found or installed: there is nothing to register for.
         if (attempt.IsCancellationRequested || openProjects.Count == 0)
@@ -117,9 +120,9 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
             return;
         }
 
+        Outlook = choice is null ? ServerOutlook.NotSetUp : ServerOutlook.Coming;
         if (choice is null)
         {
-            Outlook = ServerOutlook.NotSetUp;
             return;
         }
 
@@ -252,7 +255,16 @@ internal sealed class RDCoreServer(IHexIdeHost host, PlatformSource platform, IU
         }
 
         ReleaseLease();
-        await platform.EnsureStillThereAsync(choice, cancellationToken);
+        Outlook = ServerOutlook.Installing;
+        try
+        {
+            await platform.EnsureStillThereAsync(choice, cancellationToken);
+        }
+        finally
+        {
+            Outlook = ServerOutlook.Coming;
+        }
+
         lock (leasing)
         {
             if (connection is not null && lease is null && choice.Installed is { } installed)

@@ -235,6 +235,7 @@ internal sealed class NewFormCommand(IHexIdeHost host, IUserPrompts prompts, Fun
     // Why no server is coming; null while one may.
     private string? WhyNoServer() => outlook() switch
     {
+        ServerOutlook.Installing => Strings.NewFormInstalling,
         ServerOutlook.NotSetUp => Strings.NewFormNoServer,
         ServerOutlook.FailedToStart => Strings.NewFormNotStarted,
         _ => null,

@@ -335,6 +335,7 @@ public sealed class RDCoreServerTests : IDisposable
 
     // What New Form says at once, rather than wait for a server that isn't coming.
     [TestMethod]
+    [TestCategory("Slow")]
     public async Task A_start_that_fails_is_noted_until_one_succeeds()
     {
         var root = BuiltPlatform();
