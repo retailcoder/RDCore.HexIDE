@@ -97,7 +97,7 @@ internal sealed partial class FormDesignerViewModel
     public bool CanReachCode => document is not null && client() is { } server && server == reachesCode;
 
     /// <summary>
-    /// Reads the events again: a procedure may have been written or removed since, which HexIDE doesn't say.
+    /// Reads the events again while they show: a procedure may have been written or removed since, which HexIDE doesn't say.
     /// </summary>
     public Task RefreshEventsAsync() => ReadEventsAsync(form.Token);
 
@@ -113,6 +113,13 @@ internal sealed partial class FormDesignerViewModel
         {
             Events = [];
             Changed?.Invoke();
+            return;
+        }
+
+        // Asked once of each server, to learn whether it reaches the code; after that, only while the events show.
+        if (!FollowsCode && server == reachesCode)
+        {
+            Events = [];
             return;
         }
 

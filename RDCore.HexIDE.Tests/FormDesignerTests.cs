@@ -720,6 +720,7 @@ public sealed class FormDesignerTests
     public async Task The_events_are_those_of_the_one_control_selected_or_of_the_form_and_several_selected_have_none()
     {
         server.Events = [new DesignerEvent { Name = "Click", IsDefault = true }];
+        designer.FollowsCode = true;
         await designer.OpenAsync();
         Assert.IsTrue(designer.CanReachCode);
         Assert.IsNull(server.EventsAsked[^1].Control);
@@ -760,17 +761,26 @@ public sealed class FormDesignerTests
     public async Task The_events_are_read_again_once_an_edit_of_the_module_has_settled_and_only_while_they_show()
     {
         await designer.OpenAsync();
-        var asked = server.EventsAsked.Count;
-        typed["Boats"] = Code + "' one\r\n";
-        await designer.LookAsync();
-        await designer.LookAsync();
-        Assert.HasCount(asked, server.EventsAsked, "the events don't show");
+        Assert.HasCount(1, server.EventsAsked, "once, to learn whether the server knows the events");
+        for (var edit = 0; edit < 10; edit++)
+        {
+            typed["Boats"] = Code + $"' {edit}\r\n";
+            await designer.LookAsync();
+            await designer.LookAsync();
+        }
+
+        await designer.SelectAsync([Control("ok")]);
+        await designer.GoToHandlerAsync(Control("ok"));
+        await designer.SetPropertyAsync(designer.Form!, designer.PropertiesOf, designer.Properties[0], "a");
+        Assert.HasCount(1, server.EventsAsked, "the events don't show");
+        Assert.IsTrue(designer.CanReachCode);
 
         designer.FollowsCode = true;
+        Assert.HasCount(2, server.EventsAsked, "they are shown");
         await designer.LookAsync();
         await designer.LookAsync();
         await designer.LookAsync();
-        asked = server.EventsAsked.Count;
+        var asked = server.EventsAsked.Count;
         await designer.LookAsync();
         Assert.HasCount(asked, server.EventsAsked, "nothing was typed");
 
