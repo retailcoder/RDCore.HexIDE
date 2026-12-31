@@ -16,6 +16,8 @@ namespace RDCore.HexIDE;
 /// </summary>
 internal static class RowHighlight
 {
+    private const string Row = "row";
+
     /// <summary>The strength under the pointer.</summary>
     public const double Hover = 0.08;
 
@@ -31,10 +33,12 @@ internal static class RowHighlight
     /// <param name="row">The row, whose background is this style's to set.</param>
     public static void OfRow(Panel row)
     {
-        row.Styles.Add(new Style(on => on.Is<Panel>()) { Setters = { new Setter(Panel.BackgroundProperty, Brushes.Transparent) } });
-        Add(row, on => on.Is<Panel>().Class(":pointerover"), Panel.BackgroundProperty, Hover);
-        Add(row, on => on.Is<Panel>().Class(":focus-within"), Panel.BackgroundProperty, Chosen);
-        Add(row, on => on.Is<Panel>().Class(":focus-within").Class(":pointerover"), Panel.BackgroundProperty, ChosenHover);
+        // Its class is the row's alone: a panel inside it is one too, and would be highlighted on top of it.
+        row.Classes.Add(Row);
+        row.Styles.Add(new Style(on => on.Is<Panel>().Class(Row)) { Setters = { new Setter(Panel.BackgroundProperty, Brushes.Transparent) } });
+        Add(row, on => on.Is<Panel>().Class(Row).Class(":pointerover"), Panel.BackgroundProperty, Hover);
+        Add(row, on => on.Is<Panel>().Class(Row).Class(":focus-within"), Panel.BackgroundProperty, Chosen);
+        Add(row, on => on.Is<Panel>().Class(Row).Class(":focus-within").Class(":pointerover"), Panel.BackgroundProperty, ChosenHover);
     }
 
     /// <summary>
@@ -64,7 +68,8 @@ internal static class RowHighlight
     /// </summary>
     /// <param name="group">The group.</param>
     public static void OfHeading(FoldingGroup group) => Add(group,
-        on => on.Is<FoldingGroup>().Template().OfType<ToggleButton>().Class(":pointerover"), TemplatedControl.BackgroundProperty, Hover);
+        // The theme's heading paints no background of its own: the grid in it is what shows one.
+        on => on.Is<Expander>().Template().OfType<ToggleButton>().Class(":pointerover").Template().OfType<Grid>(), Panel.BackgroundProperty, Hover);
 
     /// <summary>
     /// The rows of a tree, each one the whole width of the tree's line.
