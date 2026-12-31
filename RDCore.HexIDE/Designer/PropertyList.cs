@@ -124,7 +124,15 @@ internal sealed class PropertyList : StackPanel
             value = new DockPanel { Children = { choose, value } };
         }
 
-        var row = new Grid { Tag = property.Name, ColumnDefinitions = new ColumnDefinitions("*,*,28"), Background = Brushes.Transparent, Children = { name, value } };
+        var row = new Grid
+        {
+            Tag = property.Name,
+            ColumnDefinitions = new ColumnDefinitions("*,*,24"),
+            MinHeight = ControlSize.Row,
+            Margin = new(0, ControlSize.RowGap / 2),
+            Background = Brushes.Transparent,
+            Children = { name, value },
+        };
         Grid.SetColumn(value, 1);
         if (writable && !renames && property is { IsDefault: false, Editor: not DesignerEditor.None })
         {
@@ -150,7 +158,7 @@ internal sealed class PropertyList : StackPanel
                 return Shown(property);
             case DesignerEditor.YesNo:
                 // Neither yes nor no while the selected controls differ.
-                var check = new CheckBox { IsChecked = bool.TryParse(property.Value, out var yes) ? yes : null };
+                var check = new CheckBox { MinHeight = ControlSize.Row, Padding = new(0), IsChecked = bool.TryParse(property.Value, out var yes) ? yes : null };
                 check.IsCheckedChanged += (_, _) =>
                 {
                     if (check.IsChecked is { } value)
@@ -162,7 +170,9 @@ internal sealed class PropertyList : StackPanel
             case DesignerEditor.Choice:
                 var choices = new ComboBox
                 {
-                    MinHeight = ControlSize.Height,
+                    MinHeight = ControlSize.Row,
+                    Padding = new(3, 0),
+                    VerticalContentAlignment = VerticalAlignment.Center,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     ItemsSource = property.Choices,
                     ItemTemplate = new FuncDataTemplate<DesignerChoice>((choice, _) => new TextBlock { Text = choice?.Label }),
@@ -209,7 +219,7 @@ internal sealed class PropertyList : StackPanel
     private TextBox TextEditor(FormItem? form, IReadOnlyList<DesignerControlName> of, DesignerProperty property)
     {
         var original = property.Value ?? string.Empty;
-        var text = new TextBox { Text = original, MinHeight = ControlSize.Height };
+        var text = new TextBox { Text = original, MinHeight = ControlSize.Row, Padding = new(3, 0), VerticalContentAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(text, original.Length > 0 ? original : null);
         text.TextChanged += (_, _) => typing = text.IsKeyboardFocusWithin && text.Text != original ? text : typing == text ? null : typing;
         async void Save()
@@ -276,9 +286,9 @@ internal sealed class PropertyList : StackPanel
         var button = new Button
         {
             Content = label,
-            Margin = new(1),
-            Width = ControlSize.Height,
-            MinHeight = ControlSize.Height,
+            Margin = new(1, 0),
+            Width = ControlSize.Row,
+            MinHeight = ControlSize.Row,
             Padding = new(0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,

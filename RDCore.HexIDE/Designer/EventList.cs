@@ -107,8 +107,8 @@ internal sealed class EventList : DockPanel
         {
             Content = "…",
             Margin = new(2, 0),
-            Width = ControlSize.Height,
-            MinHeight = ControlSize.Height,
+            Width = ControlSize.Row,
+            MinHeight = ControlSize.Row,
             Padding = new(0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -120,7 +120,7 @@ internal sealed class EventList : DockPanel
         var row = new ListBoxItem
         {
             Tag = offered.Name,
-            Padding = new(4, 1),
+            Padding = new(4, ControlSize.RowGap / 2),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = new DockPanel { Children = { go, name } },
         };

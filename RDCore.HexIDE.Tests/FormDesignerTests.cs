@@ -194,21 +194,22 @@ public sealed class FormDesignerTests
     [TestMethod]
     // Avalonia registers its controls' properties as they are first made, which two threads can't do at once.
     [DoNotParallelize]
-    public async Task The_bar_s_buttons_and_the_property_fields_have_one_height()
+    public async Task Every_property_s_row_and_what_is_in_it_have_one_height()
     {
         server.Properties =
         [
             new DesignerProperty { Name = "Caption", Editor = DesignerEditor.Text, IsDefault = false },
             new DesignerProperty { Name = "Visible", Editor = DesignerEditor.Choice, Choices = [new DesignerChoice { Value = "1", Label = "Yes" }] },
             new DesignerProperty { Name = "BackColor", Editor = DesignerEditor.Color, Value = "#C0FFC0", Choices = [new DesignerChoice { Value = "Window", Label = "Window" }] },
+            new DesignerProperty { Name = "Enabled", Editor = DesignerEditor.YesNo, Value = "True" },
+            new DesignerProperty { Name = "Icon", Editor = DesignerEditor.None },
         ];
         await designer.OpenAsync();
-        // The window itself needs a platform for its pointer: the bar's button and the property list are made apart.
+        // The window itself needs a platform for its pointer: the property list is made apart.
         var list = new PropertyList(designer, null);
         list.Update();
-        var bar = FormDesignerView.BarButton(new ToggleButton(), BarIcons.TabOrder, "Tab order");
 
-        var heights = list.GetLogicalDescendants().OfType<Control>().Where(control => control is ComboBox or TextBox or Button and not CheckBox).Append(bar)
+        var heights = list.GetLogicalDescendants().OfType<Control>().Where(control => control is Grid { Tag: string } or ComboBox or TextBox or Button)
             .Select(control =>
             {
                 control.Measure(Size.Infinity);
@@ -216,8 +217,8 @@ public sealed class FormDesignerTests
             })
             .ToList();
 
-        CollectionAssert.IsSubsetOf(new[] { "ComboBox", "Button", "TextBox", "ToggleButton" }, heights.Select(one => one.Kind).Distinct().ToArray());
-        Assert.IsEmpty(heights.Where(one => one.Height != ControlSize.Height), string.Join(", ", heights));
+        CollectionAssert.IsSubsetOf(new[] { "Grid", "ComboBox", "Button", "TextBox", "CheckBox" }, heights.Select(one => one.Kind).Distinct().ToArray());
+        Assert.IsEmpty(heights.Where(one => one.Height != ControlSize.Row), string.Join(", ", heights));
     }
 
 

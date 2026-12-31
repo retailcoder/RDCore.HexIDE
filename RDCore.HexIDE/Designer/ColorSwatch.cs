@@ -22,6 +22,9 @@ internal static class ColorSwatch
     // HexIDE has the control and not its styles: each of its views that shows one brings them, and so does this one.
     private static readonly Uri PickerStyles = new("avares://Avalonia.Controls.ColorPicker/Themes/Simple/Simple.xaml");
 
+    // Between the color and its value.
+    private static readonly Thickness Beside = new(0, 0, 4, 0);
+
     /// <summary>
     /// The color of a value that can't be changed.
     /// </summary>
@@ -29,6 +32,7 @@ internal static class ColorSwatch
     public static Control Shown(string value)
     {
         var square = Square(value);
+        square.Margin = Beside;
         var name = Strings.DesignerColorOf(value);
         AutomationProperties.SetName(square, name);
         AutomationProperties.SetAccessibilityView(square, AccessibilityView.Content);
@@ -50,11 +54,12 @@ internal static class ColorSwatch
         var button = new Button
         {
             Content = Square(value),
-            Margin = new(0, 0, 2, 0),
-            Width = ControlSize.Height,
-            MinHeight = ControlSize.Height,
+            // The color alone shows, as big as the toolbox's icons; the row's whole height takes the click.
+            Background = Brushes.Transparent,
+            BorderThickness = new(0),
+            Margin = Beside,
+            MinHeight = ControlSize.Row,
             Padding = new(0),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(button, name);
@@ -98,7 +103,7 @@ internal static class ColorSwatch
     // A color the platform names and doesn't say is empty, with a line across: the editor doesn't guess it.
     private static Border Square(string value)
     {
-        var square = new Border { Width = 14, Height = 14, BorderThickness = new(1), VerticalAlignment = VerticalAlignment.Center };
+        var square = new Border { Width = 16, Height = 16, BorderThickness = new(1), VerticalAlignment = VerticalAlignment.Center };
         square.Bind(Border.BorderBrushProperty, square.GetObservable(TextElement.ForegroundProperty));
         if (ColorText.Of(value) is { } color)
         {
@@ -106,7 +111,7 @@ internal static class ColorSwatch
         }
         else
         {
-            var line = new Line { StartPoint = new Point(0, 12), EndPoint = new Point(12, 0), StrokeThickness = 1 };
+            var line = new Line { StartPoint = new Point(0, 14), EndPoint = new Point(14, 0), StrokeThickness = 1 };
             line.Bind(Shape.StrokeProperty, line.GetObservable(TextElement.ForegroundProperty));
             square.Child = line;
         }
