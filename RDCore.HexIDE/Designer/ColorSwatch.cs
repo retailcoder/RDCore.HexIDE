@@ -111,7 +111,7 @@ internal static class ColorSwatch
         }
         else
         {
-            var line = new Line { StartPoint = new Point(0, 14), EndPoint = new Point(14, 0), StrokeThickness = 1 };
+            var line = new Line { StartPoint = new Point(0, 0), EndPoint = new Point(14, 14), StrokeThickness = 1 };
             line.Bind(Shape.StrokeProperty, line.GetObservable(TextElement.ForegroundProperty));
             square.Child = line;
         }
