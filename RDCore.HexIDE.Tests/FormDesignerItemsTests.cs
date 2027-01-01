@@ -118,6 +118,8 @@ public sealed partial class FormDesignerTests
         await designer.OpenAsync();
         await designer.SelectAsync([Control("ok")]);
         var listed = designer.Properties.Single();
+        // With none the dialog never opens, and the wait for its callback below would never end.
+        Assert.IsNotNull(listed.Items, "the server gave no items to edit");
         var later = new TaskCompletionSource();
         server.PropertiesGoOn = later.Task;
         files.Put(Document, Boats + "<!-- mine -->\n");
