@@ -45,7 +45,8 @@ public sealed partial class FormDesignerTests
     }
 
     [TestMethod]
-    public async Task A_return_that_many_events_tell_of_is_one_request()
+    [DoNotParallelize]
+    public void A_return_that_many_events_tell_of_is_one_request() => OnOneThread(async () =>
     {
         await OpenWithPictureAsync();
         var asked = server.Shown.Count;
@@ -65,7 +66,7 @@ public sealed partial class FormDesignerTests
         await designer.LookAsync();
 
         Assert.HasCount(asked + 1, server.Shown);
-    }
+    });
 
     [TestMethod]
     public async Task A_return_while_an_action_runs_asks_nothing_of_its_own()
