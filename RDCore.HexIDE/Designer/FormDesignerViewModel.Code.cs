@@ -156,31 +156,6 @@ internal sealed partial class FormDesignerViewModel
         }
     }
 
-    // Where the caret was in each form's module seen in front, by the module's path.
-    private readonly Dictionary<string, (int Line, int Column)> carets = new(WorkspacePaths.Comparer);
-
-    /// <summary>
-    /// Shows the shown form's code module, as View Code does: nothing is written. The caret is left where the designer last saw it in that
-    /// module's window, at the module's start when it saw none: HexIDE brings a window to an add-in's line and column only.
-    /// </summary>
-    public Task ViewCodeAsync() => Form is not { } shown ? Task.CompletedTask : WithGateAsync(async _ =>
-    {
-        SeeCaret();
-        var module = ModuleAt(new Uri(shown.ModulePath));
-        var (line, column) = module is not null && carets.TryGetValue(module.FilePath, out var seen) ? seen : (1, 1);
-        Say(module is null || !await NavigateAsync(module, line, column) ? Strings.DesignerCannotOpenCode(shown.Name) : string.Empty);
-        Changed?.Invoke();
-    });
-
-    // The caret of the form's module in front, if one is: kept for View Code once its window is behind.
-    private void SeeCaret()
-    {
-        if (host.Editor.GetActiveDocument()?.FilePath is { } path && IsForm(path) && host.Editor.GetSelection() is { } at)
-        {
-            carets[path] = (at.StartLine, at.StartColumn);
-        }
-    }
-
     /// <summary>
     /// Shows the procedure that handles an event of a control, or of the form, written first when there is none. A module HexIDE has no unsaved
     /// changes to is saved with it; one that has some keeps them, and the procedure is unsaved with them.

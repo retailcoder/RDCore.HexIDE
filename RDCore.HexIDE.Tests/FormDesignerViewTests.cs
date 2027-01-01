@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -180,6 +181,60 @@ public sealed class FormDesignerViewTests
         box.Step(direction);
 
         Assert.AreEqual((decimal)to, box.Value);
+    }
+
+    [TestMethod]
+    [DataRow("en-US", "8,5", 8.25)]
+    [DataRow("en-US", "8,25", 8.25)]
+    [DataRow("en-US", "8.5", 8.5)]
+    [DataRow("fr-CA", "8,5", 8.5)]
+    public void The_font_s_size_reads_no_separator_of_thousands(string culture, string typed, double size)
+    {
+        var box = FontDialog.SizeBox(8.25);
+        box.NumberFormat = CultureInfo.GetCultureInfo(culture).NumberFormat;
+        var field = WithField(box);
+
+        field.Text = typed;
+
+        Assert.AreEqual((decimal)size, box.Value);
+    }
+
+    [TestMethod]
+    public void The_field_of_the_font_s_size_has_the_name_a_screen_reader_says()
+    {
+        var field = WithField(FontDialog.SizeBox(8.25));
+
+        Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(field));
+    }
+
+    // The size's box as a window has it, initialized and with the field it reads what is typed from.
+    private static TextBox WithField(NumericUpDown box)
+    {
+        var field = new TextBox { Name = "PART_TextBox" };
+        box.Template = new FuncControlTemplate<NumericUpDown>((_, names) => field.RegisterInNameScope(names));
+        // The box reads a text once it is initialized, which only a window does of itself.
+        typeof(StyledElement).GetMethod("InitializeIfNeeded", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.Invoke(box, null);
+        box.ApplyTemplate();
+        return field;
+    }
+
+    [TestMethod]
+    [DataRow("#000000", "#FFFFFFFF")]
+    [DataRow("#FFFFFF", "#FF000000")]
+    [DataRow("#D0D0D0", null)]
+    [DataRow("#0A2850", null)]
+    public void A_row_has_an_outline_on_a_high_contrast_theme_alone(string highlight, string? outline) =>
+        Assert.AreEqual(outline is null ? null : Color.Parse(outline), RowHighlight.OutlineOf(new SolidColorBrush(Color.Parse(highlight)), 1));
+
+    // The theme's face would be lighter, on a dark theme, than a highlight, which lets what is behind show.
+    [TestMethod]
+    public void A_tool_of_the_toolbox_has_no_face_of_the_theme_s_at_rest()
+    {
+        var tool = new ToggleButton();
+
+        RowHighlight.OfTool(tool);
+
+        Assert.AreSame(Brushes.Transparent, tool.Background);
     }
 
     [TestMethod]

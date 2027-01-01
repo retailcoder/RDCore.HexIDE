@@ -12,11 +12,15 @@ namespace RDCore.HexIDE;
 /// <summary>
 /// The highlight of a row of a list: faint under the pointer, stronger where the row is chosen, so that the first never reads as the second.
 /// It is the theme's text color, mostly transparent, which shows on a light theme, a dark one and a high contrast one; it changes a row's
-/// background alone.
+/// background alone, but on a high contrast theme, where a property's row and a tool get an outline too.
 /// </summary>
 internal static class RowHighlight
 {
     private const string Row = "row";
+    private const string Edge = "edge";
+
+    // The outline of a row under the pointer is fainter than the chosen one's.
+    private const double HoverEdge = 0.5;
 
     /// <summary>The strength under the pointer.</summary>
     public const double Hover = 0.08;
@@ -39,6 +43,14 @@ internal static class RowHighlight
         Add(row, on => on.Is<Panel>().Class(Row).Class(":pointerover"), Panel.BackgroundProperty, Hover);
         Add(row, on => on.Is<Panel>().Class(Row).Class(":focus-within"), Panel.BackgroundProperty, Chosen);
         Add(row, on => on.Is<Panel>().Class(Row).Class(":focus-within").Class(":pointerover"), Panel.BackgroundProperty, ChosenHover);
+
+        // A panel has no edge of its own to draw an outline on: a border over it, which the pointer passes through.
+        var edge = new Border { BorderThickness = new(1), IsHitTestVisible = false };
+        edge.Classes.Add(Edge);
+        Grid.SetColumnSpan(edge, int.MaxValue);
+        row.Children.Add(edge);
+        Outline(row, on => on.Is<Panel>().Class(Row).Class(":pointerover").Child().OfType<Border>().Class(Edge), Border.BorderBrushProperty, HoverEdge, Edged);
+        Outline(row, on => on.Is<Panel>().Class(Row).Class(":focus-within").Child().OfType<Border>().Class(Edge), Border.BorderBrushProperty, 1, Edged);
     }
 
     /// <summary>
@@ -58,9 +70,14 @@ internal static class RowHighlight
     /// <param name="tool">The tool's button.</param>
     public static void OfTool(ToggleButton tool)
     {
+        // No face of the theme's at rest: a highlight, which lets what is behind show, would be darker than it on a dark theme.
+        // On the button itself: the template binds its presenter to this, which a style without a state does not override.
+        tool.Background = Brushes.Transparent;
         Add(tool, on => on.Is<ToggleButton>().Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Hover);
         Add(tool, on => on.Is<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Chosen);
         Add(tool, on => on.Is<ToggleButton>().Class(":checked").Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, ChosenHover);
+        Outline(tool, on => on.Is<ToggleButton>().Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BorderBrushProperty, HoverEdge, Edged);
+        Outline(tool, on => on.Is<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>(), ContentPresenter.BorderBrushProperty, 1, Edged);
     }
 
     /// <summary>
@@ -93,6 +110,28 @@ internal static class RowHighlight
     /// <param name="text">The theme's text brush.</param>
     /// <param name="strength">The strength, from 0 to 1.</param>
     internal static object? Of(object? text, double strength) => text is ISolidColorBrush brush ? new ImmutableSolidColorBrush(brush.Color, strength) : text;
+
+    /// <summary>
+    /// The colour of the outline of a property's row and of a tool, on a high contrast theme alone, where a tint is too faint to see. An add-in isn't told that the theme is
+    /// one: it is where the theme's highlight of a control is pure black or white, and the outline is then the other of the two.
+    /// </summary>
+    /// <param name="highlight">The theme's brush for a highlighted control.</param>
+    /// <param name="strength">The strength of the outline, from 0 to 1.</param>
+    internal static Color? OutlineOf(object? highlight, double strength) => highlight is ISolidColorBrush { Color: var colour }
+        && (colour == Colors.Black || colour == Colors.White)
+            ? Color.FromArgb((byte)(255 * strength), (byte)(255 - colour.R), (byte)(255 - colour.G), (byte)(255 - colour.B))
+            : null;
+
+    private static object Edged(Color? colour) => colour is { } edge ? new ImmutableSolidColorBrush(edge) : Brushes.Transparent;
+
+    private static void Outline(Control control, Func<Selector?, Selector> selector, AvaloniaProperty property, double strength, Func<Color?, object> paint) =>
+        control.Styles.Add(new Style(selector)
+        {
+            Setters =
+            {
+                new Setter(property, control.GetResourceObservable("ThemeControlHighlightMidBrush", highlight => paint(OutlineOf(highlight, strength))).ToBinding()),
+            },
+        });
 
     private static void Add(Control control, Func<Selector?, Selector> selector, AvaloniaProperty property, double strength) =>
         control.Styles.Add(new Style(selector)

@@ -238,7 +238,8 @@ internal sealed class PropertyList : StackPanel
 
         private void Build(RowKind kind)
         {
-            Children.RemoveRange(1, Children.Count - 1);
+            // All but the name and the edge its highlight draws.
+            Children.RemoveRange(2, Children.Count - 2);
             (reset, swatch) = (null, null);
             var value = kind.Writable || kind.Renames ? Editor(kind) : Shown();
             main = value;

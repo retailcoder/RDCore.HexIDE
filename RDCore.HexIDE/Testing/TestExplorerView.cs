@@ -1,11 +1,14 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RDCore.HexIDE.Resources;
@@ -49,6 +52,7 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
             ItemTemplate = new FuncTreeDataTemplate<TestNode>((node, _) => Row(node), node => node.Children),
         };
         RowHighlight.OfTree(tree);
+        SizeRows(tree);
         tree.SelectionChanged += (_, _) => ShowDetails();
         tree.DoubleTapped += (_, _) => GoTo();
         // before the tree's rows see the key: a row's Enter would fold the module the test is in.
@@ -83,6 +87,25 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
         DetachedFromVisualTree += (_, _) => look.Stop();
         explorer.PropertyChanged += OnExplorerChanged;
         ShowState();
+    }
+
+    // A row of the tree is as tall as a row of the properties, with the same gap between two: the theme's own padding above and below a name
+    // is taken out. Both heights are minimums, so a larger text makes the row taller.
+    private static void SizeRows(TreeView tree)
+    {
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>().Template().OfType<Border>().Name("SelectionBorder"))
+        {
+            Setters =
+            {
+                new Setter(MarginProperty, new Thickness(0, ControlSize.RowGap / 2)),
+                new Setter(MinHeightProperty, ControlSize.Row),
+                new Setter(Border.PaddingProperty, default(Thickness)),
+            },
+        });
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>())
+        {
+            Setters = { new Setter(TemplatedControl.PaddingProperty, new Thickness(2, 0)) },
+        });
     }
 
     /// <inheritdoc/>

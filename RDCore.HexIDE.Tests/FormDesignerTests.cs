@@ -870,35 +870,6 @@ public sealed partial class FormDesignerTests
         CollectionAssert.AreEqual(new[] { "(Name)", "(Extra)", "Back", "Width" }, listed.Select(FormDesignerViewModel.LabelOf).ToArray());
     }
 
-    [TestMethod]
-    public async Task View_Code_shows_the_form_s_module_where_its_caret_was_last_seen_and_writes_nothing()
-    {
-        await designer.OpenAsync();
-        Front(Module);
-        host.Editor.GetSelection().Returns(new AddinSelection("Boats", "", 3, 9, 3, 9, "Work"));
-        await designer.LookAsync();
-        // the designer's own window is in front now.
-        Front(null);
-
-        await designer.ViewCodeAsync();
-
-        await host.Editor.Received(1).TryNavigateTo("Boats", 3, 9, "Work");
-        Assert.IsEmpty(server.HandlersAsked);
-        Assert.AreEqual(Code, files.Text(Module));
-        Assert.AreEqual("", designer.Status);
-    }
-
-    [TestMethod]
-    public async Task View_Code_says_so_when_the_module_can_t_be_shown()
-    {
-        await designer.OpenAsync();
-        host.Editor.TryNavigateTo("Boats", 1, 1, "Work").Returns(new AddinEditResult(false));
-
-        await designer.ViewCodeAsync();
-
-        Assert.AreEqual(Strings.DesignerCannotOpenCode(designer.Form!.Name), designer.Status);
-    }
-
     // The list is made of controls, without a window: only what is made again, and what isn't, is seen here.
     [TestMethod]
     public async Task A_color_s_open_list_stays_when_the_properties_come_again_and_shows_them_once_it_is_closed()
