@@ -61,7 +61,9 @@ public class ConnectionChannelTests
         });
         channel.Connect(server);
         var methods = typeof(RDCorePlatformProtocol).GetFields().Where(field => field.Name.StartsWith("Designer", StringComparison.Ordinal))
-            .Select(field => (string)field.GetRawConstantValue()!).ToList();
+            .Select(field => (string)field.GetRawConstantValue()!)
+            // The capability's name is one of these constants too, and is no method.
+            .Where(value => value.Contains('/')).ToList();
         var parameters = JsonDocument.Parse("""{ "text": "<Form/>" }""").RootElement;
 
         foreach (var method in methods)
