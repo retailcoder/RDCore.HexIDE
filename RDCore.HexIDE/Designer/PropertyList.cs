@@ -127,6 +127,23 @@ internal sealed class PropertyList : StackPanel
     private async Task<DesignerFont?> AskFontAsync(DesignerFont? font) =>
         TopLevel.GetTopLevel(this) is Window owner ? await FontDialog.AskAsync(owner, font) : null;
 
+    private async Task AskItemsAsync(DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            var name = of.Count > 1 ? Strings.DesignerControlCount(of.Count) : of.Count == 1 ? of[0].Name : on?.Name ?? string.Empty;
+            await new ItemsDialog(Strings.DesignerItemsTitle(name), items, apply).ShowDialog(owner);
+        }
+    }
+
+    // Whether the view has what a property is changed with: one it has nothing for shows its value only.
+    internal static bool Edits(DesignerProperty property) => property.Editor switch
+    {
+        DesignerEditor.Text or DesignerEditor.Number or DesignerEditor.YesNo or DesignerEditor.Choice or DesignerEditor.Color or DesignerEditor.Font => true,
+        DesignerEditor.Items => ItemTable.CanEdit(property.Items),
+        _ => false,
+    };
+
     /// <summary>
     /// The text shown for a value that isn't edited in place: an editor starts from the value itself.
     /// </summary>
@@ -189,7 +206,7 @@ internal sealed class PropertyList : StackPanel
             Property = property;
             Tag = property.Name;
             var renames = list.designer.Renames(property);
-            var writable = list.editable && !property.IsReadOnly;
+            var writable = list.editable && !property.IsReadOnly && Edits(property);
             name.Text = FormDesignerViewModel.LabelOf(property);
             // A screen reader says the name the code has.
             AutomationProperties.SetName(name, property.Name);
@@ -231,10 +248,15 @@ internal sealed class PropertyList : StackPanel
                 value = Colored(kind.Writable, value);
             }
 
-            if (kind is { Writable: true, Editor: DesignerEditor.Font })
+            if (kind is { Writable: true, Editor: DesignerEditor.Font or DesignerEditor.Items })
             {
-                var choose = Command("…", () => list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync));
-                ToolTip.SetTip(choose, Strings.DesignerFontButton);
+                var font = kind.Editor is DesignerEditor.Font;
+                var choose = Command("…", () => font
+                    ? list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync)
+                    : list.designer.ChooseItemsAsync(list.on, list.of, Property, list.AskItemsAsync));
+                var tip = font ? Strings.DesignerFontButton : Strings.DesignerItemsButton(FormDesignerViewModel.LabelOf(Property));
+                ToolTip.SetTip(choose, tip);
+                AutomationProperties.SetName(choose, tip);
                 DockPanel.SetDock(choose, Dock.Right);
                 // The button is what takes the keyboard: the text beside it can't.
                 main = choose;
@@ -276,8 +298,9 @@ internal sealed class PropertyList : StackPanel
             switch (kind.Renames ? DesignerEditor.Text : kind.Editor)
             {
                 case DesignerEditor.None:
-                // The value is the document's own text of the font, which only its button sets.
+                // The value is the document's own text of the font, or empty for a collection: only its button sets it.
                 case DesignerEditor.Font:
+                case DesignerEditor.Items:
                     return Shown();
                 case DesignerEditor.YesNo:
                     var check = new CheckBox { MinHeight = ControlSize.Row, Padding = new(0) };

@@ -23,6 +23,15 @@ namespace RDCore.HexIDE.Tests;
 [DoNotParallelize]
 public sealed class FormDesignerViewTests
 {
+    // A property edited with something the view doesn't have is shown, never typed in: a text field would write over it.
+    [TestMethod]
+    [DataRow(DesignerEditor.Text, true)]
+    [DataRow(DesignerEditor.Sides, false)]
+    [DataRow(DesignerEditor.Picture, false)]
+    [DataRow((DesignerEditor)999, false)]
+    public void An_editor_the_list_doesn_t_know_is_not_a_text_field(DesignerEditor editor, bool edits) =>
+        Assert.AreEqual(edits, PropertyList.Edits(new DesignerProperty { Name = "Padding", Editor = editor }));
+
     // The parts are laid out for real: a panel in the wrong place, or without a width, is seen here.
     [TestMethod]
     [DataRow(900.0, true, 140.0, 260.0)]

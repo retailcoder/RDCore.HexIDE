@@ -29,7 +29,7 @@ namespace RDCore.HexIDE.Tests;
 /// forms' files in memory.
 /// </summary>
 [TestClass]
-public sealed class FormDesignerTests
+public sealed partial class FormDesignerTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "Work");
     private static readonly string Module = Path.Combine(Root, "Boats.rdform");

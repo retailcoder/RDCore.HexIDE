@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Platform.Protocol;
 
@@ -13,7 +14,7 @@ namespace RDCore.HexIDE.Designer;
 /// <summary>
 /// The dialog behind a font's <c>[...]</c>: its name, size, styles, and a sample of them.
 /// </summary>
-internal sealed class FontDialog : Window
+internal sealed class FontDialog : RDCoreDialog
 {
     private readonly DesignerFont? original;
     private readonly TextBox name = new();
@@ -23,19 +24,18 @@ internal sealed class FontDialog : Window
     private readonly CheckBox underline = new() { Content = Strings.DesignerFontUnderline };
     private readonly CheckBox strikethrough = new() { Content = Strings.DesignerFontStrikethrough };
     private readonly TextBlock sample = new() { Text = Strings.DesignerFontSample, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true, MinWidth = 80, Margin = new(4) };
+    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true };
 
     /// <summary>
     /// The dialog over a font, empty where the selected controls differ. It closes with the font chosen, or with null.
     /// </summary>
     /// <param name="original">The font, or null.</param>
-    public FontDialog(DesignerFont? original)
+    public FontDialog(DesignerFont? original) : base(Strings.DesignerFontTitle)
     {
         this.original = original;
         size = SizeBox(original?.Size);
         // As tall as the name's box, whatever the text's size: the theme's spinner alone is taller.
         size.Bind(HeightProperty, name.GetObservable(BoundsProperty, bounds => bounds.Height > 0 ? bounds.Height : double.NaN));
-        Title = Strings.DesignerFontTitle;
         Width = 360;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -61,7 +61,7 @@ internal sealed class FontDialog : Window
             }
         };
 
-        var cancel = new Button { Content = Strings.DesignerCancel, IsCancel = true, MinWidth = 80, Margin = new(4) };
+        var cancel = new Button { Content = Strings.DesignerCancel, IsCancel = true };
         cancel.Click += (_, _) => Close(null);
         ok.Click += (_, _) => Close(Chosen());
         name.TextChanged += (_, _) => Preview();
@@ -90,7 +90,7 @@ internal sealed class FontDialog : Window
                 size,
                 new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { bold, italic, underline, strikethrough } },
                 new Border { Height = 60, Child = sample, ClipToBounds = true },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } },
+                Answers(ok, cancel),
             },
         };
         Opened += (_, _) => name.Focus();

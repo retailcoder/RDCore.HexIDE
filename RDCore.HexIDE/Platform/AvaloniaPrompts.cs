@@ -172,9 +172,8 @@ internal sealed class AvaloniaPrompts : IUserPrompts
             await ShowAsync(window);
         });
 
-    private static Window Dialog(string message, string? title = null) => new()
+    private static Window Dialog(string message, string? title = null) => new RDCoreDialog(title ?? Strings.DownloadTitle)
     {
-        Title = title ?? Strings.DownloadTitle,
         SizeToContent = SizeToContent.WidthAndHeight,
         CanResize = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -187,12 +186,7 @@ internal sealed class AvaloniaPrompts : IUserPrompts
         },
     };
 
-    private static void AddButtons(Window window, params Button[] buttons)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        row.Children.AddRange(buttons);
-        ((StackPanel)window.Content!).Children.Add(row);
-    }
+    private static void AddButtons(Window window, params Button[] buttons) => ((StackPanel)window.Content!).Children.Add(RDCoreDialog.Answers(buttons));
 
     private static Window? MainWindow =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
