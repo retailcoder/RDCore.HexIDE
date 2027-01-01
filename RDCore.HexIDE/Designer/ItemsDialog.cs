@@ -51,7 +51,6 @@ internal sealed class ItemsDialog : RDCoreDialog
     /// <param name="apply">Saves the items: null when it did, else why it did not, and the dialog stays.</param>
     public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply) : base(title)
     {
-        // HexIDE's style of its dialogs, which is what shows which button is the default one.
         table = new ItemTable(items);
         this.apply = apply;
         current = table.Rows[0];
@@ -83,7 +82,7 @@ internal sealed class ItemsDialog : RDCoreDialog
         list.ContainerPrepared += (_, _) => Dispatcher.UIThread.Post(Refresh);
         // The list keeps the row that has the keyboard while it is out of sight, and with it the caret: its panel keeps the container named
         // here. The list names the box itself when it gets the keyboard, so this comes after.
-        list.AddHandler(GotFocusEvent, (_, _) => KeyboardNavigation.SetTabOnceActiveElement(list, list.ContainerFromIndex(table.Rows.IndexOf(current))), handledEventsToo: true);
+        list.AddHandler(GotFocusEvent, (_, _) => KeepRow(), handledEventsToo: true);
         scroll = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         // The headings stay over their columns whatever a scroll bar takes.
         scroll.LayoutUpdated += (_, _) =>
@@ -98,9 +97,9 @@ internal sealed class ItemsDialog : RDCoreDialog
         // A screen reader says a refusal when it comes.
         AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Assertive);
 
-        up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, () => Press(Key.Up, KeyModifiers.Alt), keepsKeyboard: true);
-        down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, () => Press(Key.Down, KeyModifiers.Alt), keepsKeyboard: true);
-        delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, () => Press(Key.Delete, KeyModifiers.Control), keepsKeyboard: true);
+        up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, Key.Up, KeyModifiers.Alt);
+        down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, Key.Down, KeyModifiers.Alt);
+        delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, Key.Delete, KeyModifiers.Control);
         copy.Click += (_, _) => _ = CopyAsync();
         ok.Click += (_, _) => _ = AcceptAsync();
         cancel.Click += (_, _) => Close();
@@ -192,19 +191,17 @@ internal sealed class ItemsDialog : RDCoreDialog
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    // A button of the dialog's bar, as the designer's are. One that keeps the keyboard has it back while it can go on: else a second press of
-    // Space would be typed over the cell the first one went to.
-    private static Button Command(string shape, string name, Func<bool> act, bool keepsKeyboard = false)
+    // A button of the dialog's bar, as the designer's are, which does what a key does in the table. The keyboard stays on it: in a cell, the
+    // next Space would be typed over the item. So it is disabled only once it loses the keyboard (Enable), and until then may do nothing.
+    private Button Command(string shape, string name, Key key, KeyModifiers modifiers)
     {
         var button = Bar.Button(new Button(), shape, name);
         button.Click += (_, _) =>
         {
-            var held = keepsKeyboard && button.IsFocused;
-            if (act() && held && button.IsEffectivelyEnabled)
-            {
-                button.Focus(NavigationMethod.Tab);
-            }
+            button.Focus();
+            Press(key, modifiers, onBar: true);
         };
+        button.LostFocus += (_, _) => Enable();
         return button;
     }
 
@@ -238,31 +235,37 @@ internal sealed class ItemsDialog : RDCoreDialog
     }
 
     // A key of the table, from the cell that had the keyboard last; whether the table took it.
-    private bool Press(Key key, KeyModifiers modifiers)
+    private bool Press(Key key, KeyModifiers modifiers, bool onBar = false)
     {
         if (applying || table.Press(key, modifiers, new ItemCell(table.Rows.IndexOf(current), column)) is not { } to)
         {
             return false;
         }
 
-        Go(to);
+        Go(to, onBar);
         return true;
     }
 
-    // The keyboard goes to a cell, scrolled to where need be.
-    private void Go(ItemCell cell)
+    // The user goes to a cell, scrolled to where need be, and the keyboard with them unless it stays on the bar.
+    private void Go(ItemCell cell, bool onBar = false)
     {
         (current, column) = (table.Rows[cell.Row], cell.Column);
         list.ScrollIntoView(cell.Row);
         list.UpdateLayout();
         Refresh();
-        if ((list.ContainerFromIndex(cell.Row) as ContentPresenter)?.Child is ItemRow row)
+        if (onBar)
+        {
+            KeepRow();
+        }
+        else if ((list.ContainerFromIndex(cell.Row) as ContentPresenter)?.Child is ItemRow row)
         {
             row.Cells[cell.Column].Focus(NavigationMethod.Tab);
         }
 
         Enable();
     }
+
+    private void KeepRow() => KeyboardNavigation.SetTabOnceActiveElement(list, list.ContainerFromIndex(table.Rows.IndexOf(current)));
 
     // The rows that are laid out show what the table has: their numbers move with the items.
     private void Refresh()
@@ -276,9 +279,11 @@ internal sealed class ItemsDialog : RDCoreDialog
     private void Enable()
     {
         var index = table.Rows.IndexOf(current);
-        up.IsEnabled = !applying && table.CanMove(index, -1);
-        down.IsEnabled = !applying && table.CanMove(index, 1);
-        delete.IsEnabled = !applying && table.CanDelete(index);
+        foreach (var (button, can) in new[] { (up, table.CanMove(index, -1)), (down, table.CanMove(index, 1)), (delete, table.CanDelete(index)) })
+        {
+            button.IsEnabled = button.IsFocused || (can && !applying);
+        }
+
         ok.IsEnabled = cancel.IsEnabled = body.IsEnabled = !applying;
     }
 
