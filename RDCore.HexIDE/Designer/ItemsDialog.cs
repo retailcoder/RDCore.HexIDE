@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Platform.Protocol;
@@ -99,7 +100,7 @@ internal sealed class ItemsDialog : RDCoreDialog
 
         up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, () => Press(Key.Up, KeyModifiers.Alt), keepsKeyboard: true);
         down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, () => Press(Key.Down, KeyModifiers.Alt), keepsKeyboard: true);
-        delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, () => Press(Key.Delete, KeyModifiers.Control));
+        delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, () => Press(Key.Delete, KeyModifiers.Control), keepsKeyboard: true);
         copy.Click += (_, _) => _ = CopyAsync();
         ok.Click += (_, _) => _ = AcceptAsync();
         cancel.Click += (_, _) => Close();
@@ -135,7 +136,7 @@ internal sealed class ItemsDialog : RDCoreDialog
     /// Takes a text pasted in a cell: one line of one cell goes into the cell, anything more makes items or fills columns
     /// (<see cref="ItemTable.Paste"/>).
     /// </summary>
-    /// <param name="box">The cell's box.</param>
+    /// <param name="box">The cell's box. It need not have the keyboard: its menu's Paste is taken on a right click, which doesn't give it.</param>
     /// <param name="text">The text.</param>
     internal void Paste(TextBox box, string text)
     {
@@ -156,7 +157,8 @@ internal sealed class ItemsDialog : RDCoreDialog
         }
 
         var at = box.Tag is int of ? of : column;
-        var last = table.Paste(table.Rows.IndexOf(current), at, lines);
+        var row = box.FindAncestorOfType<ItemRow>()?.Row ?? current;
+        var last = table.Paste(table.Rows.IndexOf(row), at, lines);
         Go(new ItemCell(last, Math.Max(at, table.FirstWritable)));
     }
 
@@ -352,6 +354,8 @@ internal sealed class ItemsDialog : RDCoreDialog
         }
 
         public IReadOnlyList<TextBox> Cells { get; }
+
+        public TableRow Row => row;
 
         public void Show()
         {

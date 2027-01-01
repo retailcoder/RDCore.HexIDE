@@ -124,6 +124,8 @@ internal sealed class ItemTable
         {
             // Down the column, to type the next one; nowhere from a new row that has nothing.
             (Key.Enter, KeyModifiers.None) => row + 1 < Rows.Count ? at with { Row = row + 1 } : at,
+            // Nowhere, and not to the OK button, which Enter presses whatever is held with it. Ctrl+Enter is OK.
+            (Key.Enter, not KeyModifiers.Control) => at,
             (Key.Up, KeyModifiers.None) => at with { Row = Math.Max(0, row - 1) },
             (Key.Down, KeyModifiers.None) => at with { Row = Math.Min(Rows.Count - 1, row + 1) },
             (Key.Up, KeyModifiers.Alt) => at with { Row = Move(row, -1) },

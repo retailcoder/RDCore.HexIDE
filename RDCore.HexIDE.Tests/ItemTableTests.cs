@@ -135,6 +135,7 @@ public sealed class ItemTableTests
 
     [TestMethod]
     [DataRow(Key.Enter, KeyModifiers.None, 0, 1, 1, 1)]
+    [DataRow(Key.Enter, KeyModifiers.Shift, 0, 1, 0, 1)]
     [DataRow(Key.Enter, KeyModifiers.None, 3, 0, 3, 0)]
     [DataRow(Key.Up, KeyModifiers.None, 0, 2, 0, 2)]
     [DataRow(Key.Up, KeyModifiers.None, 2, 2, 1, 2)]
