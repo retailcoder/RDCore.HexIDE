@@ -13,7 +13,7 @@ namespace RDCore.HexIDE.Tests;
 public sealed partial class FormDesignerTests
 {
     private static readonly string Logo = Path.Combine(Path.GetTempPath(), "Home", "logo.png");
-    private static readonly string LogoCopy = Path.Combine(Root, "assets", "logo.png");
+    private static string LogoCopy => Path.Combine(Root, "assets", "logo.png");
 
     private static DesignerProperty PictureProperty(string value = "", string? display = null, string copyFolder = "assets") => new()
     {
