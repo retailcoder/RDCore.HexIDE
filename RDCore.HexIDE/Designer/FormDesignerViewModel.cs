@@ -328,11 +328,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     /// <summary>
     /// The user came back to the window: the same text is shown again, as a picture file of the form may have changed on disk. Nothing changes
-    /// when the answer is the same. A picture that is being asked for, or that an action is about to ask for, answers for the return.
+    /// when the answer is the same. A picture that is being asked for, or that is asked for before the next look, answers for the return.
     /// </summary>
     public Task LookAgainAsync()
     {
-        if (drawing || actions > 0)
+        if (drawing)
         {
             return Task.CompletedTask;
         }
