@@ -38,6 +38,12 @@ internal interface IFormFiles
     bool Exists(string path);
 
     /// <summary>
+    /// What a folder has, which is made when it isn't there. A link isn't a file, whatever it leads to.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    IReadOnlyList<(string Name, bool IsFile)> List(string folder);
+
+    /// <summary>
     /// A file's size and time, empty when it has none: it differs once the file was written. It doesn't throw.
     /// </summary>
     /// <param name="path">The file.</param>
@@ -63,6 +69,10 @@ internal sealed class FormFiles : IFormFiles
 
     /// <inheritdoc/>
     public bool Exists(string path) => File.Exists(path);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<(string Name, bool IsFile)> List(string folder) =>
+        [.. Directory.CreateDirectory(folder).EnumerateFileSystemInfos().Select(each => (each.Name, each is FileInfo && each.LinkTarget is null))];
 
     private static void Put(string path, byte[] bytes, bool overwrite)
     {

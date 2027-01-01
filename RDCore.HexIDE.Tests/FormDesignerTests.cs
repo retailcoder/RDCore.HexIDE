@@ -2113,7 +2113,16 @@ public sealed partial class FormDesignerTests
 
             contents[path] = bytes;
             writes[path] = writes.GetValueOrDefault(path) + 1;
+            Written(path);
         }
+
+        // What happens once a file is written, before the writer goes on.
+        public Action<string> Written { get; set; } = _ => { };
+
+        public HashSet<string> Links { get; } = [];
+
+        public IReadOnlyList<(string Name, bool IsFile)> List(string folder) =>
+            [.. contents.Keys.Where(path => Path.GetDirectoryName(path) == Path.TrimEndingDirectorySeparator(folder)).Select(path => (Path.GetFileName(path), !Links.Contains(path)))];
 
         public void Create(string path, byte[] bytes)
         {

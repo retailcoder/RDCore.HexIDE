@@ -624,7 +624,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         ? [.. Controls.Where(control => control is { IsShown: true, IsTabStop: true, TabIndex: not null })]
         : [];
 
-    private Task<bool> ActAsync(DesignerAction action, DialogChange? dialog = null) => ChangeAsync(async (server, current, token) =>
+    private Task<bool> ActAsync(DesignerAction action, DialogChange? dialog = null) =>
+        ChangeAsync((server, current, token) => EditAsync(server, current, action, token), dialog);
+
+    // What an action makes of the form's text; null when there is nothing to change.
+    private async Task<Change?> EditAsync(RDCorePlatformClient server, ProjectText current, DesignerAction action, CancellationToken token)
     {
         action = action with
         {
@@ -645,7 +649,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
         FileChange[] made = [new(current.Path, current.Bytes, current.With(answer.Edits).Bytes)];
         return new Change(made, answer.Select, () => history.Did(made));
-    }, dialog);
+    }
 
     /// <summary>
     /// Shows a form that was just made, with its making as the first action of its history, so Undo deletes it.
@@ -740,7 +744,7 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
                     if (await change(server, document!, token) is { } made)
                     {
-                        if (!await WriteAsync(made.Files, token, made.Deleted))
+                        if (!await WriteAsync(made.Files, token, made.Deleted, made.Written))
                         {
                             if (!await DropIfChangedAsync(shown, token))
                             {
@@ -799,10 +803,16 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
     // Writes the files of an action, all of them or none; false when one isn't what the action was made on. HexIDE rereads the modules written.
     // An action that deletes runs what tells of it, whatever has been shown meanwhile.
-    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token, Func<Task>? deleted = null)
+    private async Task<bool> WriteAsync(IReadOnlyList<FileChange> changes, CancellationToken token, Func<Task>? deleted = null,
+        Action? kept = null)
     {
         token.ThrowIfCancellationRequested();
         var written = await Task.Run(() => FileChanges.Write(files, changes), CancellationToken.None);
+        if (written)
+        {
+            kept?.Invoke();
+        }
+
         if (written && deleted is not null)
         {
             await deleted();
@@ -1128,6 +1138,9 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     {
         // Set when the action deletes the form: what tells of it, in place of Saved and the new picture.
         public Func<Task>? Deleted { get; init; }
+
+        // What to do as soon as the files are written, whatever is shown by then.
+        public Action? Written { get; init; }
     }
 
     // The language server refused an action, and says why in the user's language.

@@ -3,9 +3,12 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RDCore.HexIDE.Platform;
 using RDCore.HexIDE.Resources;
 using RDCore.SDK.Platform.Protocol;
@@ -127,6 +130,23 @@ internal sealed class PropertyList : StackPanel
     private async Task<DesignerFont?> AskFontAsync(DesignerFont? font) =>
         TopLevel.GetTopLevel(this) is Window owner ? await FontDialog.AskAsync(owner, font) : null;
 
+    // The system's own dialog.
+    private async Task<string?> AskPictureAsync(string property, DesignerPictureFiles files)
+    {
+        if (TopLevel.GetTopLevel(this) is not { StorageProvider: var storage })
+        {
+            return null;
+        }
+
+        var chosen = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Strings.DesignerPictureTitle(property),
+            SuggestedStartLocation = await storage.TryGetFolderFromPathAsync(files.ProjectFolder!),
+            FileTypeFilter = [new FilePickerFileType(Strings.DesignerPictureTypes) { Patterns = PictureFiles.PatternsOf(files.Extensions, OperatingSystem.IsLinux()) }],
+        });
+        return chosen.Count == 1 ? chosen[0].TryGetLocalPath() : null;
+    }
+
     private async Task AskItemsAsync(DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply)
     {
         if (TopLevel.GetTopLevel(this) is Window owner)
@@ -193,6 +213,8 @@ internal sealed class PropertyList : StackPanel
             Margin = new(0, ControlSize.RowGap / 2);
             RowHighlight.OfRow(this);
             Children.Add(name);
+            // Before the text, which takes the key for itself even when it is empty.
+            AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         }
 
         public DesignerProperty Property { get; private set; } = null!;
@@ -242,6 +264,43 @@ internal sealed class PropertyList : StackPanel
         // Another row had the keyboard, or this one did and its controls changed or the reset button it was on is gone.
         public bool HasLostKeyboard(PropertyRow had) => had != this || !IsKeyboardFocusWithin || reset is { IsVisible: false, IsFocused: true };
 
+        // Delete takes a picture away, but in a path the key is the text's. A picture the form holds itself has no text.
+        private void OnKey(object? sender, KeyEventArgs e)
+        {
+            if (e.Key is Key.Delete && built is { Writable: true, Editor: DesignerEditor.Picture } && !Property.IsDefault
+                && e.Source is not TextBox { Text.Length: > 0 })
+            {
+                e.Handled = true;
+                _ = RemovePictureAsync();
+            }
+        }
+
+        private Task RemovePictureAsync() => list.designer.RemovePictureAsync(list.on, list.of, Property);
+
+        private Task ChooseAsync() => Property.Editor switch
+        {
+            DesignerEditor.Font => list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync),
+            DesignerEditor.Items => list.designer.ChooseItemsAsync(list.on, list.of, Property, list.AskItemsAsync),
+            _ => list.designer.ChoosePictureAsync(list.on, list.of, Property, AskPictureAsync),
+        };
+
+        // The user goes on from the property once the dialog is closed, unless they have gone elsewhere.
+        private async Task<string?> AskPictureAsync(DesignerPictureFiles files)
+        {
+            try
+            {
+                return await list.AskPictureAsync(Property.Name, files);
+            }
+            finally
+            {
+                if (TopLevel.GetTopLevel(this)?.FocusManager is { } keyboard
+                    && (keyboard.GetFocusedElement() is not Visual focused || this.IsVisualAncestorOf(focused)))
+                {
+                    main?.Focus();
+                }
+            }
+        }
+
         private void Build(RowKind kind)
         {
             // All but the name and the edge its highlight draws.
@@ -254,30 +313,54 @@ internal sealed class PropertyList : StackPanel
                 value = Colored(kind.Writable, value);
             }
 
-            if (kind is { Writable: true, Editor: DesignerEditor.Font or DesignerEditor.Items })
+            if (kind is { Writable: true, Editor: DesignerEditor.Font or DesignerEditor.Items or DesignerEditor.Picture })
             {
-                var font = kind.Editor is DesignerEditor.Font;
-                var choose = Command("…", () => font
-                    ? list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync)
-                    : list.designer.ChooseItemsAsync(list.on, list.of, Property, list.AskItemsAsync));
-                var tip = font ? Strings.DesignerFontButton : Strings.DesignerItemsButton(FormDesignerViewModel.LabelOf(Property));
-                ToolTip.SetTip(choose, tip);
-                AutomationProperties.SetName(choose, tip);
-                DockPanel.SetDock(choose, Dock.Right);
-                // The button is what takes the keyboard: the text beside it can't.
-                main = choose;
-                value = new DockPanel { Children = { choose, value } };
+                var choose = Command("…", ChooseAsync);
+                Says(choose, kind.Editor switch
+                {
+                    DesignerEditor.Font => Strings.DesignerFontButton,
+                    DesignerEditor.Items => Strings.DesignerItemsButton(FormDesignerViewModel.LabelOf(Property)),
+                    _ => Strings.DesignerPictureButton(Property.Name),
+                });
+                if (kind.Editor is DesignerEditor.Picture)
+                {
+                    var inner = fill;
+                    fill = () =>
+                    {
+                        inner();
+                        // A form of no project has no file to choose.
+                        choose.IsVisible = Property.PictureFiles is not null;
+                    };
+                }
+                else
+                {
+                    // The button is what takes the keyboard: the text beside it can't.
+                    main = choose;
+                }
+
+                // In the order the Tab key goes.
+                SetColumn(choose, 1);
+                value = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { value, choose } };
             }
 
             Grid.SetColumn(value, 1);
             Children.Add(value);
             if (kind is { Writable: true, Renames: false, Editor: not DesignerEditor.None })
             {
-                reset = Command("↺", () => SetAsync(null));
-                ToolTip.SetTip(reset, Strings.DesignerReset);
+                // A picture has no default to go back to: it is there or not.
+                var removes = kind.Editor is DesignerEditor.Picture;
+                reset = removes ? Command("✕", RemovePictureAsync) : Command("↺", () => SetAsync(null));
+                Says(reset, removes ? Strings.DesignerPictureRemove(Property.Name) : Strings.DesignerReset);
                 Grid.SetColumn(reset, 2);
                 Children.Add(reset);
             }
+        }
+
+        // What a button does, for a mouse over it and for a screen reader.
+        private static void Says(Button button, string does)
+        {
+            ToolTip.SetTip(button, does);
+            AutomationProperties.SetName(button, does);
         }
 
         // The color beside its value. Controls that differ have no color to show.
@@ -351,6 +434,17 @@ internal sealed class PropertyList : StackPanel
                         choices.SelectedItem = Property.Choices.FirstOrDefault(choice => choice.Value == Property.Value);
                     };
                     return choices;
+                case DesignerEditor.Picture:
+                    var path = TextEditor();
+                    AutomationProperties.SetName(path, Property.Name);
+                    var inner = fill;
+                    fill = () =>
+                    {
+                        inner();
+                        // What the language server says of a picture the form holds is no path to type in.
+                        path.PlaceholderText = Property.Value is null ? null : Property.Display;
+                    };
+                    return path;
                 default:
                     return kind.HasChoices && !kind.Renames ? ChoiceEditor() : TextEditor();
             }

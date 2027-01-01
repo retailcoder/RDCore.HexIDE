@@ -37,6 +37,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public string? Refusal { get; set; }
 
     /// <summary>
+    /// Whether the form has what an action asks for already.
+    /// </summary>
+    public bool ChangesNothing { get; set; }
+
+    /// <summary>
     /// What it waits for before it answers an edit.
     /// </summary>
     public Task EditsGoOn { get; set; } = Task.CompletedTask;
@@ -177,7 +182,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 Edited.Add(Read<DesignerEditParams>(parameters));
                 var edit = Edited[^1];
                 await EditsGoOn.WaitAsync(cancellationToken);
-                return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : Edit(edit));
+                return Write(Refusal is { } refusal ? new DesignerEditResult { Problem = refusal } : ChangesNothing ? new DesignerEditResult() : Edit(edit));
             case RDCorePlatformProtocol.DesignerHandler when Edits && Code:
                 HandlersAsked.Add(Read<DesignerHandlerParams>(parameters));
                 await HandlersGoOn.WaitAsync(cancellationToken);

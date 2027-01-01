@@ -534,6 +534,21 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerItemsCopy" xml:space="preserve">
     <value>Copier les lignes</value>
   </data>
+  <data name="DesignerPictureTitle" xml:space="preserve">
+    <value>Choisir un fichier pour {0}</value>
+  </data>
+  <data name="DesignerPictureButton" xml:space="preserve">
+    <value>Choisir un fichier pour {0}…</value>
+  </data>
+  <data name="DesignerPictureRemove" xml:space="preserve">
+    <value>Retirer {0}</value>
+  </data>
+  <data name="DesignerPictureTypes" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="DesignerPictureNotCopied" xml:space="preserve">
+    <value>L'image n'a pas pu être copiée dans le projet : {0}</value>
+  </data>
   <data name="DesignerItemsChanged" xml:space="preserve">
     <value>Les éléments ont changé dans le texte du formulaire pendant que cette boîte de dialogue était ouverte. Copiez vos lignes, fermez la boîte de dialogue et ouvrez-la de nouveau.</value>
   </data>

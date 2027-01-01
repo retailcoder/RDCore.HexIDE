@@ -386,6 +386,17 @@ internal static class Strings
 
     public static string DesignerItemsCopy => Get(nameof(DesignerItemsCopy));
 
+    public static string DesignerPictureTitle(string property) => Format(nameof(DesignerPictureTitle), property);
+
+    public static string DesignerPictureButton(string property) => Format(nameof(DesignerPictureButton), property);
+
+    public static string DesignerPictureRemove(string property) => Format(nameof(DesignerPictureRemove), property);
+
+    public static string DesignerPictureTypes => Get(nameof(DesignerPictureTypes));
+
+    // {0}: why.
+    public static string DesignerPictureNotCopied(string reason) => Format(nameof(DesignerPictureNotCopied), reason);
+
     public static string DesignerItemsChanged => Get(nameof(DesignerItemsChanged));
 
     public static string TestsNotConnected => Get(nameof(TestsNotConnected));
