@@ -12,7 +12,7 @@ namespace RDCore.HexIDE;
 /// <summary>
 /// The highlight of a row of a list: faint under the pointer, stronger where the row is chosen, so that the first never reads as the second.
 /// It is the theme's text color, mostly transparent, which shows on a light theme, a dark one and a high contrast one; it changes a row's
-/// background alone.
+/// background alone, but on a high contrast theme, where a property's row and a tool get an outline too.
 /// </summary>
 internal static class RowHighlight
 {
