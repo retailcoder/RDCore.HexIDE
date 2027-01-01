@@ -351,6 +351,8 @@ internal static class Strings
 
     public static string DesignerValuesOf(string property) => Format(nameof(DesignerValuesOf), property);
 
+    public static string DesignerSideOf(string property, string side) => Format(nameof(DesignerSideOf), property, side);
+
     public static string DesignerCancel => Get(nameof(DesignerCancel));
 
     public static string DesignerFontTitle => Get(nameof(DesignerFontTitle));

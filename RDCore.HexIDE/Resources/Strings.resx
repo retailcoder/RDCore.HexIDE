@@ -510,6 +510,9 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
   <data name="DesignerValuesOf" xml:space="preserve">
     <value>Values of {0}</value>
   </data>
+  <data name="DesignerSideOf" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
   <data name="DesignerItemsTitle" xml:space="preserve">
     <value>Items of {0}</value>
   </data>

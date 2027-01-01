@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HexIDE.Addins;
 using RDCore.SDK.Client;
+using RDCore.SDK.Platform.Protocol;
 using RDCore.UnitTesting.Protocol;
 using StreamJsonRpc;
 using StreamJsonRpc.Protocol;
@@ -34,6 +36,16 @@ internal sealed class ConnectionChannel : IRDCorePlatformChannel
         TestRequests.Result,
     ];
 
+    /// <summary>
+    /// The version of the designer the add-in was made for, which every request of the designer says: a language server answers a request that says none
+    /// as it answers an older editor, without the editors of the items of a list and of the sides a control holds on to. The add-in shows no panel without
+    /// a name, so it doesn't say <see cref="DesignerServerCapability.Layout"/>.
+    /// </summary>
+    public const int DesignerVersion = DesignerServerCapability.Format;
+
+    // What the method of each of the designer's requests starts with, those to come too.
+    private const string Designer = "rdcore/designer/";
+
     private readonly ConcurrentDictionary<string, Func<JsonElement?, CancellationToken, Task<JsonElement?>>> handlers = new();
     private IAddinServerConnection? connection;
 
@@ -52,7 +64,8 @@ internal sealed class ConnectionChannel : IRDCorePlatformChannel
 
     /// <inheritdoc/>
     public Task<JsonElement?> SendRequestAsync(string method, JsonElement? parameters, CancellationToken token) =>
-        Connected.RequestAsync(method, parameters, Timeout.InfiniteTimeSpan, token);
+        Connected.RequestAsync(method, method.StartsWith(Designer, StringComparison.Ordinal) ? SaysVersion(parameters) : parameters,
+            Timeout.InfiniteTimeSpan, token);
 
     /// <inheritdoc/>
     public Task SendNotificationAsync(string method, JsonElement? parameters, CancellationToken token) =>
@@ -77,6 +90,14 @@ internal sealed class ConnectionChannel : IRDCorePlatformChannel
             await handler(parameters, token);
             return null;
         });
+
+    // Said here, on the way out, and not by each caller, so that a new request can't leave it out.
+    private static JsonElement SaysVersion(JsonElement? parameters)
+    {
+        var said = parameters is { } given ? JsonObject.Create(given)! : [];
+        said[JsonNamingPolicy.CamelCase.ConvertName(nameof(DesignerShowParams.DesignerVersion))] = DesignerVersion;
+        return JsonSerializer.SerializeToElement(said, RDCorePlatformJson.Options);
+    }
 
     private IAddinServerConnection Connected =>
         connection ?? throw new InvalidOperationException("RDCore's language server isn't connected.");

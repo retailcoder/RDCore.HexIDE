@@ -1,6 +1,9 @@
 using System.Text.Json;
+using HexIDE.Addins;
+using NSubstitute;
 using RDCore.HexIDE.Server;
 using RDCore.SDK.Client;
+using RDCore.SDK.Platform.Protocol;
 using StreamJsonRpc;
 using StreamJsonRpc.Protocol;
 
@@ -41,6 +44,37 @@ public class ConnectionChannelTests
 
         Assert.ThrowsExactly<ArgumentException>(() =>
             channel.OnRequest("rdcore/something/else", (_, _) => Task.FromResult<JsonElement?>(null)));
+    }
+
+    // Every method of the designer the protocol has, whatever they come to be: a request that says no version is answered as an old editor's.
+    [TestMethod]
+    public async Task Every_request_of_the_designer_says_the_version_the_add_in_was_made_for()
+    {
+        var channel = new ConnectionChannel();
+        var said = new List<(string Method, int? Version)>();
+        var server = Substitute.For<IAddinServerConnection>();
+        server.RequestAsync(default!).ReturnsForAnyArgs(call =>
+        {
+            var version = call.ArgAt<JsonElement?>(1) is { } sent && sent.TryGetProperty("designerVersion", out var found) ? found.GetInt32() : (int?)null;
+            said.Add((call.ArgAt<string>(0), version));
+            return Task.FromResult<JsonElement?>(null);
+        });
+        channel.Connect(server);
+        var methods = typeof(RDCorePlatformProtocol).GetFields().Where(field => field.Name.StartsWith("Designer", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue()!).ToList();
+        var parameters = JsonDocument.Parse("""{ "text": "<Form/>" }""").RootElement;
+
+        foreach (var method in methods)
+        {
+            await channel.SendRequestAsync(method, parameters, TestContext.CancellationToken);
+        }
+
+        await channel.SendRequestAsync(RDCorePlatformProtocol.SessionStatus, parameters, TestContext.CancellationToken);
+
+        Assert.Contains(RDCorePlatformProtocol.DesignerProperties, methods);
+        CollectionAssert.AreEqual(
+            methods.Select(method => (method, (int?)DesignerServerCapability.Format)).Append((RDCorePlatformProtocol.SessionStatus, null)).ToList(),
+            said);
     }
 
     [TestMethod]

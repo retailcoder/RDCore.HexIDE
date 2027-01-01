@@ -3,6 +3,8 @@ using System.Resources;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -26,11 +28,75 @@ public sealed class FormDesignerViewTests
     // A property edited with something the view doesn't have is shown, never typed in: a text field would write over it.
     [TestMethod]
     [DataRow(DesignerEditor.Text, true)]
-    [DataRow(DesignerEditor.Sides, false)]
-    [DataRow(DesignerEditor.Picture, false)]
+    [DataRow(DesignerEditor.Sides, true)]
+    // A picture is a path, which is typed.
+    [DataRow(DesignerEditor.Picture, true)]
     [DataRow((DesignerEditor)999, false)]
     public void An_editor_the_list_doesn_t_know_is_not_a_text_field(DesignerEditor editor, bool edits) =>
         Assert.AreEqual(edits, PropertyList.Edits(new DesignerProperty { Name = "Padding", Editor = editor }));
+
+    private static DesignerProperty Anchor(string? value) => new()
+    {
+        Name = "Anchor",
+        Value = value,
+        Editor = DesignerEditor.Sides,
+        Choices = [.. new[] { "Left", "Top", "Right", "Bottom" }.Select(side => new DesignerChoice { Value = side, Label = side.ToUpperInvariant() })],
+    };
+
+    private static string States(SideSwitches sides) => string.Join(" ", sides.Switches.Select(side => side.IsChecked switch { true => "on", false => "off", _ => "?" }));
+
+    // As an assistive tool does it, which is as a click and the space bar do.
+    private static void Toggle(ToggleButton side) => ((IToggleProvider)ControlAutomationPeer.CreatePeerForElement(side)).Toggle();
+
+    [TestMethod]
+    [DataRow("Left, Top", "on on off off", 2, "Left, Top, Right")]
+    [DataRow("Left, Top", "on on off off", 0, "Top")]
+    [DataRow("Bottom", "off off off on", 3, "None")]
+    [DataRow("None", "off off off off", 1, "Top")]
+    // The controls selected differ: the first side turned on is the only one.
+    [DataRow(null, "? ? ? ?", 2, "Right")]
+    public void A_switch_sets_the_sides_that_are_then_on(string? value, string shown, int side, string set)
+    {
+        var made = new List<string>();
+        var sides = new SideSwitches(Anchor(value), made.Add);
+        sides.Show(Anchor(value));
+        Assert.AreEqual(shown, States(sides));
+
+        Toggle(sides.Switches[side]);
+
+        Assert.AreEqual(set, string.Join("|", made));
+    }
+
+    [TestMethod]
+    public void The_switches_show_another_value_without_setting_one()
+    {
+        var made = new List<string>();
+        var sides = new SideSwitches(Anchor("Left"), made.Add);
+        sides.Show(Anchor("Left"));
+
+        sides.Show(Anchor("Top, Bottom"));
+
+        Assert.AreEqual(("off on off on", 0), (States(sides), made.Count));
+    }
+
+    [TestMethod]
+    public void Each_switch_takes_the_keyboard_and_has_the_property_and_its_side_for_a_name()
+    {
+        var sides = new SideSwitches(Anchor("Left"), _ => { });
+
+        sides.Show(Anchor("Left"));
+
+        CollectionAssert.AreEqual(
+            new[] { "LEFT", "TOP", "RIGHT", "BOTTOM" }.Select(side => Strings.DesignerSideOf("Anchor", side)).ToList(),
+            sides.Switches.Select(AutomationProperties.GetName).ToList());
+        Assert.IsTrue(sides.Switches.All(side => side.Focusable && side.IsTabStop));
+    }
+
+    [TestMethod]
+    [DataRow("en", "Anchor: Left")]
+    [DataRow("fr", "Anchor : Left")]
+    public void A_side_s_name_is_written_as_each_language_writes_it(string language, string name) =>
+        Assert.AreEqual(name, string.Format(CultureInfo.InvariantCulture, Texts.GetString(nameof(Strings.DesignerSideOf), new(language))!, "Anchor", "Left"));
 
     // The parts are laid out for real: a panel in the wrong place, or without a width, is seen here.
     [TestMethod]

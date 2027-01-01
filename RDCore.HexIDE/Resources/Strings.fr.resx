@@ -510,6 +510,9 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
   <data name="DesignerValuesOf" xml:space="preserve">
     <value>Valeurs de {0}</value>
   </data>
+  <data name="DesignerSideOf" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
   <data name="DesignerItemsTitle" xml:space="preserve">
     <value>Éléments de {0}</value>
   </data>

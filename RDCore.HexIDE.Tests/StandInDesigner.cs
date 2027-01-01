@@ -168,10 +168,8 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
             case RDCorePlatformProtocol.DesignerProperties:
                 Asked.Add(Read<DesignerPropertiesParams>(parameters));
                 await PropertiesGoOn.WaitAsync(cancellationToken);
-                return Write(new DesignerPropertiesResult
-                {
-                    Properties = Properties ?? [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }],
-                });
+                var listed = Properties ?? [new DesignerProperty { Name = "Caption", Value = string.Join("+", Asked[^1].Controls.Select(control => control.Name)) }];
+                return Write(new DesignerPropertiesResult { Properties = [.. listed.Select(property => KnownTo(Asked[^1].DesignerVersion, property))] });
             case RDCorePlatformProtocol.DesignerToolbox when Edits:
                 Assert.IsNotNull(parameters, "the server refuses a request without parameters");
                 return Write(new DesignerToolboxResult { Classes = [new DesignerClass { ClassName = "Button", Label = "Button", Width = 80, Height = 24 }] });
@@ -203,6 +201,15 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
                 throw await UnknownAsync(method);
         }
     }
+
+    // As the server answers a view of an earlier version: a value that can be typed is a text, and a collection is only shown.
+    private static DesignerProperty KnownTo(int version, DesignerProperty property) =>
+        version >= DesignerServerCapability.Format ? property : property.Editor switch
+        {
+            DesignerEditor.Sides or DesignerEditor.Picture => property with { Editor = DesignerEditor.Text, Choices = [] },
+            DesignerEditor.Items => property with { Editor = DesignerEditor.None, IsReadOnly = true, Items = null },
+            _ => property,
+        };
 
     private DesignerNewFormResult NewForm(DesignerNewFormParams request)
     {

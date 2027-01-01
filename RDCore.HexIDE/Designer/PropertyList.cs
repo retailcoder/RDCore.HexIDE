@@ -139,7 +139,8 @@ internal sealed class PropertyList : StackPanel
     // Whether the view has what a property is changed with: one it has nothing for shows its value only.
     internal static bool Edits(DesignerProperty property) => property.Editor switch
     {
-        DesignerEditor.Text or DesignerEditor.Number or DesignerEditor.YesNo or DesignerEditor.Choice or DesignerEditor.Color or DesignerEditor.Font => true,
+        DesignerEditor.Text or DesignerEditor.Number or DesignerEditor.YesNo or DesignerEditor.Choice or DesignerEditor.Color or DesignerEditor.Font
+            or DesignerEditor.Sides or DesignerEditor.Picture => true,
         DesignerEditor.Items => ItemTable.CanEdit(property.Items),
         _ => false,
     };
@@ -230,7 +231,12 @@ internal sealed class PropertyList : StackPanel
         public Control? Target(bool onText)
         {
             var target = onText || swatch is not { IsVisible: true } ? main : swatch;
-            return target is ChoiceBox box ? box.Field : target;
+            return target switch
+            {
+                ChoiceBox box => box.Field,
+                SideSwitches sides => sides.Switches[0],
+                _ => target,
+            };
         }
 
         // Another row had the keyboard, or this one did and its controls changed or the reset button it was on is gone.
@@ -302,6 +308,10 @@ internal sealed class PropertyList : StackPanel
                 case DesignerEditor.Font:
                 case DesignerEditor.Items:
                     return Shown();
+                case DesignerEditor.Sides:
+                    var sides = new SideSwitches(Property, value => _ = SetAsync(value));
+                    fill = () => sides.Show(Property);
+                    return sides;
                 case DesignerEditor.YesNo:
                     var check = new CheckBox { MinHeight = ControlSize.Row, Padding = new(0) };
                     check.IsCheckedChanged += (_, _) =>
