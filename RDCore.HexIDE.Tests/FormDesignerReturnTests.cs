@@ -1,4 +1,5 @@
 using Avalonia;
+using RDCore.SDK.Client;
 using RDCore.SDK.Platform.Protocol;
 
 namespace RDCore.HexIDE.Tests;
