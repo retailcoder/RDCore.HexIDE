@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -100,7 +101,7 @@ internal sealed class PropertyList : StackPanel
             }
 
             shown.Add(group);
-            Keep.Only(group.Rows.Children, [.. category.Select(property => rows[property.Name])]);
+            Keep.Only(group.Rows.Children, [.. category.OrderBy(FormDesignerViewModel.PlaceOf).Select(property => rows[property.Name])]);
         }
 
         foreach (var hidden in groups.Values.Except(shown))
@@ -172,7 +173,7 @@ internal sealed class PropertyList : StackPanel
             ColumnDefinitions = new ColumnDefinitions("*,*,24");
             MinHeight = ControlSize.Row;
             Margin = new(0, ControlSize.RowGap / 2);
-            Background = Brushes.Transparent;
+            RowHighlight.OfRow(this);
             Children.Add(name);
         }
 
@@ -189,10 +190,12 @@ internal sealed class PropertyList : StackPanel
             Tag = property.Name;
             var renames = list.designer.Renames(property);
             var writable = list.editable && !property.IsReadOnly;
-            name.Text = property.Name;
+            name.Text = FormDesignerViewModel.LabelOf(property);
+            // A screen reader says the name the code has.
+            AutomationProperties.SetName(name, property.Name);
             name.FontWeight = property.IsDefault ? FontWeight.Normal : FontWeight.Bold;
             // The whole name, which may be cut.
-            ToolTip.SetTip(name, property.Description.Length > 0 ? $"{property.Name}\n{property.Description}" : property.Name);
+            ToolTip.SetTip(name, property.Description.Length > 0 ? $"{name.Text}\n{property.Description}" : name.Text);
             var kind = new RowKind(writable, renames, property.Editor, property.Choices.Count > 0);
             if (kind != built)
             {
@@ -218,7 +221,8 @@ internal sealed class PropertyList : StackPanel
 
         private void Build(RowKind kind)
         {
-            Children.RemoveRange(1, Children.Count - 1);
+            // All but the name and the edge its highlight draws.
+            Children.RemoveRange(2, Children.Count - 2);
             (reset, swatch) = (null, null);
             var value = kind.Writable || kind.Renames ? Editor(kind) : Shown();
             main = value;

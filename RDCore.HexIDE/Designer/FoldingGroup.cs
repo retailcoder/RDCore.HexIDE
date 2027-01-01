@@ -24,6 +24,7 @@ internal sealed class FoldingGroup : Expander
         HorizontalAlignment = HorizontalAlignment.Stretch;
         Padding = new(0);
         PropertyChanged += OnExpandedChanged;
+        RowHighlight.OfHeading(this);
     }
 
     /// <summary>

@@ -113,13 +113,15 @@ internal sealed class EventList : DockPanel
         };
         go.Click += (_, _) => GoTo(name);
         SetDock(go, Dock.Right);
-        return new ListBoxItem
+        var row = new ListBoxItem
         {
             Tag = name,
             Padding = new(4, ControlSize.RowGap / 2),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = new DockPanel { Children = { go, text } },
         };
+        RowHighlight.OfItem(row);
+        return row;
     }
 
     private static void Show(ListBoxItem row, DesignerEvent offered)

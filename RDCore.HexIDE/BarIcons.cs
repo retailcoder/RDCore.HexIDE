@@ -1,8 +1,9 @@
-namespace RDCore.HexIDE.Designer;
+namespace RDCore.HexIDE;
 
 /// <summary>
-/// The icons of the designer's bar, as SVG path data in a box of 16 by 16. Undo and Redo are Undo 16 filled and Redo 16 filled of the Fluent UI
-/// System Icons (MIT, NOTICE.md); the others are RDCore's own.
+/// The icons of the add-in's bars, as SVG path data in a box of 16 by 16. Undo, Redo, Run and Stop are Undo 16 filled, Redo 16 filled,
+/// Play 16 filled and Stop 16 filled of the Fluent UI System Icons (MIT, NOTICE.md), as HexIDE's own buttons have them; the others are
+/// RDCore's own.
 /// </summary>
 internal static class BarIcons
 {
@@ -40,4 +41,29 @@ internal static class BarIcons
     /// Nine dots.
     /// </summary>
     public const string ShowGrid = "M1.4 1.4h2.2v2.2h-2.2ZM6.9 1.4h2.2v2.2h-2.2ZM12.4 1.4h2.2v2.2h-2.2ZM1.4 6.9h2.2v2.2h-2.2ZM6.9 6.9h2.2v2.2h-2.2ZM12.4 6.9h2.2v2.2h-2.2ZM1.4 12.4h2.2v2.2h-2.2ZM6.9 12.4h2.2v2.2h-2.2ZM12.4 12.4h2.2v2.2h-2.2Z";
+
+    /// <summary>
+    /// A triangle that points right: Run all.
+    /// </summary>
+    public const string Run = "M6.23541 2.1919C5.2355 1.62944 4 2.352 4 3.49925V12.4995C4 13.6468 5.23546 14.3693 6.23537 13.8069L14.2356 9.30692C15.2551 8.73348 15.2551 7.26566 14.2357 6.69219L6.23541 2.1919Z";
+
+    /// <summary>
+    /// A triangle and a cross: run what failed.
+    /// </summary>
+    public const string RunFailed = "M1.5 1.5L11 7L1.5 12.5ZM10.1 9L12.25 11.15L14.4 9L15.5 10.1L13.35 12.25L15.5 14.4L14.4 15.5L12.25 13.35L10.1 15.5L9 14.4L11.15 12.25L9 10.1Z";
+
+    /// <summary>
+    /// A triangle beside three lines: run what is selected.
+    /// </summary>
+    public const string RunSelected = "M1 3L8 8L1 13ZM9.5 3H15V4.5H9.5ZM10 7.25H15V8.75H10ZM9.5 11.5H15V13H9.5Z";
+
+    /// <summary>
+    /// An arrow that goes round.
+    /// </summary>
+    public const string Refresh = "M14 8A6 6 0 1 1 11.6 3.2L10.7 4.4A4.5 4.5 0 1 0 12.5 8ZM14 1.5V6.5H9Z";
+
+    /// <summary>
+    /// A square: stop what runs.
+    /// </summary>
+    public const string Stop = "M3.5 2C2.67157 2 2 2.67157 2 3.5V12.5C2 13.3284 2.67157 14 3.5 14H12.5C13.3284 14 14 13.3284 14 12.5V3.5C14 2.67157 13.3284 2 12.5 2H3.5Z";
 }

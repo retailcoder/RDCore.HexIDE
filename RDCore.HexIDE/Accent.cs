@@ -1,10 +1,10 @@
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 
-namespace RDCore.HexIDE.Designer;
+namespace RDCore.HexIDE;
 
 /// <summary>
-/// The accent of what is chosen in the designer, the same in HexIDE's light and dark themes: an add-in is told no accent colour.
+/// The accent of what is chosen in the add-in's windows, the same in HexIDE's light and dark themes: an add-in is told no accent colour.
 /// </summary>
 internal static class Accent
 {

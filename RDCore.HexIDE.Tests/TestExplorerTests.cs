@@ -1,3 +1,5 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
 using System.Text;
 using System.Text.Json;
 using HexIDE.Addins;
@@ -308,6 +310,58 @@ public sealed class TestExplorerTests
         Assert.AreEqual(ran, explorer.Status);
         await explorer.GoToAsync(Node(explorer, "Adds"));
         Assert.AreEqual(Strings.TestsCannotGoTo("MathTests.bas", 4), explorer.Status);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void The_window_s_buttons_are_icons_alone_named_by_their_tooltips_while_disabled_too()
+    {
+        FormDesignerTests.TakeUiThread();
+        using var view = new TestExplorerView(Explorer());
+
+        var buttons = ButtonsOf(view);
+
+        string[] names = [Strings.TestsRunAll, Strings.TestsRunFailed, Strings.TestsRunSelected, Strings.TestsRefresh, Strings.TestsCancel];
+        CollectionAssert.AreEqual(names, buttons.Select(AutomationProperties.GetName).ToArray());
+        CollectionAssert.AreEqual(names, buttons.Select(button => ToolTip.GetTip(button) as string).ToArray());
+        Assert.IsTrue(buttons.All(button => button.Content is Avalonia.Controls.Shapes.Path && ToolTip.GetShowOnDisabled(button)));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void With_nothing_under_way_every_button_but_Cancel_is_enabled()
+    {
+        FormDesignerTests.TakeUiThread();
+        using var view = new TestExplorerView(Explorer());
+
+        CollectionAssert.AreEqual(new[] { true, true, true, true, false }, ButtonsOf(view).Select(button => button.IsEnabled).ToArray());
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task While_the_tests_run_only_Cancel_is_enabled()
+    {
+        server.HoldUntilCancelled = true;
+        var explorer = Explorer();
+        var run = explorer.RunAllAsync();
+        await server.Held.Task.WaitAsync(TestContext.CancellationToken);
+
+        // no await from here to the assert: the window's controls are of the thread that makes them.
+        FormDesignerTests.TakeUiThread();
+        using (var view = new TestExplorerView(explorer))
+        {
+            CollectionAssert.AreEqual(new[] { false, false, false, false, true }, ButtonsOf(view).Select(button => button.IsEnabled).ToArray());
+        }
+
+        explorer.Cancel();
+        await run;
+    }
+
+    private static Button[] ButtonsOf(TestExplorerView view)
+    {
+        static IEnumerable<Button> In(Control control) =>
+            control is Button button ? [button] : control is Panel panel ? panel.Children.SelectMany(In) : [];
+        return [.. In(view.Children.OfType<WrapPanel>().Single())];
     }
 
     // the explorer of one connection, which has one client of the test protocol, over the files a test holds in memory.

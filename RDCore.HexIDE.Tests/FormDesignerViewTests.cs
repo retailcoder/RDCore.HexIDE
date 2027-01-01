@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -125,7 +126,7 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void A_button_of_the_bar_is_square_with_an_icon_alone_and_says_its_name_while_disabled_too()
     {
-        var button = FormDesignerView.BarButton(new Button(), BarIcons.Undo, "Undo (Ctrl+Z)");
+        var button = Bar.Button(new Button(), BarIcons.Undo, "Undo (Ctrl+Z)");
 
         Assert.AreEqual(("Undo (Ctrl+Z)", "Undo (Ctrl+Z)", true),
             (AutomationProperties.GetName(button), ToolTip.GetTip(button), ToolTip.GetShowOnDisabled(button)));
@@ -134,12 +135,106 @@ public sealed class FormDesignerViewTests
     }
 
     [TestMethod]
+    public void A_row_under_the_pointer_is_highlighted_less_than_one_that_is_chosen()
+    {
+        var text = new SolidColorBrush(Colors.White);
+
+        var hover = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.Hover)!;
+        var chosen = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.Chosen)!;
+        var both = (ISolidColorBrush)RowHighlight.Of(text, RowHighlight.ChosenHover)!;
+
+        Assert.IsTrue(hover.Opacity > 0 && hover.Opacity * 2 <= chosen.Opacity && chosen.Opacity < both.Opacity && both.Opacity < 0.5);
+        Assert.AreEqual(Colors.White, chosen.Color);
+    }
+
+    [TestMethod]
+    public void The_font_s_size_steps_by_a_point_from_the_size_shown_and_is_named()
+    {
+        var box = FontDialog.SizeBox(8.25);
+
+        Assert.AreEqual((8.25m, 1m, 0m, 2048m), (box.Value, box.Increment, box.Minimum, box.Maximum));
+        Assert.AreEqual(8.25.ToString(CultureInfo.CurrentCulture), box.Text);
+        Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(box));
+        Assert.IsNull(FontDialog.SizeBox(null).Value);
+    }
+
+    [TestMethod]
+    [DataRow(8.25, SpinDirection.Increase, 9.25)]
+    [DataRow(9.25, SpinDirection.Decrease, 8.25)]
+    [DataRow(1.25, SpinDirection.Decrease, 0.25)]
+    [DataRow(1.0, SpinDirection.Decrease, 1.0)]
+    [DataRow(2048.0, SpinDirection.Increase, 2048.0)]
+    [DataRow(null, SpinDirection.Increase, 1.0)]
+    public void A_step_of_the_font_s_size_is_a_point_and_stays_among_a_font_s_sizes(double? from, SpinDirection direction, double to)
+    {
+        var box = FontDialog.SizeBox(from);
+
+        box.Step(direction);
+
+        Assert.AreEqual((decimal)to, box.Value);
+    }
+
+    [TestMethod]
+    [DataRow("en-US", "8,5", 8.25)]
+    [DataRow("en-US", "8,25", 8.25)]
+    [DataRow("en-US", "8.5", 8.5)]
+    [DataRow("fr-CA", "8,5", 8.5)]
+    public void The_font_s_size_reads_no_separator_of_thousands(string culture, string typed, double size)
+    {
+        var box = FontDialog.SizeBox(8.25);
+        box.NumberFormat = CultureInfo.GetCultureInfo(culture).NumberFormat;
+        var field = WithField(box);
+
+        field.Text = typed;
+
+        Assert.AreEqual((decimal)size, box.Value);
+    }
+
+    [TestMethod]
+    public void The_field_of_the_font_s_size_has_the_name_a_screen_reader_says()
+    {
+        var field = WithField(FontDialog.SizeBox(8.25));
+
+        Assert.AreEqual(Strings.DesignerFontSize, AutomationProperties.GetName(field));
+    }
+
+    // The size's box as a window has it, initialized and with the field it reads what is typed from.
+    private static TextBox WithField(NumericUpDown box)
+    {
+        var field = new TextBox { Name = "PART_TextBox" };
+        box.Template = new FuncControlTemplate<NumericUpDown>((_, names) => field.RegisterInNameScope(names));
+        // The box reads a text once it is initialized, which only a window does of itself.
+        typeof(StyledElement).GetMethod("InitializeIfNeeded", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.Invoke(box, null);
+        box.ApplyTemplate();
+        return field;
+    }
+
+    [TestMethod]
+    [DataRow("#000000", "#FFFFFFFF")]
+    [DataRow("#FFFFFF", "#FF000000")]
+    [DataRow("#D0D0D0", null)]
+    [DataRow("#0A2850", null)]
+    public void A_row_has_an_outline_on_a_high_contrast_theme_alone(string highlight, string? outline) =>
+        Assert.AreEqual(outline is null ? null : Color.Parse(outline), RowHighlight.OutlineOf(new SolidColorBrush(Color.Parse(highlight)), 1));
+
+    // The theme's face would be lighter, on a dark theme, than a highlight, which lets what is behind show.
+    [TestMethod]
+    public void A_tool_of_the_toolbox_has_no_face_of_the_theme_s_at_rest()
+    {
+        var tool = new ToggleButton();
+
+        RowHighlight.OfTool(tool);
+
+        Assert.AreSame(Brushes.Transparent, tool.Background);
+    }
+
+    [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {
-        var snap = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
-        var show = FormDesignerView.BarButton(new ToggleButton(), BarIcons.ShowGrid, "Show grid");
+        var snap = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var show = Bar.Button(new ToggleButton(), BarIcons.ShowGrid, "Show grid");
 
-        var pair = FormDesignerView.Pair(snap, show);
+        var pair = Bar.Group(snap, show);
         show.IsChecked = true;
 
         Assert.AreEqual((-1.0, default(Thickness), default(Thickness)), (pair.Spacing, snap.Margin, show.Margin));
@@ -151,7 +246,7 @@ public sealed class FormDesignerViewTests
     [TestMethod]
     public void A_toggle_of_the_bar_is_tinted_with_an_accent_border_while_it_is_on_only()
     {
-        var toggle = FormDesignerView.BarButton(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
+        var toggle = Bar.Button(new ToggleButton(), BarIcons.SnapToGrid, "Snap to grid");
         toggle.Template = new FuncControlTemplate<ToggleButton>((_, _) => new ContentPresenter());
         toggle.ApplyStyling();
         toggle.ApplyTemplate();

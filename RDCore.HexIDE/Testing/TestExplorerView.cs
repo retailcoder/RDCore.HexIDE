@@ -1,10 +1,14 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RDCore.HexIDE.Resources;
@@ -20,6 +24,11 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
 {
     // HexIDE raises no event when code changes, so it is compared while the window shows.
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
+
+    // HexIDE's own colours of run, stop and break (its icons'), which read on a light background and on a dark one.
+    private static readonly IBrush Passed = new ImmutableSolidColorBrush(Color.Parse("#2FA24B"));
+    private static readonly IBrush Failed = new ImmutableSolidColorBrush(Color.Parse("#D6473F"));
+    private static readonly IBrush Inconclusive = new ImmutableSolidColorBrush(Color.Parse("#E0A22E"));
 
     private readonly TestExplorerViewModel explorer;
     private readonly DispatcherTimer look;
@@ -42,6 +51,8 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
             SelectionMode = SelectionMode.Multiple,
             ItemTemplate = new FuncTreeDataTemplate<TestNode>((node, _) => Row(node), node => node.Children),
         };
+        RowHighlight.OfTree(tree);
+        SizeRows(tree);
         tree.SelectionChanged += (_, _) => ShowDetails();
         tree.DoubleTapped += (_, _) => GoTo();
         // before the tree's rows see the key: a row's Enter would fold the module the test is in.
@@ -54,16 +65,13 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
             }
         }, RoutingStrategies.Tunnel);
 
-        runs =
-        [
-            Command(Strings.TestsRunAll, () => _ = explorer.RunAllAsync()),
-            Command(Strings.TestsRunFailed, () => _ = explorer.RunFailedAsync()),
-            Command(Strings.TestsRunSelected, () => _ = explorer.RunAsync([.. Picked])),
-            Command(Strings.TestsRefresh, () => _ = explorer.RefreshAsync()),
-        ];
-        cancel = Command(Strings.TestsCancel, explorer.Cancel);
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new(2) };
-        buttons.Children.AddRange([.. runs, cancel]);
+        var runAll = Command(BarIcons.Run, Strings.TestsRunAll, () => _ = explorer.RunAllAsync());
+        var runFailed = Command(BarIcons.RunFailed, Strings.TestsRunFailed, () => _ = explorer.RunFailedAsync());
+        var runSelected = Command(BarIcons.RunSelected, Strings.TestsRunSelected, () => _ = explorer.RunAsync([.. Picked]));
+        var refresh = Command(BarIcons.Refresh, Strings.TestsRefresh, () => _ = explorer.RefreshAsync());
+        runs = [runAll, runFailed, runSelected, refresh];
+        cancel = Command(BarIcons.Stop, Strings.TestsCancel, explorer.Cancel);
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Children = { Bar.Group(runAll, runFailed, runSelected), refresh, cancel } };
 
         SetDock(buttons, Dock.Top);
         SetDock(status, Dock.Bottom);
@@ -79,6 +87,25 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
         DetachedFromVisualTree += (_, _) => look.Stop();
         explorer.PropertyChanged += OnExplorerChanged;
         ShowState();
+    }
+
+    // A row of the tree is as tall as a row of the properties, with the same gap between two: the theme's own padding above and below a name
+    // is taken out. Both heights are minimums, so a larger text makes the row taller.
+    private static void SizeRows(TreeView tree)
+    {
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>().Template().OfType<Border>().Name("SelectionBorder"))
+        {
+            Setters =
+            {
+                new Setter(MarginProperty, new Thickness(0, ControlSize.RowGap / 2)),
+                new Setter(MinHeightProperty, ControlSize.Row),
+                new Setter(Border.PaddingProperty, default(Thickness)),
+            },
+        });
+        tree.Styles.Add(new Style(on => on.OfType<TreeViewItem>())
+        {
+            Setters = { new Setter(TemplatedControl.PaddingProperty, new Thickness(2, 0)) },
+        });
     }
 
     /// <inheritdoc/>
@@ -100,9 +127,9 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
 
     private IEnumerable<TestNode> Picked => tree.SelectedItems?.OfType<TestNode>() ?? [];
 
-    private static Button Command(string label, Action invoke)
+    private static Button Command(string shape, string name, Action invoke)
     {
-        var button = new Button { Content = label, Margin = new(2) };
+        var button = Bar.Button(new Button(), shape, name);
         button.Click += (_, _) => invoke();
         return button;
     }
@@ -136,17 +163,17 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
     // a node of the tree: its outcome's mark, its name, and how long its last run took; kept as the node changes.
     private Control Row(TestNode node)
     {
-        var mark = new TextBlock { Width = 16, FontWeight = FontWeight.Bold };
-        var name = new TextBlock { Text = node.Name };
-        var duration = new TextBlock { Margin = new(8, 0, 0, 0), Opacity = 0.6 };
+        var mark = new TextBlock { Width = 16, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = node.Name, VerticalAlignment = VerticalAlignment.Center };
+        var duration = new TextBlock { Margin = new(8, 0, 0, 0), Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
         void Show()
         {
             (mark.Text, mark.Foreground) = node switch
             {
                 { IsRunning: true } => ("…", Brushes.Gray),
-                { Outcome: TestOutcome.Passed } => ("✓", Brushes.ForestGreen),
-                { Outcome: TestOutcome.Failed } => ("✗", Brushes.Firebrick),
-                { Outcome: TestOutcome.Inconclusive } => ("?", Brushes.DarkOrange),
+                { Outcome: TestOutcome.Passed } => ("✓", Passed),
+                { Outcome: TestOutcome.Failed } => ("✗", Failed),
+                { Outcome: TestOutcome.Inconclusive } => ("?", Inconclusive),
                 { Outcome: TestOutcome.Ignored } => ("–", Brushes.Gray),
                 _ => ("", Brushes.Gray),
             };
@@ -164,7 +191,7 @@ internal sealed class TestExplorerView : DockPanel, IDisposable
         }
 
         PropertyChangedEventHandler changed = (_, _) => Dispatcher.UIThread.Post(Show);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, name, duration } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = ControlSize.Row, Children = { mark, name, duration } };
         var expanded = false;
         row.AttachedToVisualTree += (_, _) =>
         {

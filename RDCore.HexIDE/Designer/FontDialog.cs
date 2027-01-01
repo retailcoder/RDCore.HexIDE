@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RDCore.HexIDE.Resources;
@@ -15,7 +17,7 @@ internal sealed class FontDialog : Window
 {
     private readonly DesignerFont? original;
     private readonly TextBox name = new();
-    private readonly TextBox size = new();
+    private readonly NumericUpDown size;
     private readonly CheckBox bold = new() { Content = Strings.DesignerFontBold };
     private readonly CheckBox italic = new() { Content = Strings.DesignerFontItalic };
     private readonly CheckBox underline = new() { Content = Strings.DesignerFontUnderline };
@@ -30,6 +32,9 @@ internal sealed class FontDialog : Window
     public FontDialog(DesignerFont? original)
     {
         this.original = original;
+        size = SizeBox(original?.Size);
+        // As tall as the name's box, whatever the text's size: the theme's spinner alone is taller.
+        size.Bind(HeightProperty, name.GetObservable(BoundsProperty, bounds => bounds.Height > 0 ? bounds.Height : double.NaN));
         Title = Strings.DesignerFontTitle;
         Width = 360;
         SizeToContent = SizeToContent.Height;
@@ -37,7 +42,6 @@ internal sealed class FontDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         name.Text = original?.Name ?? string.Empty;
-        size.Text = original?.Size.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
         bold.IsChecked = original?.IsBold ?? false;
         italic.IsChecked = original?.IsItalic ?? false;
         underline.IsChecked = original?.IsUnderline ?? false;
@@ -61,7 +65,13 @@ internal sealed class FontDialog : Window
         cancel.Click += (_, _) => Close(null);
         ok.Click += (_, _) => Close(Chosen());
         name.TextChanged += (_, _) => Preview();
-        size.TextChanged += (_, _) => Preview();
+        size.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty)
+            {
+                Preview();
+            }
+        };
         foreach (var check in new[] { bold, italic, underline, strikethrough })
         {
             check.IsCheckedChanged += (_, _) => Preview();
@@ -78,13 +88,36 @@ internal sealed class FontDialog : Window
                 installed,
                 new Label { Content = Strings.DesignerFontSize, Target = size },
                 size,
-                new WrapPanel { Children = { bold, italic, underline, strikethrough } },
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { bold, italic, underline, strikethrough } },
                 new Border { Height = 60, Child = sample, ClipToBounds = true },
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } },
             },
         };
         Opened += (_, _) => name.Focus();
         Preview();
+    }
+
+    /// <summary>
+    /// The box of the size, in points: its buttons and the Up and Down keys step by one point, above 0 and up to the most a font takes. What is typed is
+    /// read from its text, in the user's number format, so a fraction stays as it is.
+    /// </summary>
+    /// <param name="points">The size it starts with; null where the selected controls differ.</param>
+    internal static FontSizeBox SizeBox(double? points)
+    {
+        var box = new FontSizeBox
+        {
+            // The box puts its limits on a text once it is left: a size under 1 stays as it was typed.
+            Minimum = 0,
+            Maximum = (decimal)FontChoice.LargestSize,
+            Increment = 1,
+            NumberFormat = CultureInfo.CurrentCulture.NumberFormat,
+            // As the text is read for the font: no separator of thousands, so "8,5" is not 85 where the comma is one.
+            ParsingNumberStyle = NumberStyles.Float,
+            Value = (decimal?)points,
+            Text = points?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
+        };
+        AutomationProperties.SetName(box, Strings.DesignerFontSize);
+        return box;
     }
 
     /// <summary>
@@ -125,10 +158,53 @@ internal sealed class FontDialog : Window
 }
 
 /// <summary>
+/// A box of a font's size: a step never leaves the sizes a font takes.
+/// </summary>
+internal sealed class FontSizeBox : NumericUpDown
+{
+    // The theme's template is a NumericUpDown's.
+    protected override Type StyleKeyOverride => typeof(NumericUpDown);
+
+    /// <summary>
+    /// A step up or down, as a button or a key makes it.
+    /// </summary>
+    /// <param name="direction">Which way.</param>
+    public void Step(SpinDirection direction) => OnSpin(new SpinEventArgs(Spinner.SpinEvent, direction));
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        // The theme puts room around the field in the box's own edge: without it the box is as tall as the name's box above it.
+        if (e.NameScope.Find<TextBox>("PART_TextBox") is { } field)
+        {
+            field.Margin = default;
+            // The field takes the keyboard: a screen reader says its name, not the box's.
+            AutomationProperties.SetName(field, AutomationProperties.GetName(this));
+        }
+    }
+
+    protected override void OnSpin(SpinEventArgs e)
+    {
+        if (Value is null)
+        {
+            // Nothing shown, as where the selected controls differ: the first step is 1 point.
+            Value = 1;
+        }
+        else if (e.Direction is SpinDirection.Increase || Value > Increment)
+        {
+            base.OnSpin(e);
+        }
+    }
+}
+
+/// <summary>
 /// The font a dialog's fields say.
 /// </summary>
 internal static class FontChoice
 {
+    /// <summary>The largest size of a font, in points.</summary>
+    public const double LargestSize = 2048;
+
     /// <summary>
     /// The font of the fields, or null while the name is empty or the size isn't a size. The weight is the original one's unless bold was
     /// toggled: then 700 or 400.
@@ -136,7 +212,7 @@ internal static class FontChoice
     public static DesignerFont? Of(DesignerFont? original, string? name, string? size, bool bold, bool italic, bool underline, bool strikethrough)
     {
         if (string.IsNullOrWhiteSpace(name) || !double.TryParse(size, NumberStyles.Float, CultureInfo.CurrentCulture, out var points)
-            || points is not (> 0 and <= 2048))
+            || points is not (> 0 and <= LargestSize))
         {
             return null;
         }
