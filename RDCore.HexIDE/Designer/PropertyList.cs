@@ -441,7 +441,7 @@ internal sealed class PropertyList : StackPanel
                     fill = () =>
                     {
                         inner();
-                        // What the language server says of a picture the form holds is no path to type in.
+                        // What the language server says of a picture the form holds isn't a path to type in.
                         path.PlaceholderText = Property.Value is null ? null : Property.Display;
                     };
                     return path;

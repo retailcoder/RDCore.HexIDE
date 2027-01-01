@@ -20,6 +20,7 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 - select several controls with **Ctrl** or **Shift** and a click, or by dragging around them;
 - change properties and delete controls. A color is picked from the square before it, typed, or chosen in the list of system colors, which typing filters;
 - change the items of a ComboBox or a ListBox: **…** beside **Items** opens a table with a row for each item. **Enter** goes to the next item. Lines pasted in **Text** make one item each; pasted in another column, they fill it downwards;
+- change **Anchor**, with an RDCore that gives the designer its sides: a button for each side of the container, and the control holds on to the sides that are turned on. With several controls that hold on to different sides, turning one on makes it the only side of all of them;
 - give **Picture** or **Icon** a file, with an RDCore that takes a picture by its path: **…** asks for it, or you type its path from the project's folder, such as `assets/logo.png`. A file from outside the project is copied into its `assets` folder, and one that is in the project stays where it is. **✕** removes the picture, and so does **Delete** on either button;
 - drag the borders of the toolbox and of the properties, or move them with the arrow keys. A narrow toolbox shows its icons only.
 
