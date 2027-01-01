@@ -52,10 +52,16 @@ public sealed partial class FormDesignerTests
         var answer = new TaskCompletionSource();
         server.ShowsGoOn = answer.Task;
 
+        var sent = new TaskCompletionSource();
+        server.Showing = () => sent.TrySetResult();
+
+        // Before the request goes, and while it is on its way.
         var first = designer.LookAgainAsync();
         var second = designer.LookAgainAsync();
+        await sent.Task;
+        var third = designer.LookAgainAsync();
         answer.SetResult();
-        await Task.WhenAll(first, second);
+        await Task.WhenAll(first, second, third);
         await designer.LookAsync();
 
         Assert.HasCount(asked + 1, server.Shown);

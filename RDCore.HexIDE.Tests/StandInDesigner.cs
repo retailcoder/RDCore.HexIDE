@@ -37,6 +37,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public byte[]? Png { get; set; }
 
     /// <summary>
+    /// What happens as a picture is asked for.
+    /// </summary>
+    public Action Showing { get; set; } = () => { };
+
+    /// <summary>
     /// Why it refuses an action.
     /// </summary>
     public string? Refusal { get; set; }
@@ -173,6 +178,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
             case RDCorePlatformProtocol.DesignerShow:
                 Shown.Add(Read<DesignerShowParams>(parameters));
                 var shown = Show(Shown[^1]);
+                Showing();
                 await ShowsGoOn.WaitAsync(cancellationToken);
                 return Write(shown);
             case RDCorePlatformProtocol.DesignerProperties:
