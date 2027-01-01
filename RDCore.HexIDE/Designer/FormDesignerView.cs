@@ -148,7 +148,6 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         Show();
     }
 
-    /// <inheritdoc/>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
