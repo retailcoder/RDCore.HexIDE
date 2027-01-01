@@ -81,6 +81,9 @@ internal sealed class ItemsDialog : RDCoreDialog
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
         };
         list.ContainerPrepared += (_, _) => Dispatcher.UIThread.Post(Refresh);
+        // The list keeps the row that has the keyboard while it is out of sight, and with it the caret: its panel keeps the container named
+        // here. The list names the box itself when it gets the keyboard, so this comes after.
+        list.AddHandler(GotFocusEvent, (_, _) => KeyboardNavigation.SetTabOnceActiveElement(list, list.ContainerFromIndex(table.Rows.IndexOf(current))), handledEventsToo: true);
         scroll = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         // The headings stay over their columns whatever a scroll bar takes.
         scroll.LayoutUpdated += (_, _) =>
@@ -394,12 +397,6 @@ internal sealed class ItemsDialog : RDCoreDialog
             box.GotFocus += (_, _) =>
             {
                 ring.IsVisible = true;
-                // The list keeps this row's controls while they are out of sight, and with them the keyboard and the caret.
-                if (dialog.list.ContainerFromIndex(dialog.table.Rows.IndexOf(row)) is { } container)
-                {
-                    KeyboardNavigation.SetTabOnceActiveElement(dialog.list, container);
-                }
-
                 (dialog.current, dialog.column) = (row, column);
                 dialog.Enable();
             };
