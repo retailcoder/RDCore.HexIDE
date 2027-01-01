@@ -514,7 +514,10 @@ HexIDE can't undo this. Commit the project or copy its folder first.</value>
     <value>Items of {0}</value>
   </data>
   <data name="DesignerItemsButton" xml:space="preserve">
-    <value>Edit the items…</value>
+    <value>Edit {0}…</value>
+  </data>
+  <data name="DesignerControlCount" xml:space="preserve">
+    <value>{0} controls</value>
   </data>
   <data name="DesignerItemsUp" xml:space="preserve">
     <value>Move up (Alt+Up)</value>

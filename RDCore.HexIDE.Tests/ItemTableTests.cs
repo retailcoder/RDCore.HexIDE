@@ -89,6 +89,27 @@ public sealed class ItemTableTests
     }
 
     [TestMethod]
+    public void A_pasted_line_break_stays_one_when_its_item_is_edited()
+    {
+        var table = new ItemTable(ItemsOf());
+        table.Paste(0, 0, ItemTable.Cells("\"red\nblue\""));
+
+        table.Type(0, 0, "red↵blues");
+
+        Assert.AreEqual("red\nblues", table.Items[0].Values["Text"]);
+    }
+
+    [TestMethod]
+    public void A_column_that_can_t_be_changed_keeps_its_values()
+    {
+        var table = new ItemTable(new DesignerItems { Columns = [Column("Text"), Column("Name", readOnly: true)], Rows = [Item(0, "Oak", null, "oak")] });
+
+        table.Type(0, 0, "Ash");
+
+        Assert.AreEqual("oak", table.Items[0].Values["Name"]);
+    }
+
+    [TestMethod]
     public void Typing_in_the_last_row_makes_it_an_item_with_nothing_but_what_was_typed()
     {
         var table = new ItemTable(ItemsOf());
@@ -113,7 +134,7 @@ public sealed class ItemTableTests
     }
 
     [TestMethod]
-    [DataRow(Key.Enter, KeyModifiers.None, 0, 1, 1, 0)]
+    [DataRow(Key.Enter, KeyModifiers.None, 0, 1, 1, 1)]
     [DataRow(Key.Enter, KeyModifiers.None, 3, 0, 3, 0)]
     [DataRow(Key.Up, KeyModifiers.None, 0, 2, 0, 2)]
     [DataRow(Key.Up, KeyModifiers.None, 2, 2, 1, 2)]

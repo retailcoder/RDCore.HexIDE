@@ -372,7 +372,9 @@ internal static class Strings
     /// <summary>{0}: the control, or the controls.</summary>
     public static string DesignerItemsTitle(string name) => Format(nameof(DesignerItemsTitle), name);
 
-    public static string DesignerItemsButton => Get(nameof(DesignerItemsButton));
+    public static string DesignerItemsButton(string property) => Format(nameof(DesignerItemsButton), property);
+
+    public static string DesignerControlCount(int count) => Format(nameof(DesignerControlCount), count);
 
     public static string DesignerItemsUp => Get(nameof(DesignerItemsUp));
 

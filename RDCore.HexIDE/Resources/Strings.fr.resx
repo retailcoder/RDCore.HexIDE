@@ -514,7 +514,10 @@ HexIDE ne peut pas annuler cette opération. Faites d'abord un commit du projet 
     <value>Éléments de {0}</value>
   </data>
   <data name="DesignerItemsButton" xml:space="preserve">
-    <value>Modifier les éléments…</value>
+    <value>Modifier {0}…</value>
+  </data>
+  <data name="DesignerControlCount" xml:space="preserve">
+    <value>{0} contrôles</value>
   </data>
   <data name="DesignerItemsUp" xml:space="preserve">
     <value>Monter (Alt+Haut)</value>

@@ -104,7 +104,8 @@ internal sealed class ItemTable
         var original = item.Original[column];
         item.Values[column] = text.Length == 0 ? null
             : text == Shown(original) ? original
-            : LineBreakOf(original) is { } end ? text.Replace(Break, end)
+            // The sign is how a line break is shown: one in the cell's value now, or as it came, stays a line break.
+            : (LineBreakOf(item.Values[column]) ?? LineBreakOf(original)) is { } end ? text.Replace(Break, end)
             : text;
         BecomeItem(item);
     }
@@ -121,8 +122,8 @@ internal sealed class ItemTable
         var (row, column) = at;
         return (key, modifiers) switch
         {
-            // Down to the next row, to type the next one; nowhere from a new row that has nothing.
-            (Key.Enter, KeyModifiers.None) => row + 1 < Rows.Count ? new ItemCell(row + 1, FirstWritable) : at,
+            // Down the column, to type the next one; nowhere from a new row that has nothing.
+            (Key.Enter, KeyModifiers.None) => row + 1 < Rows.Count ? at with { Row = row + 1 } : at,
             (Key.Up, KeyModifiers.None) => at with { Row = Math.Max(0, row - 1) },
             (Key.Down, KeyModifiers.None) => at with { Row = Math.Min(Rows.Count - 1, row + 1) },
             (Key.Up, KeyModifiers.Alt) => at with { Row = Move(row, -1) },

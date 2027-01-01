@@ -35,7 +35,7 @@ internal sealed class ItemsDialog : RDCoreDialog
     private readonly Button down;
     private readonly Button delete;
     private readonly Button copy = new() { Content = Strings.DesignerItemsCopy, Margin = new(4), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Button ok = new() { Content = Strings.Ok, MinWidth = 80, Margin = new(4) };
+    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true, MinWidth = 80, Margin = new(4) };
     private readonly Button cancel = new() { Content = Strings.DesignerCancel, IsCancel = true, MinWidth = 80, Margin = new(4) };
     private readonly TextBlock problem = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new(0, 4) };
     private readonly Control body;
@@ -50,6 +50,8 @@ internal sealed class ItemsDialog : RDCoreDialog
     /// <param name="apply">Saves the items: null when it did, else why it did not, and the dialog stays.</param>
     public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply) : base(title)
     {
+        // HexIDE's style of its dialogs, which is what shows which button is the default one.
+        Classes.Add("ideDialog");
         table = new ItemTable(items);
         this.apply = apply;
         current = table.Rows[0];
@@ -90,8 +92,11 @@ internal sealed class ItemsDialog : RDCoreDialog
             }
         };
 
-        up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, () => Press(Key.Up, KeyModifiers.Alt));
-        down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, () => Press(Key.Down, KeyModifiers.Alt));
+        // A screen reader says a refusal when it comes.
+        AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Assertive);
+
+        up = Command(BarIcons.MoveUp, Strings.DesignerItemsUp, () => Press(Key.Up, KeyModifiers.Alt), keepsKeyboard: true);
+        down = Command(BarIcons.MoveDown, Strings.DesignerItemsDown, () => Press(Key.Down, KeyModifiers.Alt), keepsKeyboard: true);
         delete = Command(BarIcons.Delete, Strings.DesignerItemsDelete, () => Press(Key.Delete, KeyModifiers.Control));
         copy.Click += (_, _) => _ = CopyAsync();
         ok.Click += (_, _) => _ = AcceptAsync();
@@ -117,6 +122,7 @@ internal sealed class ItemsDialog : RDCoreDialog
         Content = content;
 
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => ShowCellOf(e.Source), RoutingStrategies.Tunnel);
         Opened += (_, _) => Go(new ItemCell(0, table.FirstWritable));
         // What was sent may still be saved: the dialog stays until the answer.
         Closing += (_, e) => e.Cancel |= applying;
@@ -182,16 +188,40 @@ internal sealed class ItemsDialog : RDCoreDialog
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
 
-    // A button of the dialog's bar, as the designer's are.
-    private static Button Command(string shape, string name, Action act)
+    // A button of the dialog's bar, as the designer's are. One that keeps the keyboard has it back while it can go on: else a second press of
+    // Space would be typed over the cell the first one went to.
+    private static Button Command(string shape, string name, Func<bool> act, bool keepsKeyboard = false)
     {
         var button = Bar.Button(new Button(), shape, name);
-        button.Click += (_, _) => act();
+        button.Click += (_, _) =>
+        {
+            var held = keepsKeyboard && button.IsFocused;
+            if (act() && held && button.IsEffectivelyEnabled)
+            {
+                button.Focus(NavigationMethod.Tab);
+            }
+        };
         return button;
+    }
+
+    // The mouse's wheel can take the cell that has the keyboard out of sight: what is typed or pressed there brings it back.
+    private void ShowCellOf(object? source)
+    {
+        if (source is TextBox { Tag: int } box && table.Rows.IndexOf(current) is >= 0 and var index)
+        {
+            list.ScrollIntoView(index);
+            list.UpdateLayout();
+            box.BringIntoView();
+        }
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if (e.Key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt))
+        {
+            ShowCellOf(e.Source);
+        }
+
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.Control })
         {
             e.Handled = true;
@@ -262,6 +292,7 @@ internal sealed class ItemsDialog : RDCoreDialog
         }
 
         applying = true;
+        problem.IsVisible = false;
         Enable();
         string? why;
         try
@@ -282,10 +313,10 @@ internal sealed class ItemsDialog : RDCoreDialog
             return;
         }
 
-        problem.Text = why;
         problem.IsVisible = true;
-        // The items in the text are others now: what was typed here can't be saved over them, and is there to copy.
-        copy.IsVisible |= why == Strings.DesignerItemsChanged;
+        problem.Text = why;
+        // Whatever the reason, what was typed here may not be saved, and is there to copy.
+        copy.IsVisible = true;
         Go(new ItemCell(table.Rows.IndexOf(current), column));
     }
 
@@ -363,6 +394,12 @@ internal sealed class ItemsDialog : RDCoreDialog
             box.GotFocus += (_, _) =>
             {
                 ring.IsVisible = true;
+                // The list keeps this row's controls while they are out of sight, and with them the keyboard and the caret.
+                if (dialog.list.ContainerFromIndex(dialog.table.Rows.IndexOf(row)) is { } container)
+                {
+                    KeyboardNavigation.SetTabOnceActiveElement(dialog.list, container);
+                }
+
                 (dialog.current, dialog.column) = (row, column);
                 dialog.Enable();
             };

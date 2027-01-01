@@ -131,13 +131,13 @@ internal sealed class PropertyList : StackPanel
     {
         if (TopLevel.GetTopLevel(this) is Window owner)
         {
-            var name = of.Count > 0 ? string.Join(", ", of.Select(control => control.Name)) : on?.Name ?? string.Empty;
+            var name = of.Count > 1 ? Strings.DesignerControlCount(of.Count) : of.Count == 1 ? of[0].Name : on?.Name ?? string.Empty;
             await new ItemsDialog(Strings.DesignerItemsTitle(name), items, apply).ShowDialog(owner);
         }
     }
 
     // Whether the view has what a property is changed with: one it has nothing for shows its value only.
-    private static bool Edits(DesignerProperty property) => property.Editor switch
+    internal static bool Edits(DesignerProperty property) => property.Editor switch
     {
         DesignerEditor.Text or DesignerEditor.Number or DesignerEditor.YesNo or DesignerEditor.Choice or DesignerEditor.Color or DesignerEditor.Font => true,
         DesignerEditor.Items => ItemTable.CanEdit(property.Items),
@@ -253,7 +253,9 @@ internal sealed class PropertyList : StackPanel
                 var choose = Command("…", () => font
                     ? list.designer.ChooseFontAsync(list.on, list.of, Property, list.AskFontAsync)
                     : list.designer.ChooseItemsAsync(list.on, list.of, Property, list.AskItemsAsync));
-                ToolTip.SetTip(choose, font ? Strings.DesignerFontButton : Strings.DesignerItemsButton);
+                var tip = font ? Strings.DesignerFontButton : Strings.DesignerItemsButton(FormDesignerViewModel.LabelOf(Property));
+                ToolTip.SetTip(choose, tip);
+                AutomationProperties.SetName(choose, tip);
                 DockPanel.SetDock(choose, Dock.Right);
                 // The button is what takes the keyboard: the text beside it can't.
                 main = choose;
