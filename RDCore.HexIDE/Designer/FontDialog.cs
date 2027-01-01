@@ -24,7 +24,7 @@ internal sealed class FontDialog : RDCoreDialog
     private readonly CheckBox underline = new() { Content = Strings.DesignerFontUnderline };
     private readonly CheckBox strikethrough = new() { Content = Strings.DesignerFontStrikethrough };
     private readonly TextBlock sample = new() { Text = Strings.DesignerFontSample, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true, MinWidth = 80, Margin = new(4) };
+    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true };
 
     /// <summary>
     /// The dialog over a font, empty where the selected controls differ. It closes with the font chosen, or with null.
@@ -61,7 +61,7 @@ internal sealed class FontDialog : RDCoreDialog
             }
         };
 
-        var cancel = new Button { Content = Strings.DesignerCancel, IsCancel = true, MinWidth = 80, Margin = new(4) };
+        var cancel = new Button { Content = Strings.DesignerCancel, IsCancel = true };
         cancel.Click += (_, _) => Close(null);
         ok.Click += (_, _) => Close(Chosen());
         name.TextChanged += (_, _) => Preview();
@@ -90,7 +90,7 @@ internal sealed class FontDialog : RDCoreDialog
                 size,
                 new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { bold, italic, underline, strikethrough } },
                 new Border { Height = 60, Child = sample, ClipToBounds = true },
-                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } },
+                Answers(ok, cancel),
             },
         };
         Opened += (_, _) => name.Focus();

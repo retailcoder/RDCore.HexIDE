@@ -34,9 +34,9 @@ internal sealed class ItemsDialog : RDCoreDialog
     private readonly Button up;
     private readonly Button down;
     private readonly Button delete;
-    private readonly Button copy = new() { Content = Strings.DesignerItemsCopy, Margin = new(4), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true, MinWidth = 80, Margin = new(4) };
-    private readonly Button cancel = new() { Content = Strings.DesignerCancel, IsCancel = true, MinWidth = 80, Margin = new(4) };
+    private readonly Button copy = Answer(new() { Content = Strings.DesignerItemsCopy, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom });
+    private readonly Button ok = new() { Content = Strings.Ok, IsDefault = true };
+    private readonly Button cancel = new() { Content = Strings.DesignerCancel, IsCancel = true };
     private readonly TextBlock problem = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, IsVisible = false, Margin = new(0, 4) };
     private readonly Control body;
 
@@ -51,7 +51,6 @@ internal sealed class ItemsDialog : RDCoreDialog
     public ItemsDialog(string title, DesignerItems items, Func<IReadOnlyList<DesignerItem>, Task<string?>> apply) : base(title)
     {
         // HexIDE's style of its dialogs, which is what shows which button is the default one.
-        Classes.Add("ideDialog");
         table = new ItemTable(items);
         this.apply = apply;
         current = table.Rows[0];
@@ -112,7 +111,7 @@ internal sealed class ItemsDialog : RDCoreDialog
         rows.Children.AddRange([bar, header, scroll]);
         body = rows;
 
-        var answers = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, cancel } };
+        var answers = Answers(ok, cancel);
         Grid.SetColumn(answers, 1);
         var buttons = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new(0, 8, 0, 0), Children = { copy, answers } };
 

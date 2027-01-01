@@ -186,12 +186,7 @@ internal sealed class AvaloniaPrompts : IUserPrompts
         },
     };
 
-    private static void AddButtons(Window window, params Button[] buttons)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        row.Children.AddRange(buttons);
-        ((StackPanel)window.Content!).Children.Add(row);
-    }
+    private static void AddButtons(Window window, params Button[] buttons) => ((StackPanel)window.Content!).Children.Add(RDCoreDialog.Answers(buttons));
 
     private static Window? MainWindow =>
         (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
