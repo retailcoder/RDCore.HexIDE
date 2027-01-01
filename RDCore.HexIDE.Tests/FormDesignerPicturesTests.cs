@@ -115,9 +115,17 @@ public sealed partial class FormDesignerTests
 
     // The form names a file that was gone, and has it again.
     [TestMethod]
-    public async Task A_copy_under_the_name_the_form_has_already_stays()
+    public async Task A_copy_under_the_name_the_form_has_already_stays_and_the_form_is_drawn_again()
     {
-        await ChooseAsync(Logo, () => server.ChangesNothing = true);
+        var shown = 0;
+
+        await ChooseAsync(Logo, () =>
+        {
+            server.ChangesNothing = true;
+            shown = server.Shown.Count;
+        });
+
+        Assert.HasCount(shown + 1, server.Shown);
 
         Assert.AreEqual("logo", files.Text(LogoCopy));
         Assert.AreEqual(Boats, files.Text(Document));

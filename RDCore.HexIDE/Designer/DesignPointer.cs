@@ -36,6 +36,11 @@ internal sealed class DesignPointer(FormDesignerViewModel designer)
     }
 
     /// <summary>
+    /// Whether the mouse is held on the form, or the arrow keys are moving a control.
+    /// </summary>
+    public bool IsBusy => gesture is not Gesture.None;
+
+    /// <summary>
     /// The class the next press on the form draws; null to select.
     /// </summary>
     public string? Tool { get; set; }

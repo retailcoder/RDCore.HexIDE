@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Avalonia;
 using HexIDE.Addins;
 using RDCore.HexIDE.Platform;
@@ -84,6 +85,11 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     public int Reading => reading;
 
     private int selection;
+
+    // The user came back since a picture was last asked for; a picture is being asked for; the answer the last one had.
+    private bool returned;
+    private bool drawing;
+    private string? drawn;
     private readonly OpenModules modules = new(host, files.Read);
     private readonly Dictionary<string, string> renames = [];
 
@@ -306,6 +312,10 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
             {
                 await DrawAsync(token);
             }
+            else if (returned)
+            {
+                await DrawAsync(token, quiet: true);
+            }
 
             if (toolboxOf != server && showsOnly != server)
             {
@@ -314,6 +324,21 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
 
             await FollowCodeAsync(shown, token);
         });
+    }
+
+    /// <summary>
+    /// The user came back to the window: the same text is shown again, as a picture file of the form may have changed on disk. Nothing changes
+    /// when the answer is the same. A picture that is being asked for, or that an action is about to ask for, answers for the return.
+    /// </summary>
+    public Task LookAgainAsync()
+    {
+        if (drawing || actions > 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        returned = true;
+        return LookAsync();
     }
 
     /// <summary>
@@ -901,13 +926,30 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
     private Task RedrawAsync() => document is null ? Task.CompletedTask : WithGateAsync(token => DrawAsync(token));
 
     // The picture of the text as it is. A form that can't be drawn keeps its last one.
-    private async Task DrawAsync(CancellationToken token, bool another = false)
+    private async Task DrawAsync(CancellationToken token, bool another = false, bool quiet = false)
+    {
+        returned = false;
+        drawing = true;
+        try
+        {
+            await ShowPictureAsync(token, another, quiet);
+        }
+        finally
+        {
+            drawing = false;
+        }
+    }
+
+    private async Task ShowPictureAsync(CancellationToken token, bool another, bool quiet)
     {
         if (document is not { } current || client() is not { } server)
         {
             return;
         }
 
+        // A request that fails leaves no answer: the next one is applied, whatever it is.
+        var last = drawn;
+        drawn = null;
         var answer = await server.DesignerShowAsync(new DesignerShowParams
         {
             Uri = new Uri(current.Path),
@@ -917,6 +959,13 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         }, token);
         token.ThrowIfCancellationRequested();
         drawnBy = server;
+        drawn = JsonSerializer.Serialize(answer);
+        // An action that began meanwhile draws the form itself, with its controls where the user put them.
+        if (quiet && (drawn == last || actions > 0))
+        {
+            return;
+        }
+
         if (answer.Picture is { } picture && answer.Problem is null)
         {
             Picture = picture;

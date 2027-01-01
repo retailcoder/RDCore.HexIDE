@@ -28,6 +28,7 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
 
     private readonly FormDesignerViewModel designer;
     private readonly DispatcherTimer look;
+    private WindowBase? window;
     private readonly FoldedGroups folds;
     private readonly Func<bool> makesForms;
     private readonly Button newFormButton;
@@ -134,15 +135,52 @@ internal sealed class FormDesignerView : DockPanel, IDisposable
         {
             look.Start();
             Look();
+            window = TopLevel.GetTopLevel(this) as WindowBase;
+            window?.Activated += OnComeBack;
         };
-        DetachedFromVisualTree += (_, _) => look.Stop();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            look.Stop();
+            window?.Activated -= OnComeBack;
+            window = null;
+        };
         designer.Changed += Show;
         Show();
     }
 
     /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsKeyboardFocusWithinProperty && change.NewValue is true)
+        {
+            OnComeBack(this, EventArgs.Empty);
+        }
+    }
+
+    // The keyboard came back to the designer, or HexIDE's window to the front: a file of the form may have changed meanwhile. A drag, and a value
+    // being typed, are left alone.
+    private async void OnComeBack(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible || surface.Pointer.IsBusy || properties.IsTyping || renaming.IsVisible)
+        {
+            return;
+        }
+
+        try
+        {
+            await designer.LookAgainAsync();
+        }
+        catch (Exception ex)
+        {
+            Failures.Record(ex);
+        }
+    }
+
+    /// <inheritdoc/>
     public void Dispose()
     {
+        window?.Activated -= OnComeBack;
         look.Stop();
         designer.Changed -= Show;
     }

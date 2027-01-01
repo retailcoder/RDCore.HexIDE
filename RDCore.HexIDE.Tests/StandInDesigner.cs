@@ -32,6 +32,11 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
     public string? Problem { get; set; }
 
     /// <summary>
+    /// The picture of every answer; null for another one each time.
+    /// </summary>
+    public byte[]? Png { get; set; }
+
+    /// <summary>
     /// Why it refuses an action.
     /// </summary>
     public string? Refusal { get; set; }
@@ -247,7 +252,7 @@ internal sealed partial class StandInDesigner : IAddinServerConnection
         ? new DesignerShowResult { Problem = problem }
         : new DesignerShowResult
         {
-            Picture = new DesignerPicture { Width = 400, Height = 300, Scale = request.Scale, Png = [(byte)Shown.Count] },
+            Picture = new DesignerPicture { Width = 400, Height = 300, Scale = request.Scale, Png = Png ?? [(byte)Shown.Count] },
             Controls =
             [
                 new DesignerControl

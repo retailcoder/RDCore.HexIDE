@@ -38,6 +38,11 @@ internal sealed class PropertyList : StackPanel
     // A property's text the user is typing, or whose list or picker is open: the properties aren't listed again until the user is done.
     private Control? typing;
 
+    /// <summary>
+    /// Whether the user is typing a property's text, or has its list or picker open.
+    /// </summary>
+    public bool IsTyping => typing is not null;
+
     /// <param name="designer">The designer.</param>
     /// <param name="folds">The folded groups; null for a list by name, without groups.</param>
     public PropertyList(FormDesignerViewModel designer, FoldedGroups? folds)

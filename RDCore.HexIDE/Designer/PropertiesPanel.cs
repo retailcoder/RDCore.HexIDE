@@ -86,6 +86,11 @@ internal sealed class PropertiesPanel : DockPanel
     }
 
     /// <summary>
+    /// Whether the user is typing a property's text, or has its list or picker open.
+    /// </summary>
+    public bool IsTyping => byCategory.IsTyping || byName.IsTyping;
+
+    /// <summary>
     /// Shows the designer's selection as it is now.
     /// </summary>
     public void Update()
