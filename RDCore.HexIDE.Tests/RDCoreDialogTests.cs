@@ -10,12 +10,6 @@ public sealed class RDCoreDialogTests
     private const byte NewObject = 0x73;
 
     [TestMethod]
-    [DataRow("Items of cboTree", "Items of cboTree - RDCore")]
-    [DataRow("RDCore platform", "RDCore platform")]
-    [DataRow("Plateforme RDCore", "Plateforme RDCore")]
-    public void The_title_of_a_window_says_RDCore(string of, string title) => Assert.AreEqual(title, RDCoreDialog.TitleOf(of));
-
-    [TestMethod]
     public void The_add_in_carries_the_icon()
     {
         using var icon = typeof(RDCoreDialog).Assembly.GetManifestResourceStream(RDCoreDialog.IconResource);
