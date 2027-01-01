@@ -217,6 +217,17 @@ public sealed class FormDesignerViewTests
     public void A_row_has_an_outline_on_a_high_contrast_theme_alone(string highlight, string? outline) =>
         Assert.AreEqual(outline is null ? null : Color.Parse(outline), RowHighlight.OutlineOf(new SolidColorBrush(Color.Parse(highlight)), 1));
 
+    // The theme's face would be lighter, on a dark theme, than a highlight, which lets what is behind show.
+    [TestMethod]
+    public void A_tool_of_the_toolbox_has_no_face_of_the_theme_s_at_rest()
+    {
+        var tool = new ToggleButton();
+
+        RowHighlight.OfTool(tool);
+
+        Assert.AreSame(Brushes.Transparent, tool.Background);
+    }
+
     [TestMethod]
     public void Two_buttons_of_the_bar_that_go_together_touch_and_the_one_that_is_on_is_on_top()
     {

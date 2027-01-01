@@ -71,10 +71,8 @@ internal static class RowHighlight
     public static void OfTool(ToggleButton tool)
     {
         // No face of the theme's at rest: a highlight, which lets what is behind show, would be darker than it on a dark theme.
-        tool.Styles.Add(new Style(on => on.Is<ToggleButton>().Template().OfType<ContentPresenter>())
-        {
-            Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent) },
-        });
+        // On the button itself: the template binds its presenter to this, which a style without a state does not override.
+        tool.Background = Brushes.Transparent;
         Add(tool, on => on.Is<ToggleButton>().Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Hover);
         Add(tool, on => on.Is<ToggleButton>().Class(":checked").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, Chosen);
         Add(tool, on => on.Is<ToggleButton>().Class(":checked").Class(":pointerover").Template().OfType<ContentPresenter>(), ContentPresenter.BackgroundProperty, ChosenHover);
