@@ -107,6 +107,29 @@ public sealed partial class FormDesignerTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
+    public void A_picture_dropped_for_an_action_that_draws_nothing_is_applied_at_the_next_return() => OnOneThread(async () =>
+    {
+        await OpenWithPictureAsync();
+        server.Png = [2];
+        server.Rename = Renaming();
+        // A module written while the server is asked: the rename writes nothing and draws nothing.
+        server.Meanwhile = () => files.Put(Module, files.Text(Module) + "' theirs\r\n");
+        var answer = new TaskCompletionSource();
+        server.ShowsGoOn = answer.Task;
+        var back = designer.LookAgainAsync();
+        var renaming = designer.RenameAsync(new DesignerControlName { Name = "ok" }, "go");
+        answer.SetResult();
+        await back;
+        Assert.IsFalse(await renaming);
+        CollectionAssert.AreEqual(new byte[] { 1 }, designer.Picture!.Png);
+
+        await designer.LookAgainAsync();
+
+        CollectionAssert.AreEqual(new byte[] { 2 }, designer.Picture!.Png);
+    });
+
+    [TestMethod]
     public async Task After_a_picture_that_failed_the_same_answer_as_before_is_applied()
     {
         await OpenWithPictureAsync();

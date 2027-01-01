@@ -963,6 +963,8 @@ internal sealed partial class FormDesignerViewModel(IHexIdeHost host, Func<RDCor
         // An action that began meanwhile draws the form itself, with its controls where the user put them.
         if (quiet && (drawn == last || actions > 0))
         {
+            // A dropped answer that differs isn't on screen: the action may end without drawing, and the next answer is applied.
+            drawn = drawn == last ? last : null;
             return;
         }
 
