@@ -20,6 +20,7 @@ This repository holds **RDCore for HexIDE**, the add-in that brings the [RDCore]
 - select several controls with **Ctrl** or **Shift** and a click, or by dragging around them;
 - change properties and delete controls. A color is picked from the square before it, typed, or chosen in the list of system colors, which typing filters;
 - change the items of a ComboBox or a ListBox: **…** beside **Items** opens a table with a row for each item. **Enter** goes to the next item. Lines pasted in **Text** make one item each; pasted in another column, they fill it downwards;
+- give **Picture** or **Icon** a file, with an RDCore that takes a picture by its path: **…** asks for it, or you type its path from the project's folder, such as `assets/logo.png`. A file from outside the project is copied into its `assets` folder, and one that is in the project stays where it is. **✕** removes the picture, and so does **Delete** on either button;
 - drag the borders of the toolbox and of the properties, or move them with the arrow keys. A narrow toolbox shows its icons only.
 
 Each change is saved to the form's `.xaml` file at once. The window has its own **Undo** and **Redo** buttons (Ctrl+Z and Ctrl+Y on the form), which start over when something else changes the file. HexIDE opens the window at the side: drag it among the code windows for more room.
@@ -63,7 +64,7 @@ The package's signed manifest names what the add-in does through HexIDE:
 | `languageServer.contribute` | It gives HexIDE RDCore's language server, which receives the source code of the modules and scripts it serves. |
 | `project.read` | It opens `.rdproj` projects and lists their files, and it is told which projects are open, so that the language server and a run start in the right folder. |
 | `program.run` | It offers RDCore's debugger to F5. When you start a run, or run tests in the Test Explorer, RDCore runs your project's code on your computer. |
-| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file. **New Form** creates a form's two files, which the designer's **Undo** deletes. The designer can also add an event procedure to the form's code. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
+| `project.write` | The **RDForms Designer** saves your changes to the form's `.xaml` file, and copies a picture you choose from outside the project into it. **New Form** creates a form's two files, which the designer's **Undo** deletes. The designer can also add an event procedure to the form's code. **Port to RDForms** changes your project's files once you agree: it replaces the UserForm's files, and changes the project file and the code of other modules that use the form. |
 | `ui.contribute` | It adds **Port to RDForms**, **New Form**, the **RDForms Designer** and the **Test Explorer** to **Add-Ins → RDCore**, and the windows of the designer and the Test Explorer. |
 
 HexIDE has no declaration for two things the add-in does outside it: it downloads the RDCore platform once you agree, and it puts the `rdc` command on your PATH.
